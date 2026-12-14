@@ -59,7 +59,7 @@
 - **showConfirm pattern** (`ui.js`): `showConfirm(message)` returns `Promise<boolean>`. Used for destructive actions (delete record, re-send, coordinates refresh). Always await it before proceeding.
 - **Auto-cleanup** (`db.js`): `getExpiredSentRecords()` lists sent records older than 90 days (fallback to `updatedAt` for legacy records without `sentData`). `offerCleanupOldRecords()` in `app.js` asks for confirmation (`showConfirm`) before deleting them and never deletes the currently open record. `cleanupOrphanedAttachments()` deletes attachments whose parent record no longer exists. Both are fire-and-forget on startup.
 - **Keyboard scroll fix** (`app.js`): `visualViewport` resize listener scrolls focused inputs into view on Android keyboards. Uses optional chaining for graceful degradation.
-- **Offline error messaging** (`send.js`): On fetch failure, `navigator.onLine` differentiates "Sem internet" vs "Erro no servidor" in the catch block.
+- **Single-flight send** (`send.js`): the `isSending` module guard blocks re-entry synchronously (before any await) and the button is disabled from the start. There is no automatic retry; on `navigator.onLine === false` the catch shows "Sem internet", otherwise an ambiguous failure (fetch throw or non-JSON response) shows the "não foi possível confirmar o envio" message instead of inviting a blind retry.
 
 ## Non-obvious architecture facts
 

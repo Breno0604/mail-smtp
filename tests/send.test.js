@@ -338,13 +338,80 @@ describe('sendEmail', () => {
 
   // ── CENÁRIO 5: Erro de rede ───────────────────────────────────────────
 
-  it('should return false on network error and show connection error toast', async () => {
+  it('should return false on network error and show uncertainty message when online', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     fetch.mockRejectedValue(new Error('Network failure'));
 
     const result = await sendEmail();
     expect(result).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(showSendModalMock).toHaveBeenCalledWith(
-      'Erro de conexão com o servidor. Tente novamente.'
+      'Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.'
+    );
+  });
+
+  // ── CENÁRIO 5B: Envio duplicado / guarda de reentrância ─────────────────
+
+  it('should make a single fetch when called concurrently', async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const [a, b] = await Promise.all([sendEmail(), sendEmail()]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect([a, b]).toContain(false);
+    expect([a, b]).toContain(true);
+  });
+
+  it('should disable button while sending and re-enable after pending fetch resolves', async () => {
+    let resolveFetch;
+    fetch.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveFetch = resolve;
+        })
+    );
+
+    const promise = sendEmail();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(DOM.btnEnviar.disabled).toBe(true);
+
+    resolveFetch({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+    await promise;
+    expect(DOM.btnEnviar.disabled).toBe(false);
+  });
+
+  it('should return false and show uncertainty message on non-JSON response without retry', async () => {
+    fetch.mockResolvedValue({
+      ok: false,
+      headers: { get: () => 'text/html' },
+      text: () => Promise.resolve('<html>error</html>'),
+      json: () => Promise.resolve({}),
+    });
+
+    const result = await sendEmail();
+    expect(result).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(showSendModalMock).toHaveBeenCalledWith(
+      'Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.'
+    );
+  });
+
+  it('should show offline message when fetch fails and navigator is offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fetch.mockRejectedValue(new Error('Network failure'));
+
+    const result = await sendEmail();
+    expect(result).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(showSendModalMock).toHaveBeenCalledWith(
+      'Sem internet — dados salvos. Conecte-se e clique Enviar novamente.'
     );
   });
 
