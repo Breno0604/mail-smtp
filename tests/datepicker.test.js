@@ -92,6 +92,7 @@ describe('datepicker', () => {
     expect(picker().classList.contains('hidden')).toBe(false);
     expect(dayButton('2024-03-20').classList.contains('selected')).toBe(true);
     expect(dayButton('2024-03-20').getAttribute('aria-pressed')).toBe('true');
+    expect(dayButton('2024-03-20').getAttribute('aria-selected')).toBe('true');
     expect(dayButton('2024-03-15').classList.contains('selected')).toBe(false);
 
     action('save').click();
@@ -150,6 +151,32 @@ describe('datepicker', () => {
     expect(monthTitle()).toBe('Maio de 2026');
     expect(dayButton('2026-05-10').classList.contains('selected')).toBe(true);
     await cancel(second);
+  });
+
+  it('trava a rolagem do fundo ao abrir e libera ao Salvar', async () => {
+    const promise = openDatePicker({ value: '2024-03-15' });
+    expect(document.body.classList.contains('date-picker-open')).toBe(true);
+
+    action('save').click();
+    await expect(promise).resolves.toBe('2024-03-15');
+    expect(document.body.classList.contains('date-picker-open')).toBe(false);
+  });
+
+  it('trava a rolagem do fundo ao abrir e libera ao Cancelar', async () => {
+    const promise = openDatePicker({ value: '2024-03-15' });
+    expect(document.body.classList.contains('date-picker-open')).toBe(true);
+
+    await cancel(promise);
+    expect(document.body.classList.contains('date-picker-open')).toBe(false);
+  });
+
+  it('trava a rolagem do fundo ao abrir e libera no Esc', async () => {
+    const promise = openDatePicker({ value: '2024-03-15' });
+    expect(document.body.classList.contains('date-picker-open')).toBe(true);
+
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await expect(promise).resolves.toBeNull();
+    expect(document.body.classList.contains('date-picker-open')).toBe(false);
   });
 
   it('usa a data atual do sistema quando now não é informado', async () => {

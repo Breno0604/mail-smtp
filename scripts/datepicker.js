@@ -18,6 +18,8 @@ const MONTH_NAMES = [
 
 const WEEKDAY_LABELS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
+const SCROLL_LOCK_CLASS = 'date-picker-open';
+
 let overlay = null;
 let titleEl = null;
 let monthEl = null;
@@ -48,6 +50,8 @@ function parseIsoDate(value) {
 }
 
 function settle(result) {
+  document.documentElement?.classList.remove(SCROLL_LOCK_CLASS);
+  document.body?.classList.remove(SCROLL_LOCK_CLASS);
   if (!resolveActive) return;
   const resolve = resolveActive;
   resolveActive = null;
@@ -192,6 +196,8 @@ export function openDatePicker({ title = 'Data', value = '', now = new Date() } 
 
   renderCalendar();
   overlay.classList.remove('hidden');
+  document.documentElement.classList.add(SCROLL_LOCK_CLASS);
+  document.body.classList.add(SCROLL_LOCK_CLASS);
   activePromise = new Promise(resolve => {
     resolveActive = resolve;
   });
