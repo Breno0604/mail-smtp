@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v234';
+const CACHE_NAME = 'retorno-v235';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

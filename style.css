@@ -40,6 +40,8 @@ body {
 }
 
 :root {
+  --app-header-height: 69px;
+
   /* ── Shadow tokens ──────────────────────────────────────────────────────── */
   --shadow-btn: 0 3px 8px;
   --shadow-btn-hover: 0 6px 16px;
@@ -71,12 +73,15 @@ body {
   background: #ffffff;
   border: 3px solid #3b82f6;
   border-radius: 10px;
-  overflow: hidden;
+  overflow: clip;
   box-shadow:
     0 2px 8px rgba(0, 0, 0, 0.08),
     0 1px 3px rgba(0, 0, 0, 0.06);
 }
 .sec-head {
+  position: sticky;
+  top: var(--app-header-height);
+  z-index: 9;
   padding: 0.75rem 0.5rem;
   font-weight: 700;
   font-size: 0.9rem;
@@ -649,9 +654,18 @@ textarea {
   color: #000000 !important;
   font-weight: 700 !important;
 }
+.sec-card input,
+.sec-card select,
+.sec-card textarea {
+  font-size: 17px !important;
+}
+.sec-card label,
+.sec-card .text-slate-600 {
+  color: #0f172a !important;
+}
 input::placeholder,
 textarea::placeholder {
-  color: #334155 !important;
+  color: #1e293b !important;
   opacity: 1;
 }
 
@@ -742,18 +756,18 @@ h3 {
 /* Botão compacto na linha do rótulo, alinhado ao texto. */
 .coord-refresh {
   position: relative;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  border: none;
+  border: 1px solid #60a5fa;
   border-radius: 8px;
-  background: #2563eb;
-  color: #fff;
-  font-size: 18px;
+  background: #bfdbfe;
+  color: #0f172a;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -765,7 +779,7 @@ h3 {
 .coord-refresh::after {
   content: '';
   position: absolute;
-  inset: -7px;
+  inset: -8px;
 }
 
 /* Área de toque de 44px expandida só para baixo/esquerda: o card tem
@@ -777,11 +791,13 @@ h3 {
 }
 
 .coord-refresh:hover {
-  background: #1d4ed8;
+  background: #93c5fd;
+  border-color: #3b82f6;
 }
 
 .coord-refresh:active {
-  background: #1e40af;
+  background: #60a5fa;
+  border-color: #2563eb;
 }
 
 .coord-refresh:focus-visible {
