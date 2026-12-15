@@ -47,6 +47,22 @@ describe('iniciais', () => {
       const data = document.getElementById('data');
       expect(data).toBeTruthy();
       expect(data.type).toBe('date');
+      expect(data.readOnly).toBe(true);
+      expect(data.placeholder).toBe('dd/mm/aaaa');
+    });
+
+    it('should wrap the date input with error span and placeholder in order', () => {
+      renderIniciais();
+      const data = document.getElementById('data');
+      const wrap = data.closest('.date-input-wrap');
+      expect(wrap).toBeTruthy();
+      expect(wrap.children[0]).toBe(data);
+      expect(data.nextElementSibling.classList.contains('field-error')).toBe(true);
+      const placeholder = wrap.querySelector('.date-placeholder');
+      expect(placeholder).toBeTruthy();
+      expect(placeholder.textContent).toBe('dd/mm/aaaa');
+      expect(placeholder.getAttribute('aria-hidden')).toBe('true');
+      expect(data.nextElementSibling.nextElementSibling).toBe(placeholder);
     });
 
     it('should create read-only time fields that never open the native picker', () => {
@@ -492,6 +508,76 @@ describe('iniciais', () => {
       await flushPromises();
 
       expect(document.getElementById('hora_fim').value).toBe('14:35');
+    });
+  });
+
+  describe('data — seletor em modal', () => {
+    const picker = () => document.getElementById('date-picker');
+
+    it('abre o modal ao clicar e salva a data escolhida com eventos borbulhando', async () => {
+      renderIniciais();
+      const data = document.getElementById('data');
+      data.value = '2024-03-15';
+      const onInput = vi.fn();
+      const onChange = vi.fn();
+      data.addEventListener('input', onInput);
+      data.addEventListener('change', onChange);
+
+      data.click();
+      expect(picker()).toBeTruthy();
+      expect(picker().classList.contains('hidden')).toBe(false);
+      expect(picker().querySelector('[data-date="2024-03-15"].selected')).toBeTruthy();
+
+      picker().querySelector('[data-date="2024-03-20"]').click();
+      picker().querySelector('[data-action="save"]').click();
+      await vi.waitFor(() => expect(data.value).toBe('2024-03-20'));
+
+      expect(onInput).toHaveBeenCalled();
+      expect(onChange).toHaveBeenCalled();
+      expect(onInput.mock.calls[0][0].bubbles).toBe(true);
+      expect(onChange.mock.calls[0][0].bubbles).toBe(true);
+      expect(picker().classList.contains('hidden')).toBe(true);
+    });
+
+    it('cancelar preserva a data anterior do campo', async () => {
+      renderIniciais();
+      const data = document.getElementById('data');
+      data.value = '2024-03-15';
+
+      data.click();
+      picker().querySelector('[data-date="2024-03-20"]').click();
+      picker().querySelector('[data-action="cancel"]').click();
+      await flushPromises();
+
+      expect(data.value).toBe('2024-03-15');
+      expect(picker().classList.contains('hidden')).toBe(true);
+    });
+
+    it('Esc fecha o modal sem alterar a data', async () => {
+      renderIniciais();
+      const data = document.getElementById('data');
+      data.value = '2024-03-15';
+
+      data.click();
+      picker().querySelector('[data-date="2024-03-20"]').click();
+      document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await flushPromises();
+
+      expect(data.value).toBe('2024-03-15');
+      expect(picker().classList.contains('hidden')).toBe(true);
+    });
+
+    it('Enter no campo abre o modal', async () => {
+      renderIniciais();
+      const data = document.getElementById('data');
+      data.value = '2024-03-15';
+
+      data.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(picker().classList.contains('hidden')).toBe(false);
+
+      picker().querySelector('[data-action="cancel"]').click();
+      await flushPromises();
+      expect(data.value).toBe('2024-03-15');
     });
   });
 

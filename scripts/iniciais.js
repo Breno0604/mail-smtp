@@ -5,6 +5,7 @@ import { showConfirm, showToast, clearFieldError, setFieldError } from './ui.js'
 import { iniciaisFields } from './fields.js';
 import { captureCoordinates } from './utils.js';
 import { openTimePicker } from './timepicker.js';
+import { openDatePicker } from './datepicker.js';
 import { INPUT_CLASS, SELECT_CLASS } from './styles.js';
 
 const linhaConfig = {
@@ -48,10 +49,36 @@ function createNumberInput() {
   return input;
 }
 
-function createDateInput() {
+// O seletor nativo nunca abre: a data é escolhida no modal da aplicação,
+// mas o campo segue type="date" para manter o contrato ISO (YYYY-MM-DD).
+function createDateInput(field) {
   const input = document.createElement('input');
   input.type = 'date';
+  input.readOnly = true;
   input.className = INPUT_CLASS;
+
+  const openPicker = () => {
+    openDatePicker({ title: field?.label || 'Data', value: input.value }).then(selected => {
+      if (selected === null) {
+        input.focus();
+        return;
+      }
+      input.value = selected;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+
+  input.addEventListener('click', event => {
+    event.preventDefault();
+    openPicker();
+  });
+  input.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    openPicker();
+  });
+
   return input;
 }
 
@@ -253,8 +280,23 @@ export function renderIniciais() {
 
     const group = document.createElement('div');
     group.appendChild(label);
-    group.appendChild(input);
-    group.appendChild(errorSpan);
+    if (field.tipo === 'date') {
+      // Placeholder custom ("dd/mm/aaaa") sobre o input vazio; o erro fica
+      // logo após o input para preservar input.nextElementSibling.
+      const dateWrap = document.createElement('div');
+      dateWrap.className = 'date-input-wrap';
+      const datePlaceholder = document.createElement('span');
+      datePlaceholder.className = 'date-placeholder';
+      datePlaceholder.setAttribute('aria-hidden', 'true');
+      datePlaceholder.textContent = FIELD_PLACEHOLDERS[field.nome] ?? field.label;
+      dateWrap.appendChild(input);
+      dateWrap.appendChild(errorSpan);
+      dateWrap.appendChild(datePlaceholder);
+      group.appendChild(dateWrap);
+    } else {
+      group.appendChild(input);
+      group.appendChild(errorSpan);
+    }
     wrapper.appendChild(group);
   });
 }
