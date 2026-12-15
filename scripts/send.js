@@ -3,7 +3,8 @@ import { state } from './state.js';
 import { updateRecordStatus, markSendAttempt, clearSendAttempt } from './db.js';
 import { showSendModal, showConfirm } from './ui.js';
 import { checkDuplicate } from './duplicate.js';
-import { compressAttachments } from './compress.js';
+import { compressAttachments, getTotalAttachmentBytes } from './compress.js';
+import { MAX_TOTAL_SIZE_MB, MAX_TOTAL_SIZE_BYTES } from './limits.js';
 import { validateAll, validateCoordinates } from './validation.js';
 import { collectAllData } from './collectors.js';
 import { composeEmail } from './email.js';
@@ -55,7 +56,23 @@ export async function sendEmail() {
       })
     );
 
-    const attachments = await compressAttachments(state.attachments);
+    let attachments;
+    try {
+      attachments = await compressAttachments(state.attachments);
+    } catch (err) {
+      console.error('[send] compress error:', err);
+      showSendModal(err?.message || 'Não foi possível processar os anexos. Tente novamente.');
+      return false;
+    }
+
+    const totalBytes = getTotalAttachmentBytes(attachments);
+    if (totalBytes > MAX_TOTAL_SIZE_BYTES) {
+      const totalMB = (totalBytes / (1024 * 1024)).toFixed(1).replace('.', ',');
+      showSendModal(
+        `Os anexos somam ${totalMB} MB após a compressão e excedem o limite total de ${MAX_TOTAL_SIZE_MB} MB. Remova ou substitua anexos antes de enviar.`
+      );
+      return false;
+    }
 
     btn.textContent = 'Enviando...';
 

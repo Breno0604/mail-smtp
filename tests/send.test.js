@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 import { state } from '../scripts/state.js';
+import { MAX_TOTAL_SIZE_BYTES } from '../scripts/limits.js';
 
 // Usar vi.hoisted() para criar referências compartilhadas entre o factory
 // do vi.mock e o escopo do teste, garantindo isolation de mocks.
@@ -14,6 +15,7 @@ const {
   validateCoordinatesMock,
   checkDuplicateMock,
   compressMock,
+  getTotalAttachmentBytesMock,
   updateStatusMock,
   markAttemptMock,
   clearAttemptMock,
@@ -26,6 +28,9 @@ const {
   validateCoordinatesMock: vi.fn(() => true),
   checkDuplicateMock: vi.fn(() => Promise.resolve(true)),
   compressMock: vi.fn(() => Promise.resolve([])),
+  getTotalAttachmentBytesMock: vi.fn(attachments =>
+    Math.ceil(attachments.reduce((n, a) => n + (a.content?.length || 0), 0) * (3 / 4))
+  ),
   updateStatusMock: vi.fn(() => Promise.resolve()),
   markAttemptMock: vi.fn(() => Promise.resolve()),
   clearAttemptMock: vi.fn(() => Promise.resolve()),
@@ -50,6 +55,7 @@ vi.mock('../scripts/duplicate.js', () => ({
 
 vi.mock('../scripts/compress.js', () => ({
   compressAttachments: compressMock,
+  getTotalAttachmentBytes: getTotalAttachmentBytesMock,
 }));
 
 vi.mock('../scripts/ui.js', () => ({
@@ -103,6 +109,9 @@ describe('sendEmail', () => {
     validateCoordinatesMock.mockImplementation(() => true);
     checkDuplicateMock.mockImplementation(() => Promise.resolve(true));
     compressMock.mockImplementation(() => Promise.resolve([]));
+    getTotalAttachmentBytesMock.mockImplementation(attachments =>
+      Math.ceil(attachments.reduce((n, a) => n + (a.content?.length || 0), 0) * (3 / 4))
+    );
     markAttemptMock.mockImplementation(() => Promise.resolve());
     clearAttemptMock.mockImplementation(() => Promise.resolve());
     updateStatusMock.mockImplementation((uuid, sentData, status) =>
@@ -574,5 +583,32 @@ describe('sendEmail', () => {
     const callBody = JSON.parse(fetch.mock.calls[0][1].body);
     expect(callBody.text).not.toContain('\n\n');
     expect(callBody.text).toBe('UC: 12345\nOS: 67890');
+  });
+
+  it('mostra modal e não envia quando a compressão falha', async () => {
+    compressMock.mockRejectedValueOnce(new Error('Não foi possível comprimir "foto.jpg".'));
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(showSendModalMock).toHaveBeenCalledWith('Não foi possível comprimir "foto.jpg".');
+    expect(markAttemptMock).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('mostra modal e não envia quando o total comprimido excede 4 MB', async () => {
+    const chars = Math.ceil((MAX_TOTAL_SIZE_BYTES * 4) / 3) + 4;
+    compressMock.mockResolvedValueOnce([
+      { filename: 'a.jpg', content: 'A'.repeat(chars), encoding: 'base64' },
+    ]);
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(showSendModalMock).toHaveBeenCalledWith(
+      expect.stringContaining('excedem o limite total de 4 MB')
+    );
+    expect(markAttemptMock).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
