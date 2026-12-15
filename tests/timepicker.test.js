@@ -53,13 +53,15 @@ describe('timepicker', () => {
   });
 
   describe('buildMinutes', () => {
-    it('oferece os minutos de 5 em 5', () => {
-      expect(buildMinutes()).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
+    it('oferece todos os minutos de 0 a 59, de 1 em 1', () => {
+      expect(buildMinutes()).toEqual(Array.from({ length: 60 }, (_, i) => i));
+      expect(buildMinutes()).toHaveLength(60);
     });
 
-    it('inclui um minuto fora da grade para não alterar o valor existente', () => {
+    it('mantém 60 minutos únicos quando recebe um minuto selecionado', () => {
       expect(buildMinutes(7)).toContain(7);
-      expect(buildMinutes(7)).toHaveLength(13);
+      expect(buildMinutes(7)).toHaveLength(60);
+      expect(new Set(buildMinutes(7)).size).toBe(60);
     });
   });
 
@@ -103,11 +105,13 @@ describe('timepicker', () => {
       expect(activeOption('minute').textContent).toBe('35');
     });
 
-    it('oferece as 24 horas e os minutos de 5 em 5', () => {
+    it('oferece as 24 horas e todos os minutos de 0 a 59', () => {
       openTimePicker({ value: '' });
 
       expect(wheel('hour').querySelectorAll('.time-picker-option')).toHaveLength(24);
-      expect(wheel('minute').querySelectorAll('.time-picker-option')).toHaveLength(12);
+      expect(wheel('minute').querySelectorAll('.time-picker-option')).toHaveLength(60);
+      expect(option('minute', 0).textContent).toBe('00');
+      expect(option('minute', 59).textContent).toBe('59');
       expect(HOURS).toHaveLength(24);
     });
 
@@ -120,6 +124,16 @@ describe('timepicker', () => {
 
       await expect(result).resolves.toBe('17:45');
       expect(isOpen()).toBe(false);
+    });
+
+    it('permite escolher um minuto que não é múltiplo de 5', async () => {
+      const result = openTimePicker({ value: '08:30' });
+
+      option('hour', 17).click();
+      option('minute', 37).click();
+      picker().querySelector('[data-action="save"]').click();
+
+      await expect(result).resolves.toBe('17:37');
     });
 
     it('devolve null ao cancelar, sem aplicar nada', async () => {

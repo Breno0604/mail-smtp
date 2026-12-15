@@ -8,20 +8,9 @@ const MINUTES_IN_HOUR = 60;
 
 export const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
-/**
- * Minutos oferecidos na roda: de 5 em 5, mais o minuto atual do campo quando
- * ele estiver fora da grade — assim abrir o modal não altera o valor salvo.
- */
-export function buildMinutes(selected) {
-  const minutes = [];
-  for (let minute = 0; minute < MINUTES_IN_HOUR; minute += MINUTE_STEP) {
-    minutes.push(minute);
-  }
-  if (Number.isInteger(selected) && !minutes.includes(selected)) {
-    minutes.push(selected);
-    minutes.sort((a, b) => a - b);
-  }
-  return minutes;
+/** Minutos oferecidos na roda: todos, de 1 em 1 (0 a 59). */
+export function buildMinutes() {
+  return Array.from({ length: MINUTES_IN_HOUR }, (_, minute) => minute);
 }
 
 /**

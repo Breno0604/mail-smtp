@@ -747,17 +747,16 @@ h3 {
   align-items: center;
   justify-content: center;
   flex: none;
-  border: 2px solid #1e3a8a;
+  border: none;
   border-radius: 8px;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 700;
+  background: transparent;
+  color: #64748b;
+  font-size: 18px;
+  font-weight: 400;
   line-height: 1;
   cursor: pointer;
   touch-action: manipulation;
   transition: all var(--transition-fast);
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
 }
 
 /* Área de toque de 44px sem aumentar o tamanho aparente do botão. */
@@ -776,15 +775,13 @@ h3 {
 }
 
 .coord-refresh:hover {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  border-color: #172554;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.45);
-  transform: translateY(-1px);
+  background: #eff6ff;
+  color: #2563eb;
 }
 
 .coord-refresh:active {
-  transform: translateY(0);
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.4);
+  background: #dbeafe;
+  color: #1d4ed8;
 }
 
 .coord-refresh:focus-visible {

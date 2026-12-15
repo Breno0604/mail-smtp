@@ -252,12 +252,14 @@ describe('iniciais', () => {
   });
 
   describe('coordenadas — layout do botão de captura', () => {
-    it('fica na linha do rótulo, à direita e acima do campo', () => {
+    it('fica logo ao lado do rótulo, acima do campo', () => {
       renderIniciais();
       const btn = document.querySelector('.coord-refresh');
       const label = document.querySelector('label[for="coordenadas"]');
       const input = document.getElementById('coordenadas');
 
+      expect(btn.parentElement.classList.contains('justify-between')).toBe(false);
+      expect(label.nextElementSibling).toBe(btn);
       expect(btn.parentElement).toBe(label.parentElement);
       expect(btn.parentElement.nextElementSibling.contains(input)).toBe(true);
       expect(btn.closest('.coord-wrapper')).toBeNull();
@@ -432,6 +434,22 @@ describe('iniciais', () => {
 
       expect(inicio.value).toBe('09:15');
       expect(fim.value).toBe('18:00');
+    });
+
+    it('aceita no Fim um minuto que não é múltiplo de 5, sem alterar o Início', async () => {
+      renderIniciais();
+      const inicio = document.getElementById('hora_inicio');
+      const fim = document.getElementById('hora_fim');
+      inicio.value = '08:00';
+
+      fim.click();
+      option('hour', 17).click();
+      option('minute', 37).click();
+      picker().querySelector('[data-action="save"]').click();
+      await flushPromises();
+
+      expect(fim.value).toBe('17:37');
+      expect(inicio.value).toBe('08:00');
     });
 
     it('cancelar preserva o horário anterior do campo', async () => {

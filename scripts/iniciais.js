@@ -167,7 +167,7 @@ function createCoordinatesGroup(field, label) {
   // Rótulo e botão dividem a mesma linha, acima do campo.
   label.classList.remove('block', 'mb-1');
   const header = document.createElement('div');
-  header.className = 'flex items-center justify-between gap-2 mb-1';
+  header.className = 'flex items-center gap-2 mb-1';
   header.appendChild(label);
   header.appendChild(refreshBtn);
 
