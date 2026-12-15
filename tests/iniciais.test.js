@@ -89,7 +89,7 @@ describe('iniciais', () => {
       renderIniciais();
       const coordenadas = document.getElementById('coordenadas');
       expect(coordenadas.inputMode).toBe('decimal');
-      expect(coordenadas.placeholder).toBe('-3.1245,-38.4156');
+      expect(coordenadas.placeholder).toBe('-3.4516,-38.4576');
       expect(coordenadas.hasAttribute('data-required')).toBe(true);
     });
 
@@ -100,7 +100,7 @@ describe('iniciais', () => {
       expect(document.getElementById('hora_fim').placeholder).toBe('hh:mm');
       expect(document.getElementById('uc').placeholder).toBe('00000');
       expect(document.getElementById('os').placeholder).toBe('00000');
-      expect(document.getElementById('coordenadas').placeholder).toBe('-3.1245,-38.4156');
+      expect(document.getElementById('coordenadas').placeholder).toBe('-3.4516,-38.4576');
     });
 
     it('should add data-required attribute to required fields', () => {
@@ -141,6 +141,23 @@ describe('iniciais', () => {
       // Check that some wrapper divs were created (grid-cols-2 etc)
       const wrappers = DOM.iniciaisCampos.querySelectorAll(':scope > div');
       expect(wrappers.length).toBeGreaterThan(0);
+    });
+
+    it('coloca coordenadas à direita de município na mesma linha', () => {
+      const DOCUMENT_POSITION_FOLLOWING = 4;
+      renderIniciais();
+      const municipio = document.getElementById('municipio');
+      const coordenadas = document.getElementById('coordenadas');
+      const linha = municipio.closest('.linha-municipio-coordenadas');
+
+      expect(linha).not.toBeNull();
+      expect(coordenadas.closest('.linha-municipio-coordenadas')).toBe(linha);
+      expect(linha.children).toHaveLength(2);
+      expect(linha.children[0].contains(municipio)).toBe(true);
+      expect(linha.children[1].contains(coordenadas)).toBe(true);
+      expect(
+        municipio.compareDocumentPosition(coordenadas) & DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
     });
 
     it('should render select for notificado with SIM and NÃO options', () => {
@@ -205,61 +222,140 @@ describe('iniciais', () => {
     });
   });
 
-  describe('coordenadas — sem preenchimento automático', () => {
+  describe('coordenadas — formatação automática ao digitar', () => {
     const coordInput = () => document.getElementById('coordenadas');
 
-    const digitar = valor => {
-      const input = coordInput();
-      input.value = valor;
-      input.dispatchEvent(new Event('input'));
+    const dispatchInput = (input, value, inputType) => {
+      input.value = value;
+      const event = new Event('input', { bubbles: true });
+      if (inputType) Object.defineProperty(event, 'inputType', { value: inputType });
+      input.dispatchEvent(event);
     };
 
-    it('não insere o sinal negativo nem o ponto decimal ao digitar', () => {
-      renderIniciais();
+    const typeText = text => {
+      const input = coordInput();
+      for (const char of text) {
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? start;
+        input.value = input.value.slice(0, start) + char + input.value.slice(end);
+        const caret = start + char.length;
+        input.setSelectionRange(caret, caret);
+        const event = new Event('input', { bubbles: true });
+        Object.defineProperty(event, 'inputType', { value: 'insertText' });
+        input.dispatchEvent(event);
+      }
+    };
 
-      digitar('3');
-      expect(coordInput().value).toBe('3');
+    const backspace = () => {
+      const input = coordInput();
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? start;
+      if (start !== end) {
+        input.value = input.value.slice(0, start) + input.value.slice(end);
+        input.setSelectionRange(start, start);
+      } else if (start > 0) {
+        input.value = input.value.slice(0, start - 1) + input.value.slice(start);
+        input.setSelectionRange(start - 1, start - 1);
+      } else {
+        return;
+      }
+      const event = new Event('input', { bubbles: true });
+      Object.defineProperty(event, 'inputType', { value: 'deleteContentBackward' });
+      input.dispatchEvent(event);
+    };
 
-      digitar('-3');
-      expect(coordInput().value).toBe('-3');
-
-      digitar('-3.');
-      expect(coordInput().value).toBe('-3.');
-
-      digitar('3.1245,38.4156');
-      expect(coordInput().value).toBe('3.1245,38.4156');
-    });
-
-    it('não completa a longitude ao digitar os algarismos', () => {
-      renderIniciais();
-
-      digitar('-3.1245,-38');
-      expect(coordInput().value).toBe('-3.1245,-38');
-    });
-
-    it('não reposiciona o cursor', () => {
+    it('insere o sinal "-" antes do primeiro número digitado', () => {
       renderIniciais();
       const input = coordInput();
-      input.value = '-3';
-      input.setSelectionRange(1, 1);
-      input.dispatchEvent(new Event('input'));
+      input.setSelectionRange(0, 0);
+
+      typeText('3');
 
       expect(input.value).toBe('-3');
-      expect(input.selectionStart).toBe(1);
+      expect(input.selectionStart).toBe(2);
+      expect(input.selectionEnd).toBe(2);
     });
 
-    it('preserva a edição e a exclusão exatamente como digitadas', () => {
+    it('insere o sinal "-" logo após a vírgula separadora', () => {
       renderIniciais();
+      const input = coordInput();
+      input.setSelectionRange(0, 0);
 
-      digitar('-3.1245,-38.4156');
-      digitar('-3.1245,-38.41');
-      expect(coordInput().value).toBe('-3.1245,-38.41');
+      typeText('3.4516,');
 
-      digitar('-3.1245,-38.');
-      expect(coordInput().value).toBe('-3.1245,-38.');
+      expect(input.value).toBe('-3.4516,-');
+      expect(input.selectionStart).toBe(input.value.length);
+      expect(input.selectionEnd).toBe(input.value.length);
+    });
 
-      digitar('-3.1245,');
-      expect(coordInput().value).toBe('-3.1245,');
+    it('monta a coordenada completa digitando sem os sinais', () => {
+      renderIniciais();
+      const input = coordInput();
+      input.setSelectionRange(0, 0);
+
+      typeText('3.4516,38.4576');
+
+      expect(input.value).toBe('-3.4516,-38.4576');
+      expect(input.selectionStart).toBe(input.value.length);
+      expect(input.selectionEnd).toBe(input.value.length);
+    });
+
+    it('não duplica sinais "--" ao digitar', () => {
+      renderIniciais();
+      const input = coordInput();
+      input.setSelectionRange(0, 0);
+
+      typeText('--3.4516,--38.4576');
+
+      expect(input.value).toBe('-3.4516,-38.4576');
+    });
+
+    it('preserva coordenada pronta colada e a posição do cursor', () => {
+      renderIniciais();
+      const input = coordInput();
+      input.value = '-3.4516,-38.4576';
+      input.setSelectionRange(8, 8);
+
+      const event = new Event('input', { bubbles: true });
+      Object.defineProperty(event, 'inputType', { value: 'insertFromPaste' });
+      input.dispatchEvent(event);
+
+      expect(input.value).toBe('-3.4516,-38.4576');
+      expect(input.selectionStart).toBe(8);
+      expect(input.selectionEnd).toBe(8);
+    });
+
+    it('permite apagar sinais e dígitos com backspace sem reinserir automaticamente', () => {
+      renderIniciais();
+      const input = coordInput();
+      input.setSelectionRange(0, 0);
+
+      typeText('3');
+      expect(input.value).toBe('-3');
+
+      backspace();
+      expect(input.value).toBe('-');
+
+      backspace();
+      expect(input.value).toBe('');
+
+      typeText('5');
+      expect(input.value).toBe('-5');
+    });
+
+    it('não reinsere o sinal após apagar o "-" da longitude com backspace', () => {
+      renderIniciais();
+      const input = coordInput();
+      input.setSelectionRange(0, 0);
+
+      typeText('3.4516,');
+      expect(input.value).toBe('-3.4516,-');
+
+      backspace();
+      expect(input.value).toBe('-3.4516,');
+
+      backspace();
+      expect(input.value).toBe('-3.4516');
     });
 
     it('remove o destaque de erro assim que o usuário digita', () => {
@@ -270,7 +366,7 @@ describe('iniciais', () => {
       errorSpan.textContent = 'Formato inválido';
       errorSpan.classList.add('show');
 
-      digitar('-3.1245,-38.4156');
+      typeText('3.4516,-38.4576');
 
       expect(input.classList.contains('error')).toBe(false);
       expect(errorSpan.classList.contains('show')).toBe(false);

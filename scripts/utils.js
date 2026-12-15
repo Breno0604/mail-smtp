@@ -13,6 +13,68 @@ export const COORDINATES_PATTERN = /^-\d\.\d{1,8},-\d{2}\.\d{1,8}$/;
 export const LATITUDE_LIMITS = { min: -90, max: 0 };
 export const LONGITUDE_LIMITS = { min: -180, max: 0 };
 
+function applyCoordinateEdit(value, cursor, start, end, replacement) {
+  const removed = end - start;
+  const inserted = replacement.length;
+  let nextCursor = cursor;
+  if (cursor >= end) nextCursor += inserted - removed;
+  else if (cursor > start) nextCursor = start + inserted;
+  const nextValue = value.slice(0, start) + replacement + value.slice(end);
+  return {
+    value: nextValue,
+    cursor: Math.max(0, Math.min(nextCursor, nextValue.length)),
+  };
+}
+
+/**
+ * Formata a digitação manual de coordenadas no padrão Google Maps:
+ * insere "-" antes do primeiro número e após a vírgula separadora,
+ * sem duplicar sinais e preservando a posição do cursor.
+ * Edições de exclusão são ignoradas pelo chamador para não prender o backspace.
+ * @returns {{value: string, cursor: number}}
+ */
+export function formatCoordinateInput(value, cursor = value.length) {
+  if (typeof value !== 'string' || value === '') {
+    return { value: typeof value === 'string' ? value : '', cursor: 0 };
+  }
+
+  let state = {
+    value,
+    cursor: Math.max(0, Math.min(cursor, value.length)),
+  };
+
+  const leadingMinus = /^-+/.exec(state.value);
+  if (leadingMinus && leadingMinus[0].length > 1) {
+    state = applyCoordinateEdit(state.value, state.cursor, 1, leadingMinus[0].length, '');
+  }
+
+  if (/^\d/.test(state.value)) {
+    state = applyCoordinateEdit(state.value, state.cursor, 0, 0, '-');
+  }
+
+  const commaIndex = state.value.indexOf(',');
+  if (commaIndex > 0) {
+    const afterComma = state.value.slice(commaIndex + 1);
+    const minusRun = /^-+/.exec(afterComma);
+    if (minusRun && minusRun[0].length > 1) {
+      state = applyCoordinateEdit(
+        state.value,
+        state.cursor,
+        commaIndex + 2,
+        commaIndex + 1 + minusRun[0].length,
+        ''
+      );
+    }
+
+    const nextChar = state.value[commaIndex + 1];
+    if (nextChar === undefined || /\d/.test(nextChar)) {
+      state = applyCoordinateEdit(state.value, state.cursor, commaIndex + 1, commaIndex + 1, '-');
+    }
+  }
+
+  return state;
+}
+
 /**
  * Converte o texto no par latitude/longitude.
  * @returns {{latitude: number, longitude: number}|null} null quando o formato é inválido

@@ -12,13 +12,6 @@ import {
 
 export const iniciaisFields = [
   {
-    linha: 0,
-    nome: 'coordenadas',
-    label: 'Coordenadas',
-    tipo: 'coordinates',
-    obrigatorio: true,
-  },
-  {
     linha: 1,
     nome: 'lider',
     label: 'Líder',
@@ -41,6 +34,13 @@ export const iniciaisFields = [
     tipo: 'select',
     obrigatorio: true,
     opcoes: municipioOptions,
+  },
+  {
+    linha: 3,
+    nome: 'coordenadas',
+    label: 'Coordenadas',
+    tipo: 'coordinates',
+    obrigatorio: true,
   },
   { linha: 4, nome: 'uc', label: 'UC', tipo: 'number', obrigatorio: true },
   { linha: 4, nome: 'os', label: 'OS', tipo: 'text', obrigatorio: true },

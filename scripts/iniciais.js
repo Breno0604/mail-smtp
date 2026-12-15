@@ -3,12 +3,13 @@ import { debouncedSave } from './persistence.js';
 import { addBlurValidation, validateCoordinates } from './validation.js';
 import { showConfirm, showToast, clearFieldError, setFieldError } from './ui.js';
 import { iniciaisFields } from './fields.js';
-import { captureCoordinates } from './utils.js';
+import { captureCoordinates, formatCoordinateInput } from './utils.js';
 import { openTimePicker } from './timepicker.js';
 import { openDatePicker } from './datepicker.js';
 import { INPUT_CLASS, SELECT_CLASS } from './styles.js';
 
 const linhaConfig = {
+  3: 'linha-municipio-coordenadas gap-3 mb-4',
   4: 'grid grid-cols-2 gap-3 mb-4',
   5: 'grid grid-cols-2 gap-3 mb-4',
   6: 'linha-data gap-3 mb-4',
@@ -135,11 +136,11 @@ function createCoordinatesGroup(field, label) {
   const input = document.createElement('input');
   input.id = field.nome;
   input.type = 'text';
-  // Teclado numérico no celular; '-' e '.' são digitados pelo usuário.
+  // Teclado numérico no celular; o ponto decimal é digitado pelo usuário.
   input.inputMode = 'decimal';
   input.autocomplete = 'off';
   input.className = INPUT_CLASS;
-  input.placeholder = '-3.1245,-38.4156';
+  input.placeholder = '-3.4516,-38.4576';
   if (field.obrigatorio) input.setAttribute('data-required', '');
 
   const refreshBtn = document.createElement('button');
@@ -184,10 +185,26 @@ function createCoordinatesGroup(field, label) {
     validateCoordinates();
   };
 
-  input.addEventListener('input', () => {
-    // Sem preenchimento automático: '-' e '.' são digitados pelo usuário.
+  let previousValue = input.value;
+
+  input.addEventListener('input', event => {
     // O aviso de formato só aparece ao sair do campo (ou no envio).
     limparErroCoordenadas();
+
+    const inputType = typeof event?.inputType === 'string' ? event.inputType : '';
+    const isDeletion =
+      inputType.startsWith('delete') || (!inputType && input.value.length < previousValue.length);
+
+    if (!isDeletion) {
+      const cursor = input.selectionStart ?? input.value.length;
+      const formatted = formatCoordinateInput(input.value, cursor);
+      if (formatted.value !== input.value) {
+        input.value = formatted.value;
+        input.setSelectionRange(formatted.cursor, formatted.cursor);
+      }
+    }
+
+    previousValue = input.value;
   });
 
   input.addEventListener('blur', () => {
@@ -201,7 +218,8 @@ function createCoordinatesGroup(field, label) {
   });
 
   // Rótulo acima do campo; o botão de localização fica dentro do campo.
-  label.classList.remove('block', 'mb-1');
+  // Mantém `block` para o header ter a mesma altura do label dos demais campos.
+  label.classList.remove('mb-1');
   const header = document.createElement('div');
   header.className = 'mb-1';
   header.appendChild(label);

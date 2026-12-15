@@ -10,6 +10,25 @@ import { compressImageFile } from './compress.js';
 
 export const RECORD_SCHEMA_VERSION = 1;
 
+// Compara snapshots independentemente da ordem das chaves (a ordem dos campos
+// no DOM pode mudar sem que os dados tenham mudado).
+function sortKeysDeep(value) {
+  if (Array.isArray(value)) return value.map(sortKeysDeep);
+  if (value && typeof value === 'object') {
+    return Object.keys(value)
+      .sort()
+      .reduce((sorted, key) => {
+        sorted[key] = sortKeysDeep(value[key]);
+        return sorted;
+      }, {});
+  }
+  return value;
+}
+
+function comparableJson(value) {
+  return JSON.stringify(sortKeysDeep(value));
+}
+
 let saveTimer = null;
 // Fila de saves: evita que dois saveState concorrentes se sobrescrevam fora de ordem.
 let saveChain = Promise.resolve();
@@ -89,20 +108,20 @@ async function saveStateNow() {
   let recordStatus = 'draft';
   if (existing) {
     if (existing.sentData) {
-      const curr = JSON.stringify({
+      const curr = comparableJson({
         iniciais: state.iniciais,
         retorno: state.retorno,
         equipamentos: state.equipamentos,
       });
       if (existing.sentData.snapshot) {
         if (Object.prototype.hasOwnProperty.call(existing.sentData.snapshot, 'attachments')) {
-          const currWithAttachments = JSON.stringify({
+          const currWithAttachments = comparableJson({
             iniciais: state.iniciais,
             retorno: state.retorno,
             equipamentos: state.equipamentos,
             attachments: attachmentsFingerprint,
           });
-          if (JSON.stringify(existing.sentData.snapshot) !== currWithAttachments) {
+          if (comparableJson(existing.sentData.snapshot) !== currWithAttachments) {
             recordStatus = 'changed';
           } else {
             recordStatus = 'sent';
@@ -111,11 +130,11 @@ async function saveStateNow() {
           // Compara com exatamente o que foi enviado: confiável mesmo se o
           // usuário editou durante um envio lento (o registro em disco já
           // teria os dados novos, mascarando a edição).
-          recordStatus = JSON.stringify(existing.sentData.snapshot) !== curr ? 'changed' : 'sent';
+          recordStatus = comparableJson(existing.sentData.snapshot) !== curr ? 'changed' : 'sent';
         }
       } else {
         // Legado (sem snapshot): compara com os campos gravados no registro.
-        const prev = JSON.stringify({
+        const prev = comparableJson({
           iniciais: existing.iniciais,
           retorno: existing.retorno,
           equipamentos: existing.equipamentos,
