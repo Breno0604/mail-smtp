@@ -372,46 +372,21 @@ textarea.is-filled:hover {
   min-width: 0;
 }
 
-/* === Linha Município + Coordenadas === */
-.linha-municipio-coordenadas {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  column-gap: 8px !important;
-}
+/* === Linha Município + Coordenadas ===
+   Usa a mesma grade 1fr 1fr de UC/OS (grid grid-cols-2 gap-3); aqui fica
+   apenas o ajuste do input de coordenadas para o botão interno e o
+   placeholder caberem na meia largura em qualquer tela. */
 .linha-municipio-coordenadas > * {
   min-width: 0;
 }
 .linha-municipio-coordenadas .coord-input-wrap input {
-  padding-right: 38px;
+  padding-right: 36px;
+  /* Coluna = (100vw - 36px) / 2; conteúdo útil = 50vw - 64px.
+     O placeholder tem ~7.8px de largura por px de fonte, com folga. */
+  font-size: clamp(10px, calc((50vw - 64px) / 7.8), 17px) !important;
 }
 .linha-municipio-coordenadas .coord-refresh {
   right: 8px;
-}
-
-@media (max-width: 359px) {
-  .sec-card .linha-municipio-coordenadas .coord-input-wrap input {
-    font-size: 15px !important;
-  }
-}
-@media (max-width: 330px) {
-  .sec-card .linha-municipio-coordenadas .coord-input-wrap input {
-    font-size: 14px !important;
-  }
-}
-@media (max-width: 310px) {
-  .sec-card .linha-municipio-coordenadas .coord-input-wrap input {
-    font-size: 13px !important;
-    padding-left: 5px;
-    padding-right: 34px;
-  }
-  .linha-municipio-coordenadas .coord-refresh {
-    right: 5px;
-  }
-}
-@media (max-width: 280px) {
-  .sec-card .linha-municipio-coordenadas .coord-input-wrap input {
-    font-size: 12px !important;
-  }
 }
 
 /* === New Form Button === */

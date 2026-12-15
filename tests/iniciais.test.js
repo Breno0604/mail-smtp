@@ -152,6 +152,8 @@ describe('iniciais', () => {
 
       expect(linha).not.toBeNull();
       expect(coordenadas.closest('.linha-municipio-coordenadas')).toBe(linha);
+      expect(linha.classList.contains('grid')).toBe(true);
+      expect(linha.classList.contains('grid-cols-2')).toBe(true);
       expect(linha.children).toHaveLength(2);
       expect(linha.children[0].contains(municipio)).toBe(true);
       expect(linha.children[1].contains(coordenadas)).toBe(true);

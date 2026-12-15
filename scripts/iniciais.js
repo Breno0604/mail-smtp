@@ -9,7 +9,7 @@ import { openDatePicker } from './datepicker.js';
 import { INPUT_CLASS, SELECT_CLASS } from './styles.js';
 
 const linhaConfig = {
-  3: 'linha-municipio-coordenadas gap-3 mb-4',
+  3: 'linha-municipio-coordenadas grid grid-cols-2 gap-3 mb-4',
   4: 'grid grid-cols-2 gap-3 mb-4',
   5: 'grid grid-cols-2 gap-3 mb-4',
   6: 'linha-data gap-3 mb-4',
