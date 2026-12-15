@@ -8,7 +8,9 @@ import {
   parseCoordinates,
   MAX_SIZE,
   SKIP_SIZE,
+  MAX_IMAGE_DIMENSION,
 } from '../scripts/utils.js';
+import { MAX_TOTAL_SIZE_MB, MAX_TOTAL_SIZE_BYTES } from '../scripts/limits.js';
 
 describe('utils', () => {
   describe('isValidCoordinates', () => {
@@ -130,6 +132,15 @@ describe('utils', () => {
 
     it('SKIP_SIZE should be greater than MAX_SIZE', () => {
       expect(SKIP_SIZE).toBeGreaterThan(MAX_SIZE);
+    });
+
+    it('MAX_IMAGE_DIMENSION should be 2048', () => {
+      expect(MAX_IMAGE_DIMENSION).toBe(2048);
+    });
+
+    it('total attachment budget should be 4 MB', () => {
+      expect(MAX_TOTAL_SIZE_MB).toBe(4);
+      expect(MAX_TOTAL_SIZE_BYTES).toBe(4 * 1024 * 1024);
     });
   });
 

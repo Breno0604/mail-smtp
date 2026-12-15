@@ -7,3 +7,6 @@ export const ATTACHMENTS_MIN = 2;
 export const ATTACHMENTS_MAX = 12;
 export const MAX_FILE_SIZE_MB = 8;
 export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+// 4 MB brutos ≈ 5,33 MB em base64, abaixo do limite de ~6 MB das Netlify Functions.
+export const MAX_TOTAL_SIZE_MB = 4;
+export const MAX_TOTAL_SIZE_BYTES = MAX_TOTAL_SIZE_MB * 1024 * 1024;

@@ -1,5 +1,6 @@
 export const MAX_SIZE = 650 * 1024;
 export const SKIP_SIZE = 670 * 1024;
+export const MAX_IMAGE_DIMENSION = 2048;
 
 // Formato obrigatório das coordenadas: -3.12345678,-38.41567890
 // latitude: sinal negativo, 1 algarismo, ponto e 1 a 8 casas decimais
