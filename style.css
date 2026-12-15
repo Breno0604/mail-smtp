@@ -646,10 +646,12 @@ h6,
 input,
 select,
 textarea {
-  color: #0f172a;
+  color: #000000 !important;
+  font-weight: 700 !important;
 }
-::placeholder {
-  color: #64748b;
+input::placeholder,
+textarea::placeholder {
+  color: #334155 !important;
   opacity: 1;
 }
 
@@ -749,10 +751,10 @@ h3 {
   flex: none;
   border: none;
   border-radius: 8px;
-  background: transparent;
-  color: #64748b;
+  background: #2563eb;
+  color: #fff;
   font-size: 18px;
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
   touch-action: manipulation;
@@ -775,13 +777,11 @@ h3 {
 }
 
 .coord-refresh:hover {
-  background: #eff6ff;
-  color: #2563eb;
+  background: #1d4ed8;
 }
 
 .coord-refresh:active {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #1e40af;
 }
 
 .coord-refresh:focus-visible {

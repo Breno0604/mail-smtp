@@ -3,7 +3,6 @@ import { state } from './state.js';
 import { saveState } from './persistence.js';
 import { showError } from './ui.js';
 import { ATTACHMENTS_MAX } from './limits.js';
-import { updateLivePreview } from './email.js';
 
 // Array para rastrear Object URLs criadas para previews
 let previewObjectUrls = [];
@@ -41,7 +40,6 @@ export function handleFileChange(e) {
 
   renderPreviews();
   updateFileCount();
-  updateLivePreview();
   DOM.fileInput.value = '';
   saveState();
 }
@@ -50,7 +48,6 @@ export function removeFile(index) {
   state.attachments.splice(index, 1);
   renderPreviews();
   updateFileCount();
-  updateLivePreview();
   saveState();
 }
 

@@ -610,14 +610,17 @@ describe('matrix review/send', () => {
     expect(saved.iniciais.uc).toBe('99999');
   });
 
-  it('T37 linha ANEXOS (n) aparece na revisão e atualiza ao remover', () => {
+  it('T37 revisão não exibe nomes/título de anexos', () => {
     state.iniciaisValido = false;
     state.attachments = [smallFile('um.jpg'), smallFile('dois.jpg')];
 
     updateLivePreview();
-    expect(DOM.previewCorpo.textContent).toContain('ANEXOS (2): um.jpg, dois.jpg');
+    expect(DOM.previewCorpo.textContent).not.toContain('ANEXOS');
+    expect(DOM.previewCorpo.textContent).not.toContain('um.jpg');
+    expect(DOM.previewCorpo.textContent).not.toContain('dois.jpg');
 
     removeFile(0);
-    expect(DOM.previewCorpo.textContent).toContain('ANEXOS (1): dois.jpg');
+    expect(DOM.previewCorpo.textContent).not.toContain('ANEXOS');
+    expect(DOM.previewCorpo.textContent).not.toContain('dois.jpg');
   });
 });

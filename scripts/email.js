@@ -145,11 +145,5 @@ export function composeEmail(data) {
 
 export function updateLivePreview() {
   const data = collectAllData();
-  const body = composeEmail(data);
-  if (data.attachments?.length > 0) {
-    const nomes = data.attachments.map(f => f.name);
-    DOM.previewCorpo.textContent = body + `\n\nANEXOS (${nomes.length}): ${nomes.join(', ')}`;
-  } else {
-    DOM.previewCorpo.textContent = body;
-  }
+  DOM.previewCorpo.textContent = composeEmail(data);
 }
