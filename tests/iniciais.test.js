@@ -262,19 +262,25 @@ describe('iniciais', () => {
   });
 
   describe('coordenadas — layout do botão de captura', () => {
-    it('fica logo ao lado do rótulo, acima do campo', () => {
+    it('fica dentro do campo, junto do input em .coord-input-wrap', () => {
       renderIniciais();
       const btn = document.querySelector('.coord-refresh');
       const label = document.querySelector('label[for="coordenadas"]');
       const input = document.getElementById('coordenadas');
 
-      expect(btn.parentElement.classList.contains('justify-between')).toBe(false);
-      expect(label.nextElementSibling).toBe(btn);
-      expect(btn.parentElement).toBe(label.parentElement);
-      expect(btn.parentElement.nextElementSibling.contains(input)).toBe(true);
-      expect(btn.closest('.coord-wrapper')).toBeNull();
+      expect(btn.closest('.coord-input-wrap')).not.toBeNull();
+      expect(btn.closest('.coord-wrapper')).not.toBeNull();
+      expect(btn.closest('.coord-wrapper').contains(btn.closest('.coord-input-wrap'))).toBe(true);
+      expect(input.closest('.coord-input-wrap')).toBe(btn.closest('.coord-input-wrap'));
+      expect(btn.parentElement).toBe(input.parentElement);
+      expect(label.contains(btn)).toBe(false);
+      expect(label.parentElement.contains(btn)).toBe(false);
       expect(btn.getAttribute('aria-label')).toBe('Atualizar coordenadas');
       expect(btn.title).toBe('Atualizar coordenadas');
+      expect(btn.querySelector('svg')).not.toBeNull();
+      const error = document.querySelector('.coord-wrapper .field-error');
+      expect(error.parentElement.classList.contains('coord-wrapper')).toBe(true);
+      expect(btn.parentElement.contains(error)).toBe(false);
     });
   });
 

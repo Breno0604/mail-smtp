@@ -30,7 +30,8 @@ export function showToast(msg, success) {
 function findFieldErrorSpan(el) {
   const sibling = el.nextElementSibling;
   if (sibling && sibling.classList.contains('field-error')) return sibling;
-  return el.parentElement?.querySelector('.field-error') || null;
+  const scope = el.closest('.coord-wrapper') || el.parentElement;
+  return scope?.querySelector('.field-error') || null;
 }
 
 export function setFieldError(el, message) {

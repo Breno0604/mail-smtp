@@ -338,11 +338,22 @@ textarea.is-filled:hover {
 /* === Linha Data Grid === */
 .linha-data {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+.linha-data > * {
+  min-width: 0;
 }
 @media (max-width: 640px) {
   .linha-data {
-    grid-template-columns: 1.4fr 1fr 1fr;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 400px) {
+  .linha-data {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .linha-data > :first-child {
+    grid-column: 1 / -1;
   }
 }
 
@@ -672,13 +683,13 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #64748b !important;
+  color: #94a3b8 !important;
   font-weight: 400 !important;
   opacity: 1;
   text-transform: none !important;
 }
 select:not(.is-filled) {
-  color: #64748b !important;
+  color: #94a3b8 !important;
   font-weight: 400 !important;
   text-transform: none !important;
 }
@@ -686,8 +697,30 @@ input[type='date'] {
   text-transform: none !important;
 }
 input[type='date']:not(.is-filled) {
-  color: #64748b !important;
+  color: #94a3b8 !important;
   font-weight: 400 !important;
+}
+
+/* === Field icons === */
+.sec-card input[type='date'],
+.sec-card .time-input {
+  background-repeat: no-repeat;
+  background-position: right 5px center;
+  background-size: 16px 16px;
+  padding-left: 8px;
+  padding-right: 24px;
+  cursor: pointer;
+}
+.sec-card input[type='date'] {
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f172a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>");
+}
+.sec-card .time-input {
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f172a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg>");
+}
+/* Ícone nativo oculto (área clicável preservada); o desenho é o background acima. */
+.sec-card input[type='date']::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
 }
 
 /* Preview do email em negrito (seção Revisão) */
@@ -774,33 +807,40 @@ h3 {
   width: 100%;
 }
 
-/* Botão compacto na linha do rótulo, alinhado ao texto. */
-.coord-refresh {
+.coord-input-wrap {
   position: relative;
-  width: 28px;
-  height: 28px;
+}
+.coord-input-wrap input {
+  padding-right: 44px;
+}
+
+/* Ícone de atualização dentro do campo, sem borda/fundo. */
+.coord-refresh {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: none;
-  border: 1px solid #60a5fa;
-  border-radius: 8px;
-  background: #bfdbfe;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: #0f172a;
-  font-size: 16px;
-  font-weight: 700;
   line-height: 1;
   cursor: pointer;
   touch-action: manipulation;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast);
 }
 
 /* Área de toque de 44px sem aumentar o tamanho aparente do botão. */
 .coord-refresh::after {
   content: '';
   position: absolute;
-  inset: -8px;
+  inset: -10px;
 }
 
 /* Área de toque de 44px expandida só para baixo/esquerda: o card tem
@@ -812,25 +852,20 @@ h3 {
 }
 
 .coord-refresh:hover {
-  background: #93c5fd;
-  border-color: #3b82f6;
+  color: #2563eb;
 }
 
 .coord-refresh:active {
-  background: #60a5fa;
-  border-color: #2563eb;
+  color: #1e40af;
 }
 
 .coord-refresh:focus-visible {
   outline: 2px solid #1d4ed8;
   outline-offset: 2px;
+  border-radius: 6px;
 }
 
 /* === Time picker modal ─────────────────────────────────────────────────── */
-.time-input {
-  cursor: pointer;
-}
-
 .time-picker-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;

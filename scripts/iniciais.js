@@ -118,7 +118,8 @@ function createCoordinatesGroup(field, label) {
   const refreshBtn = document.createElement('button');
   refreshBtn.type = 'button';
   refreshBtn.className = 'coord-refresh';
-  refreshBtn.innerHTML = '&#x21BB;';
+  refreshBtn.innerHTML =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
   refreshBtn.title = 'Atualizar coordenadas';
   refreshBtn.setAttribute('aria-label', 'Atualizar coordenadas');
   refreshBtn.addEventListener('click', async e => {
@@ -172,14 +173,20 @@ function createCoordinatesGroup(field, label) {
     acusarSeInvalido();
   });
 
-  // Rótulo e botão dividem a mesma linha, acima do campo.
+  // Rótulo acima do campo; o botão de localização fica dentro do campo.
   label.classList.remove('block', 'mb-1');
   const header = document.createElement('div');
-  header.className = 'flex items-center gap-2 mb-1';
+  header.className = 'mb-1';
   header.appendChild(label);
-  header.appendChild(refreshBtn);
 
-  coordWrapper.appendChild(input);
+  // O span de erro fica fora do wrap para não deslocar o ícone (top:50% relativo ao
+  // wrap); findFieldErrorSpan (ui.js) o busca dentro de .coord-wrapper.
+  const inputWrap = document.createElement('div');
+  inputWrap.className = 'coord-input-wrap';
+  inputWrap.appendChild(input);
+  inputWrap.appendChild(refreshBtn);
+
+  coordWrapper.appendChild(inputWrap);
   coordWrapper.appendChild(coordError);
 
   const group = document.createElement('div');
