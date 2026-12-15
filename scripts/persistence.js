@@ -13,8 +13,6 @@ export const RECORD_SCHEMA_VERSION = 1;
 let saveTimer = null;
 // Fila de saves: evita que dois saveState concorrentes se sobrescrevam fora de ordem.
 let saveChain = Promise.resolve();
-// Evita recomprimir o mesmo anexo a cada autosave.
-const compressedFileCache = new WeakMap();
 
 /**
  * Persiste o estado atual no IndexedDB.
@@ -264,18 +262,13 @@ async function serializeAttachments(files) {
 
 /**
  * Anexos são gravados comprimidos (mesma regra do envio) para reduzir a quota
- * consumida. O cache evita recompressão a cada autosave.
+ * consumida; o cache de compressão vive em compress.js e é compartilhado com o envio.
  */
 async function getStoredFile(file) {
-  if (compressedFileCache.has(file)) return compressedFileCache.get(file);
-
-  let storedFile = file;
   try {
-    storedFile = await compressImageFile(file);
+    return await compressImageFile(file);
   } catch (err) {
     console.error('compressImageFile error:', err);
+    return file;
   }
-
-  compressedFileCache.set(file, storedFile);
-  return storedFile;
 }

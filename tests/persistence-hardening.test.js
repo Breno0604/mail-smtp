@@ -207,6 +207,32 @@ describe('P2 — anexos comprimidos e quota', () => {
     expect(storedAttachments[0].type).toBe('image/jpeg');
   });
 
+  it('mantém o arquivo original quando a compressão falha', async () => {
+    state.attachments = [
+      new File([new ArrayBuffer(800 * 1024)], 'foto.jpg', { type: 'image/jpeg' }),
+    ];
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(cb => cb(null));
+    const spy = vi.spyOn(dbModule, 'saveRecordAtomic').mockResolvedValue(undefined);
+
+    await saveState();
+
+    expect(spy.mock.calls[0][2][0].name).toBe('foto.jpg');
+  });
+
+  it('reutiliza a compressão no envio após salvar', async () => {
+    const file = new File([new ArrayBuffer(800 * 1024)], 'foto.jpg', { type: 'image/jpeg' });
+    state.attachments = [file];
+    vi.spyOn(dbModule, 'saveRecordAtomic').mockResolvedValue(undefined);
+    const toBlobSpy = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob');
+
+    await saveState();
+    const callsAfterSave = toBlobSpy.mock.calls.length;
+    const { compressAttachments } = await import('../scripts/compress.js');
+    await compressAttachments([file]);
+
+    expect(toBlobSpy.mock.calls.length).toBe(callsAfterSave);
+  });
+
   it('ao estourar a quota, salva o formulário sem anexos', async () => {
     state.attachments = [new File(['x'], 'a.jpg', { type: 'image/jpeg' })];
     const spy = vi
