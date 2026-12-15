@@ -298,6 +298,18 @@ describe('iniciais', () => {
       expect(error.parentElement.classList.contains('coord-wrapper')).toBe(true);
       expect(btn.parentElement.contains(error)).toBe(false);
     });
+
+    it('usa ícone azul de sincronização com setas circulares e fundo transparente', () => {
+      renderIniciais();
+      const svg = document.querySelector('.coord-refresh svg');
+
+      expect(svg.getAttribute('fill')).toBe('none');
+      expect(svg.getAttribute('stroke')).toBe('currentColor');
+      expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+      expect(svg.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
+      expect(svg.querySelectorAll('path')).toHaveLength(2);
+      expect(svg.querySelectorAll('path, polyline')).toHaveLength(4);
+    });
   });
 
   describe('coordenadas — aviso ao sair do campo', () => {
