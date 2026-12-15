@@ -178,19 +178,19 @@ export const LIGACAO_NOVA_MT_FIELDS = [
   },
   {
     linha: 3,
-    nome: 'tipo_medicao',
-    label: 'Medição',
-    tipo: 'select',
-    opcoes: ['ACOPLADA', 'CUBICULO', 'SEMI-DIRETA', 'DIRETA'],
-    condicional: { campoRef: 'retorno_ligacao', valor: ['VISTORIA', 'VISTORIA + LIGAÇÃO'] },
-  },
-  {
-    linha: 3,
     nome: 'status_medicao',
     label: 'Status Medição',
     tipo: 'select',
     opcoes: ['COM MEDICAO', 'SEM MEDICAO'],
     condicional: { campoRef: 'retorno_ligacao', valor: ['VISTORIA', 'VISTORIA + LIGAÇÃO'] },
+  },
+  {
+    linha: 3,
+    nome: 'tipo_medicao',
+    label: 'Medição',
+    tipo: 'select',
+    opcoes: ['ACOPLADA', 'CUBICULO', 'SEMI-DIRETA', 'DIRETA'],
+    condicional: { campoRef: 'status_medicao', valor: 'COM MEDICAO' },
   },
   {
     linha: 4,

@@ -238,8 +238,9 @@ describe('email', () => {
       // Template overrides field-by-field rendering for LIGACAO NOVA MEDIA TENSAO
       // VISTORIA variant selected, but no conditional blocks match (no obra, etc.)
       // Only unconditional blocks render: empty + {descricao}
-      expect(body).toContain('{DESCRICAO}');
-      expect(body).not.toContain('EXECUTADO:');
+      expect(body).toContain('(NAO PREENCHIDO)');
+      expect(body).not.toMatch(/\{[^}]+\}/);
+      expect(body).toContain('EXECUTADO: VISTORIA');
       expect(body).not.toContain('OBRA:');
       expect(body).not.toContain('LIGACAO:');
       expect(body).not.toContain('TOMBAMENTO:');
@@ -475,7 +476,8 @@ describe('email', () => {
           retorno: { ...ucData.retorno, 'aplicado-toi': 'NAO', toi: '' },
         };
         const result = applyRetornoTemplate('INSPECAO UC CORTADA I15', data);
-        expect(result).not.toContain('TOI:');
+        expect(result).toContain('APLICADO TOI: NAO');
+        expect(result).not.toContain('\nTOI:');
       });
 
       it('should render full UC CORTADA template correctly', () => {

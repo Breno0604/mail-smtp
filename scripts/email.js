@@ -23,30 +23,30 @@ EQUIPMENT_KEYS.forEach(e => {
   EQUIP_LABELS[e.key] = e.label;
 });
 
-function matchCondition(condicao, data) {
+export function matchCondition(condicao, data) {
   if (!condicao) return true;
   if (Array.isArray(condicao)) {
     return condicao.every(c => matchCondition(c, data));
   }
-  const valorCampo = data.retorno?.[condicao.campo];
+  const valorCampo = data.retorno?.[condicao.campo] ?? '';
+  let result;
   if (condicao.valor !== undefined) {
     const valores = Array.isArray(condicao.valor) ? condicao.valor : [condicao.valor];
-    return valores.includes(valorCampo);
+    result = valores.includes(valorCampo);
+  } else if (condicao.diferenteDe !== undefined) {
+    result = valorCampo !== condicao.diferenteDe;
+  } else {
+    return false;
   }
-  if (condicao.diferenteDe !== undefined) {
-    return valorCampo !== condicao.diferenteDe;
-  }
-  return false;
+  return condicao.negado ? !result : result;
 }
 
 function resolvePlaceholders(texto, data) {
-  for (const [nome, valor] of Object.entries(data.retorno || {})) {
-    texto = texto.replaceAll(`{${nome}}`, valor || '');
-  }
-  for (const [nome, valor] of Object.entries(data.iniciais || {})) {
-    texto = texto.replaceAll(`{${nome}}`, valor || '');
-  }
-  return texto;
+  return texto.replace(/\{([^{}]+)\}/g, (_match, nome) => {
+    const valor = data.retorno?.[nome] ?? data.iniciais?.[nome];
+    if (valor === undefined || valor === null || valor === '') return '(nao preenchido)';
+    return String(valor);
+  });
 }
 
 export function applyRetornoTemplate(tipo, data) {
@@ -145,5 +145,11 @@ export function composeEmail(data) {
 
 export function updateLivePreview() {
   const data = collectAllData();
-  DOM.previewCorpo.textContent = composeEmail(data);
+  const body = composeEmail(data);
+  if (data.attachments?.length > 0) {
+    const nomes = data.attachments.map(f => f.name);
+    DOM.previewCorpo.textContent = body + `\n\nANEXOS (${nomes.length}): ${nomes.join(', ')}`;
+  } else {
+    DOM.previewCorpo.textContent = body;
+  }
 }

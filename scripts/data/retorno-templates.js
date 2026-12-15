@@ -18,6 +18,7 @@ const UC_CORTADA_TEMPLATE = [
         texto: 'VIAVEL RETIRAR {viavel-retirar}',
         condicao: { campo: 'viavel-retirar', diferenteDe: 'N/A' },
       },
+      { texto: 'APLICADO TOI: {aplicado-toi}' },
       { texto: 'TOI: {toi}', condicao: { campo: 'aplicado-toi', valor: 'SIM' } },
       { texto: '' },
       { texto: '{descricao}' },
@@ -75,6 +76,7 @@ const LIGACAO_NOVA_MT_TEMPLATE = [
   {
     condicao: { campo: 'retorno_ligacao', valor: 'VISTORIA' },
     blocos: [
+      { texto: 'EXECUTADO: {retorno_ligacao}' },
       {
         condicao: { campo: 'obra', valor: 'CONCLUIDA' },
         texto: 'OBRA CONCLUIDA',
@@ -159,6 +161,7 @@ const LIGACAO_NOVA_MT_TEMPLATE = [
   {
     condicao: { campo: 'retorno_ligacao', valor: 'LIGAÇÃO' },
     blocos: [
+      { texto: 'EXECUTADO: {retorno_ligacao}' },
       {
         condicao: { campo: 'ligacao', valor: 'CONCLUIDA' },
         texto: 'LIGAÇÃO CONCLUIDA',
@@ -179,6 +182,7 @@ const LIGACAO_NOVA_MT_TEMPLATE = [
   {
     condicao: { campo: 'retorno_ligacao', valor: 'VISTORIA + LIGAÇÃO' },
     blocos: [
+      { texto: 'EXECUTADO: {retorno_ligacao}' },
       {
         condicao: { campo: 'ligacao', valor: 'CONCLUIDA' },
         texto: 'LIGAÇÃO CONCLUIDA',

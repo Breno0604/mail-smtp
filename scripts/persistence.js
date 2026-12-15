@@ -1,7 +1,7 @@
 // scripts/persistence.js
 import { state, setCurrentUUID } from './state.js';
 import { getRecord, saveRecordAtomic } from './db.js';
-import { toBase64 } from './utils.js';
+import { toBase64, fingerprintAttachments } from './utils.js';
 import { generateUUID } from './uuid.js';
 import { collectIniciais, collectRetorno, collectEquipamentos } from './collectors.js';
 import { iniciaisFields, getAllRetornoFieldNames } from './fields.js';
@@ -76,6 +76,15 @@ async function saveStateNow() {
     existing.updatedAt !== state._lastSeenUpdatedAt
   );
 
+  let serializedAttachments;
+  try {
+    serializedAttachments = await serializeAttachments(state.attachments);
+  } catch (err) {
+    console.error('serializeAttachments error:', err);
+    serializedAttachments = [];
+  }
+  const attachmentsFingerprint = fingerprintAttachments(serializedAttachments);
+
   // 4. Determine status (reuses existing — no more getRecord call)
   let recordStatus = 'draft';
   if (existing) {
@@ -86,10 +95,24 @@ async function saveStateNow() {
         equipamentos: state.equipamentos,
       });
       if (existing.sentData.snapshot) {
-        // Compara com exatamente o que foi enviado: confiável mesmo se o
-        // usuário editou durante um envio lento (o registro em disco já
-        // teria os dados novos, mascarando a edição).
-        recordStatus = JSON.stringify(existing.sentData.snapshot) !== curr ? 'changed' : 'sent';
+        if (Object.prototype.hasOwnProperty.call(existing.sentData.snapshot, 'attachments')) {
+          const currWithAttachments = JSON.stringify({
+            iniciais: state.iniciais,
+            retorno: state.retorno,
+            equipamentos: state.equipamentos,
+            attachments: attachmentsFingerprint,
+          });
+          if (JSON.stringify(existing.sentData.snapshot) !== currWithAttachments) {
+            recordStatus = 'changed';
+          } else {
+            recordStatus = 'sent';
+          }
+        } else {
+          // Compara com exatamente o que foi enviado: confiável mesmo se o
+          // usuário editou durante um envio lento (o registro em disco já
+          // teria os dados novos, mascarando a edição).
+          recordStatus = JSON.stringify(existing.sentData.snapshot) !== curr ? 'changed' : 'sent';
+        }
       } else {
         // Legado (sem snapshot): compara com os campos gravados no registro.
         const prev = JSON.stringify({
@@ -122,23 +145,12 @@ async function saveStateNow() {
     retorno: keepLegacyKeys(state.retorno, existing?.retorno, getAllRetornoFieldNames()),
     tipoOrdem: state.iniciais['tipo-ordem'] || '',
     equipamentos: state.equipamentos,
-    attachmentCount: state.attachments.length,
+    attachmentCount: serializedAttachments.length,
     sentData: existing?.sentData ?? null,
     // Preserva tentativa de envio pendente: um save concorrente durante o
     // fetch não pode apagar o lastAttemptAt gravado por markSendAttempt.
     lastAttemptAt: existing?.lastAttemptAt ?? null,
   };
-
-  let serializedAttachments;
-  try {
-    serializedAttachments = await serializeAttachments(state.attachments);
-    // Count reflects what is actually being written (attachments may change during serialization)
-    data.attachmentCount = serializedAttachments.length;
-  } catch (err) {
-    console.error('serializeAttachments error:', err);
-    serializedAttachments = [];
-    data.attachmentCount = 0;
-  }
 
   try {
     await saveRecordAtomic(state.currentUUID, data, serializedAttachments);

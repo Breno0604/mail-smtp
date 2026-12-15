@@ -9,6 +9,7 @@ import { validateAll, validateCoordinates } from './validation.js';
 import { collectAllData } from './collectors.js';
 import { composeEmail } from './email.js';
 import { saveState, enqueuePersistence } from './persistence.js';
+import { fingerprintAttachments } from './utils.js';
 
 let isSending = false;
 
@@ -48,7 +49,7 @@ export async function sendEmail() {
 
     // Snapshot do que está sendo enviado: se o usuário editar durante um
     // envio lento, o status final vira 'changed' em vez de esconder a edição.
-    const sentSnapshot = JSON.parse(
+    const snapshotSections = JSON.parse(
       JSON.stringify({
         iniciais: collectedData.iniciais || {},
         retorno: collectedData.retorno || {},
@@ -64,6 +65,8 @@ export async function sendEmail() {
       showSendModal(err?.message || 'Não foi possível processar os anexos. Tente novamente.');
       return false;
     }
+
+    const sentSnapshot = { ...snapshotSections, attachments: fingerprintAttachments(attachments) };
 
     const totalBytes = getTotalAttachmentBytes(attachments);
     if (totalBytes > MAX_TOTAL_SIZE_BYTES) {
@@ -123,12 +126,26 @@ export async function sendEmail() {
     if (res.ok && data.success) {
       showSendModal('Email enviado com sucesso!', { offerNew: true });
       if (state.currentUUID) {
+        let currentFingerprint = '';
+        if (state.attachments.length > 0) {
+          try {
+            currentFingerprint = fingerprintAttachments(
+              await compressAttachments(state.attachments)
+            );
+          } catch (_err) {
+            currentFingerprint = null;
+          }
+        }
         const currentJson = JSON.stringify({
           iniciais: state.iniciais,
           retorno: state.retorno,
           equipamentos: state.equipamentos,
+          attachments: currentFingerprint,
         });
-        const finalStatus = currentJson === JSON.stringify(sentSnapshot) ? 'sent' : 'changed';
+        const finalStatus =
+          currentFingerprint !== null && currentJson === JSON.stringify(sentSnapshot)
+            ? 'sent'
+            : 'changed';
         try {
           const updated = await enqueuePersistence(() =>
             updateRecordStatus(

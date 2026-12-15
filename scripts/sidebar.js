@@ -5,6 +5,7 @@ import { formatDate } from './utils.js';
 import { applyRecord } from './restore.js';
 import { resetForm } from './reset.js';
 import { showConfirm, showToast } from './ui.js';
+import { flushPendingSave } from './persistence.js';
 
 export function closeSidebar() {
   document.body.classList.remove('sidebar-open');
@@ -100,6 +101,7 @@ export async function renderSidebar(filterTerm = '') {
     editBtn.addEventListener('click', async e => {
       e.stopPropagation();
       try {
+        await flushPendingSave();
         const full = await getRecord(record.uuid);
         if (!full) return;
         await loadRecord(full);

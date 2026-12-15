@@ -8,7 +8,7 @@ import { renderPreviews, updateFileCount } from './attachments.js';
 import { base64ToBlob, ensureSelectOption } from './utils.js';
 import { getAttachmentsByUuid } from './db.js';
 import { updateLivePreview } from './email.js';
-import { collectIniciais } from './collectors.js';
+import { collectIniciais, collectRetorno } from './collectors.js';
 import { updateAllFilledClasses } from './filled-state.js';
 
 /**
@@ -110,6 +110,7 @@ export async function applyRecord(record) {
   if (record.tipoOrdem) {
     renderRetorno();
     setRetornoData(record.retorno);
+    collectRetorno();
   }
 
   // ── Render Equipamentos ─────────────────────────────────────────────────

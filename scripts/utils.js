@@ -40,6 +40,24 @@ export function isValidCoordinates(value) {
   return coords !== null && isCoordinatesInRange(coords);
 }
 
+export function fingerprintAttachments(attachments) {
+  if (!attachments || attachments.length === 0) return '';
+  return attachments
+    .map(item => {
+      const name = item.filename ?? item.name ?? '';
+      const rawContent = item.content ?? item.data ?? '';
+      const content = typeof rawContent === 'string' ? rawContent : String(rawContent);
+      let hash = 0x811c9dc5;
+      for (let i = 0; i < content.length; i++) {
+        hash ^= content.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193);
+      }
+      const hashHex = (hash >>> 0).toString(16).padStart(8, '0');
+      return `${name}:${content.length}:${hashHex}`;
+    })
+    .join('|');
+}
+
 export function toBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

@@ -98,6 +98,7 @@ export function toggleSectionVisibility(tipo) {
     // Value is empty ("Selecione") - keep section hidden but don't set to NAO
     section.classList.add('hidden');
     state.equipamentos[tipo === 'instalados' ? 'instaladoEquip' : 'retiradoEquip'] = '';
+    clearSection(tipo);
   }
 
   debouncedSave();

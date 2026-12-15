@@ -5,7 +5,9 @@ import { addBlurValidation } from './validation.js';
 import { getRetornoFields } from './fields.js';
 import { INPUT_CREATORS } from './iniciais.js';
 import { ensureSelectOption } from './utils.js';
-import { clearFieldError } from './ui.js';
+import { clearFieldError, showToast } from './ui.js';
+import { updateFilledClass } from './filled-state.js';
+import { collectRetorno } from './collectors.js';
 
 export function renderRetorno() {
   const tipo = DOM.tipoOrdem?.value || '';
@@ -109,11 +111,13 @@ function hasConditionalDependents(nome, fields) {
 function updateConditionalFields(fields) {
   // Ocultar um condicional também limpa o erro do input: sem isso, o erro
   // reaparece stale (e infla o resumo) quando o campo volta a ser exibido.
-  const hideGroup = group => {
+  const hideGroup = (group, nome) => {
     group.style.display = 'none';
+    delete state.retorno[nome];
     const input = group.querySelector('input, select, textarea');
     if (!input) return;
     input.value = '';
+    updateFilledClass(input);
     input.classList.remove('error');
     clearFieldError(input);
   };
@@ -129,7 +133,7 @@ function updateConditionalFields(fields) {
 
     // Se o campo de controle não tem valor selecionado (placeholder "Selecione"), manter oculto
     if (!controlEl.value) {
-      hideGroup(group);
+      hideGroup(group, field.nome);
       return;
     }
 
@@ -142,7 +146,7 @@ function updateConditionalFields(fields) {
     if (show) {
       group.style.display = '';
     } else {
-      hideGroup(group);
+      hideGroup(group, field.nome);
     }
   });
 }
@@ -169,10 +173,27 @@ export function handleTipoChange() {
 
   if (tipo === state.lastTipoOrdem) return;
 
+  const prevTipo = state.lastTipoOrdem;
+  const prevFields = prevTipo ? getRetornoFields(prevTipo) : null;
+  const nextFields = tipo ? getRetornoFields(tipo) : null;
+  const sameSchema = Boolean(prevTipo && tipo && prevFields === nextFields);
+  const hadRetorno = Object.values(state.retorno || {}).some(
+    v => v != null && String(v).trim() !== ''
+  );
+
   state.lastTipoOrdem = tipo;
   state.iniciais['tipo-ordem'] = tipo;
-  state.retorno = {};
-  DOM.retornoCampos.innerHTML = '';
-  renderRetorno();
+
+  if (sameSchema) {
+    const preserved = { ...state.retorno };
+    renderRetorno();
+    setRetornoData(preserved);
+    collectRetorno();
+  } else {
+    state.retorno = {};
+    renderRetorno();
+    if (hadRetorno) showToast('O retorno anterior foi limpo porque o Tipo de Ordem mudou.', false);
+  }
+
   saveState();
 }

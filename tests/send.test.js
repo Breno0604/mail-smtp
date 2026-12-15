@@ -5,6 +5,7 @@ import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 import { state } from '../scripts/state.js';
 import { MAX_TOTAL_SIZE_BYTES } from '../scripts/limits.js';
+import { fingerprintAttachments } from '../scripts/utils.js';
 
 // Usar vi.hoisted() para criar referências compartilhadas entre o factory
 // do vi.mock e o escopo do teste, garantindo isolation de mocks.
@@ -279,6 +280,7 @@ describe('sendEmail', () => {
           iniciais: { uc: '12345', os: '67890', 'tipo-ordem': 'CORTE POR FALTA DE PAGAMENTO' },
           retorno: {},
           equipamentos: [],
+          attachments: '',
         },
       }),
       'sent'
@@ -594,6 +596,67 @@ describe('sendEmail', () => {
     expect(showSendModalMock).toHaveBeenCalledWith('Não foi possível comprimir "foto.jpg".');
     expect(markAttemptMock).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('T37 should include attachments fingerprint in snapshot and keep status sent', async () => {
+    state.attachments = [new File(['abc'], 'a.jpg', { type: 'image/jpeg' })];
+    compressMock.mockImplementation(() =>
+      Promise.resolve([{ filename: 'a.jpg', content: 'YWJj', encoding: 'base64' }])
+    );
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(true);
+    expect(updateStatusMock).toHaveBeenCalledWith(
+      'test-uuid-123',
+      expect.objectContaining({
+        snapshot: expect.objectContaining({
+          attachments: fingerprintAttachments([{ filename: 'a.jpg', content: 'YWJj' }]),
+        }),
+      }),
+      'sent'
+    );
+  });
+
+  it('T37 should mark status changed when attachments are removed during send', async () => {
+    state.attachments = [new File(['abc'], 'a.jpg', { type: 'image/jpeg' })];
+    compressMock.mockImplementation(() =>
+      Promise.resolve([{ filename: 'a.jpg', content: 'YWJj', encoding: 'base64' }])
+    );
+    let resolveFetch;
+    fetch.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveFetch = resolve;
+        })
+    );
+
+    const promise = sendEmail();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+
+    state.attachments = [];
+    resolveFetch({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+    await promise;
+
+    expect(compressMock).toHaveBeenCalledTimes(1);
+    expect(updateStatusMock).toHaveBeenCalledWith(
+      'test-uuid-123',
+      expect.objectContaining({
+        snapshot: expect.objectContaining({
+          attachments: fingerprintAttachments([{ filename: 'a.jpg', content: 'YWJj' }]),
+        }),
+      }),
+      'changed'
+    );
   });
 
   it('mostra modal e não envia quando o total comprimido excede 4 MB', async () => {

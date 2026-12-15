@@ -23,6 +23,16 @@ function clearError(el) {
   clearFieldError(el);
 }
 
+function parseTimeToMinutes(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const hora = Number(match[1]);
+  const minuto = Number(match[2]);
+  if (hora > 23 || minuto > 59) return null;
+  return hora * 60 + minuto;
+}
+
 // ── Validações específicas por campo (configurável) ─────────────────────────
 // Adicione novas regras aqui em vez de criar else-if no loop de validação.
 const FIELD_VALIDATIONS = {
@@ -31,6 +41,10 @@ const FIELD_VALIDATIONS = {
     maxLength: 2000,
     minMessage: 'Descrição deve ter no mínimo 5 caracteres',
     maxMessage: 'Descrição deve ter no máximo 2000 caracteres',
+  },
+  qtd_medidor_bt: {
+    pattern: /^[1-9]\d*$/,
+    patternMessage: 'Quantidade deve ser um número inteiro maior que zero',
   },
 };
 
@@ -123,26 +137,62 @@ function validateSection1() {
 
   const dataEl = document.getElementById('data');
   if (dataEl && data.data) {
-    const selectedDate = new Date(data.data);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (selectedDate > today) {
-      markError(dataEl, 'Data não pode ser futura.');
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data.data);
+    let selectedDate = null;
+    if (match) {
+      const ano = Number(match[1]);
+      const mes = Number(match[2]);
+      const dia = Number(match[3]);
+      const parsed = new Date(ano, mes - 1, dia);
+      if (
+        parsed.getFullYear() === ano &&
+        parsed.getMonth() === mes - 1 &&
+        parsed.getDate() === dia
+      ) {
+        selectedDate = parsed;
+      }
+    }
+    if (!selectedDate) {
+      markError(dataEl, 'Data inválida.');
       hasSpecialError = true;
     } else {
-      clearError(dataEl);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (selectedDate > today) {
+        markError(dataEl, 'Data não pode ser futura.');
+        hasSpecialError = true;
+      } else {
+        clearError(dataEl);
+      }
     }
   }
 
   const horaInicioEl = document.getElementById('hora_inicio');
   const horaFimEl = document.getElementById('hora_fim');
-  if (horaInicioEl && horaFimEl && data.hora_inicio && data.hora_fim) {
-    // Permitir overnight (ex: 23:00 → 01:00), mas impedir duração zero (ex: 10:00 → 10:00)
-    if (data.hora_fim === data.hora_inicio) {
-      markError(horaFimEl, 'Hora fim deve ser diferente da hora início.');
+  const inicioMinutos =
+    horaInicioEl && data.hora_inicio ? parseTimeToMinutes(data.hora_inicio) : null;
+  const fimMinutos = horaFimEl && data.hora_fim ? parseTimeToMinutes(data.hora_fim) : null;
+  if (horaInicioEl && data.hora_inicio) {
+    if (inicioMinutos === null) {
+      markError(horaInicioEl, 'Horário inválido. Use HH:MM');
+      hasSpecialError = true;
+    } else {
+      clearError(horaInicioEl);
+    }
+  }
+  if (horaFimEl && data.hora_fim) {
+    if (fimMinutos === null) {
+      markError(horaFimEl, 'Horário inválido. Use HH:MM');
       hasSpecialError = true;
     } else {
       clearError(horaFimEl);
+    }
+  }
+  if (inicioMinutos !== null && fimMinutos !== null) {
+    // Permitir overnight (ex: 23:00 → 01:00), mas impedir duração zero (ex: 10:00 → 10:00)
+    if (fimMinutos === inicioMinutos) {
+      markError(horaFimEl, 'Hora fim deve ser diferente da hora início.');
+      hasSpecialError = true;
     }
   }
 
@@ -180,6 +230,9 @@ function validateEquipmentGroup(tipo, selectEl) {
   inputs.forEach(input => {
     if (!input.value || input.value.trim() === '') {
       markError(input, 'Campo obrigatório');
+      hasError = true;
+    } else if (!/^\d+$/.test(input.value.trim())) {
+      markError(input, 'Informe apenas números inteiros');
       hasError = true;
     } else {
       clearError(input);
@@ -266,6 +319,9 @@ function validateSection3() {
           valid = false;
         } else if (rules.maxLength && input.value.length > rules.maxLength) {
           markError(input, rules.maxMessage);
+          valid = false;
+        } else if (rules.pattern && !rules.pattern.test(trimmed)) {
+          markError(input, rules.patternMessage);
           valid = false;
         } else {
           clearError(input);
