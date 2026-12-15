@@ -679,6 +679,13 @@ textarea {
 .sec-card textarea {
   padding-left: 6px;
 }
+.sec-card select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
+  padding-right: 6px;
+}
 .sec-card label,
 .sec-card .text-slate-600 {
   color: #0f172a !important;
