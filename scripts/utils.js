@@ -128,7 +128,7 @@ export async function captureCoordinates() {
     if (!isValidCoordinates(value)) return false;
 
     coordEl.value = value;
-    coordEl.dispatchEvent(new Event('input'));
+    coordEl.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
   } catch (_err) {
     return false;

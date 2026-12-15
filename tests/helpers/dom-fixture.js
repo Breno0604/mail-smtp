@@ -32,7 +32,7 @@ export function createTestDOM(opts = {}) {
     <div class="container bg-white rounded-[20px] shadow-sm border border-slate-200/50 w-full max-w-[640px] relative">
 
       <div class="flex justify-between items-center px-5 pt-3.5 pb-2.5">
-        <button class="hamburger" id="hamburger" aria-label="Menu">☰</button>
+        <button class="hamburger" id="hamburger" aria-label="Abrir menu de registros">☰</button>
         <h1 class="text-xl text-slate-900 font-bold m-0 tracking-tight">Retorno de Ordens</h1>
         <button class="btn-new-form" id="btn-novo-form" title="Novo formulário">+</button>
       </div>
@@ -86,7 +86,7 @@ export function createTestDOM(opts = {}) {
       <section class="sec-card" id="sec-anexos">
         <div class="sec-head"><span class="sec-num">4</span> Anexos</div>
         <div class="sec-body">
-          <div id="file-upload-area">
+          <div id="file-upload-area" aria-label="Selecionar imagens">
             <span id="file-count">0 / 12</span>
           </div>
           <input type="file" id="file-input" multiple>
@@ -108,7 +108,7 @@ export function createTestDOM(opts = {}) {
 
     <div class="sidebar" id="sidebar" role="complementary" aria-label="Registros">
       <div class="sidebar-inner">
-        <button class="sidebar-close" id="sidebar-close" aria-label="Fechar">×</button>
+        <button class="sidebar-close" id="sidebar-close" aria-label="Fechar menu de registros">×</button>
         <label for="sidebar-filter" class="sr-only">Buscar</label>
         <input type="search" id="sidebar-filter" placeholder="Buscar...">
         <div id="sidebar-list"></div>
@@ -158,7 +158,10 @@ export function createTestDOM(opts = {}) {
     <div class="modal-overlay hidden" id="send-modal" role="dialog" aria-modal="true" aria-labelledby="send-modal-text">
       <div class="modal">
         <p id="send-modal-text"></p>
-        <button class="btn btn-primary" id="send-modal-close">Fechar</button>
+        <div class="flex gap-3 justify-center">
+          <button class="btn btn-primary hidden" id="send-modal-new">Novo registro</button>
+          <button class="btn btn-secondary" id="send-modal-close">Fechar</button>
+        </div>
       </div>
     </div>
   `;

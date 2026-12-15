@@ -106,6 +106,134 @@ describe('duplicate', () => {
       expect(result).toBe(false);
     });
 
+    it('should show unconfirmed-attempt modal when lastAttemptAt exists without sent status', async () => {
+      state.currentUUID = 'attempt-uuid';
+      await saveDraft({
+        uuid: 'attempt-uuid',
+        status: 'draft',
+        iniciais: { uc: '123', os: '456' },
+        lastAttemptAt: '2024-03-15T12:00:00.000Z',
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
+
+      const promise = checkDuplicate();
+      await new Promise(resolve => setTimeout(resolve, 200));
+
+      expect(DOM.dupModal.classList.contains('hidden')).toBe(false);
+      expect(DOM.dupModalTitle.textContent).toBe('Envio não confirmado');
+      expect(DOM.dupModalBody.textContent).toContain('não foi confirmada');
+      expect(DOM.dupModalBody.textContent).toContain('pode ter sido enviado');
+
+      DOM.dupModalConfirm.click();
+      const result = await promise;
+      expect(result).toBe(true);
+    });
+
+    it('should resolve false when user cancels the unconfirmed-attempt modal', async () => {
+      state.currentUUID = 'attempt-uuid-2';
+      await saveDraft({
+        uuid: 'attempt-uuid-2',
+        status: 'draft',
+        iniciais: { uc: '123', os: '456' },
+        lastAttemptAt: '2024-03-15T12:00:00.000Z',
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
+
+      const promise = checkDuplicate();
+      await new Promise(resolve => setTimeout(resolve, 200));
+
+      expect(DOM.dupModalTitle.textContent).toBe('Envio não confirmado');
+      DOM.dupModalCancel.click();
+      const result = await promise;
+      expect(result).toBe(false);
+    });
+
+    it('should prioritize sent modal over unconfirmed attempt', async () => {
+      state.currentUUID = 'sent-plus-attempt';
+      await saveDraft({
+        uuid: 'sent-plus-attempt',
+        status: 'sent',
+        iniciais: { uc: '123', os: '456' },
+        lastAttemptAt: '2024-03-15T12:00:00.000Z',
+        sentData: {
+          subject: 'Test',
+          sentAt: '2024-03-15T12:00:00.000Z',
+        },
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
+
+      const promise = checkDuplicate();
+      await new Promise(resolve => setTimeout(resolve, 200));
+
+      expect(DOM.dupModalTitle.textContent).toBe('Registro já enviado');
+
+      DOM.dupModalConfirm.click();
+      await promise;
+    });
+
+    it('should not interpret HTML in the sent modal body when os contains markup', async () => {
+      const payload = '<img src=x onerror="window.__xss=1">';
+      state.currentUUID = 'xss-sent-uuid';
+      await saveDraft({
+        uuid: 'xss-sent-uuid',
+        status: 'sent',
+        iniciais: { uc: '123', os: payload },
+        sentData: {
+          subject: 'Test',
+          sentAt: '2024-03-15T12:00:00.000Z',
+        },
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
+
+      const promise = checkDuplicate();
+      await new Promise(resolve => setTimeout(resolve, 200));
+
+      expect(DOM.dupModalTitle.textContent).toBe('Registro já enviado');
+      expect(DOM.dupModalBody.querySelector('img')).toBeNull();
+      expect(DOM.dupModalBody.textContent).toContain(payload);
+      expect(window.__xss).toBeUndefined();
+
+      DOM.dupModalConfirm.click();
+      await promise;
+    });
+
+    it('should not create img elements in the unconfirmed-attempt modal body', async () => {
+      state.currentUUID = 'xss-attempt-uuid';
+      await saveDraft({
+        uuid: 'xss-attempt-uuid',
+        status: 'draft',
+        iniciais: { uc: '123', os: '<img src=x onerror="window.__xss=1">' },
+        lastAttemptAt: '2024-03-15T12:00:00.000Z',
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
+
+      const promise = checkDuplicate();
+      await new Promise(resolve => setTimeout(resolve, 200));
+
+      expect(DOM.dupModalTitle.textContent).toBe('Envio não confirmado');
+      expect(DOM.dupModalBody.querySelector('img')).toBeNull();
+      expect(DOM.dupModalBody.textContent).toContain('pode ter sido enviado');
+      expect(window.__xss).toBeUndefined();
+
+      DOM.dupModalCancel.click();
+      await promise;
+    });
+
     it('should hide modal after confirm', async () => {
       state.currentUUID = 'sent-uuid-3';
       await saveDraft({

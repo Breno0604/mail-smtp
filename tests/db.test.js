@@ -6,6 +6,8 @@ import {
   getAllRecords,
   deleteRecord,
   updateRecordStatus,
+  markSendAttempt,
+  clearSendAttempt,
   saveAttachments,
   getAttachmentsByUuid,
 } from '../scripts/db.js';
@@ -155,7 +157,44 @@ describe('db', () => {
     });
 
     it('should not throw when record does not exist', async () => {
-      await expect(updateRecordStatus('non-existent', sentData)).resolves.toBeUndefined();
+      await expect(updateRecordStatus('non-existent', sentData)).resolves.toBeNull();
+    });
+
+    it('should resolve with the updated record and clear lastAttemptAt', async () => {
+      await saveDraft({ ...sampleRecord, lastAttemptAt: '2024-03-15T09:00:00.000Z' });
+      const updated = await updateRecordStatus('test-uuid-1', sentData);
+      expect(updated).toBeTruthy();
+      expect(updated.status).toBe('sent');
+      expect(updated.sentData).toEqual(sentData);
+      expect(updated.lastAttemptAt).toBeNull();
+
+      const record = await getRecord('test-uuid-1');
+      expect(record.lastAttemptAt).toBeNull();
+    });
+  });
+
+  describe('markSendAttempt / clearSendAttempt', () => {
+    it('should stamp lastAttemptAt without changing updatedAt or status', async () => {
+      await saveDraft(sampleRecord);
+      await markSendAttempt('test-uuid-1');
+      const record = await getRecord('test-uuid-1');
+      expect(record.lastAttemptAt).toBeTruthy();
+      expect(new Date(record.lastAttemptAt).getTime()).not.toBeNaN();
+      expect(record.updatedAt).toBe(sampleRecord.updatedAt);
+      expect(record.status).toBe('draft');
+    });
+
+    it('should clear lastAttemptAt', async () => {
+      await saveDraft({ ...sampleRecord, lastAttemptAt: '2024-03-15T09:00:00.000Z' });
+      await clearSendAttempt('test-uuid-1');
+      const record = await getRecord('test-uuid-1');
+      expect(record.lastAttemptAt).toBeNull();
+      expect(record.updatedAt).toBe(sampleRecord.updatedAt);
+    });
+
+    it('should not throw for non-existent record', async () => {
+      await expect(markSendAttempt('non-existent')).resolves.toBeUndefined();
+      await expect(clearSendAttempt('non-existent')).resolves.toBeUndefined();
     });
   });
 

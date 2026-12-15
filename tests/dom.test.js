@@ -83,6 +83,7 @@ describe('dom — element caching', () => {
     expect(DOM.confirmModalCancel).toBeInstanceOf(HTMLElement);
     expect(DOM.updateModal).toBeInstanceOf(HTMLElement);
     expect(DOM.updateModalOk).toBeInstanceOf(HTMLElement);
+    expect(DOM.sendModalNew).toBeInstanceOf(HTMLElement);
   });
 
   it('should set null for missing DOM elements (graceful degradation)', () => {

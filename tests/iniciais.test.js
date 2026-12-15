@@ -261,6 +261,8 @@ describe('iniciais', () => {
       expect(btn.parentElement).toBe(label.parentElement);
       expect(btn.parentElement.nextElementSibling.contains(input)).toBe(true);
       expect(btn.closest('.coord-wrapper')).toBeNull();
+      expect(btn.getAttribute('aria-label')).toBe('Atualizar coordenadas');
+      expect(btn.title).toBe('Atualizar coordenadas');
     });
   });
 
@@ -370,6 +372,7 @@ describe('iniciais', () => {
 
       expect(getCurrentPosition).not.toHaveBeenCalled();
       expect(DOM.confirmModal.classList.contains('hidden')).toBe(false);
+      expect(DOM.confirmModalOk.textContent).toBe('Atualizar');
       DOM.confirmModalOk.click();
       await vi.waitFor(() => expect(input.value).toBe('-3.1000,-38.4000'));
       expect(getCurrentPosition).toHaveBeenCalledOnce();

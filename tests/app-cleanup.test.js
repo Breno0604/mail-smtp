@@ -52,6 +52,10 @@ describe('offerCleanupOldRecords', () => {
 
     await offerCleanupOldRecords();
 
+    expect(showConfirm).toHaveBeenCalledWith(
+      'Existem 2 envio(s) com mais de 90 dias. Remover para liberar espaço?',
+      'Remover'
+    );
     const remaining = (await getAllRecords()).map(r => r.uuid);
     expect(remaining).toContain('aberto');
     expect(remaining).not.toContain('antigo-1');

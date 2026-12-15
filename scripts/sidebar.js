@@ -49,7 +49,10 @@ export async function renderSidebar(filterTerm = '') {
       return uc.includes(term) || os.includes(term) || tipoOrdem.includes(term);
     });
     if (records.length === 0) {
-      list.innerHTML = `<div class="sidebar-empty">Nenhum registro encontrado para "${filterTerm}".</div>`;
+      const empty = document.createElement('div');
+      empty.className = 'sidebar-empty';
+      empty.textContent = `Nenhum registro encontrado para "${filterTerm}".`;
+      list.replaceChildren(empty);
       return;
     }
   }
@@ -112,7 +115,10 @@ export async function renderSidebar(filterTerm = '') {
     deleteBtn.addEventListener('click', async e => {
       e.stopPropagation();
       closeSidebar();
-      const ok = await showConfirm('Excluir este registro? Esta ação não pode ser desfeita.');
+      const ok = await showConfirm(
+        'Excluir este registro? Esta ação não pode ser desfeita.',
+        'Excluir'
+      );
       if (!ok) return;
       try {
         await deleteRecord(record.uuid);

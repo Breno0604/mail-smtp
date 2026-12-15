@@ -91,6 +91,7 @@ export function cacheDOM() {
   fresh.sendModal = document.getElementById('send-modal');
   fresh.sendModalText = document.getElementById('send-modal-text');
   fresh.sendModalClose = document.getElementById('send-modal-close');
+  fresh.sendModalNew = document.getElementById('send-modal-new');
 
   // Congela o cache para prevenir mutações acidentais nas chaves do objeto.
   // Propriedades de elementos DOM individuais (textContent, className, value) ainda podem ser alteradas.

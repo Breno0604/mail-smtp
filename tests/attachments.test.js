@@ -170,6 +170,7 @@ describe('attachments', () => {
       renderPreviews();
       const removeBtn = DOM.previewGrid.querySelector('.preview-remove');
       expect(removeBtn).toBeTruthy();
+      expect(removeBtn.getAttribute('aria-label')).toBe('Remover img.jpg');
     });
 
     it('should clear preview grid before re-rendering', () => {

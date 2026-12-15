@@ -186,6 +186,26 @@ describe('sidebar', () => {
       expect(list.innerHTML).toContain('Nenhum registro encontrado');
     });
 
+    it('should render the filter term as literal text, not HTML (no XSS)', async () => {
+      await saveDraft({
+        uuid: 'xss-filter',
+        status: 'draft',
+        iniciais: { uc: '123', os: '456' },
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
+
+      const payload = '<img src=x onerror=alert(1)>';
+      await renderSidebar(payload);
+      const list = DOM.sidebarList;
+      const empty = list.querySelector('.sidebar-empty');
+      expect(empty).toBeTruthy();
+      expect(empty.textContent).toContain(payload);
+      expect(list.querySelector('img')).toBeNull();
+    });
+
     it('should show edit and delete buttons for each record', async () => {
       await saveDraft({
         uuid: 'test-btns',
@@ -242,6 +262,7 @@ describe('sidebar', () => {
       // showConfirm sets onclick handlers — simulate clicking OK
       // Flush microtasks to let the click handler execute first
       await flushPromises();
+      expect(DOM.confirmModalOk.textContent).toBe('Excluir');
       DOM.confirmModalOk.onclick();
 
       await clickPromise;

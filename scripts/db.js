@@ -122,6 +122,42 @@ export function deleteRecord(uuid) {
   });
 }
 
+/**
+ * Persiste uma tentativa de envio ainda não confirmada (antes do fetch).
+ * Não altera `updatedAt` (não é uma edição do registro): se a página for
+ * recarregada no meio do envio, o próximo clique detecta `lastAttemptAt`
+ * e avisa sobre a possível duplicata em vez de reenviar em silêncio.
+ */
+export function markSendAttempt(uuid) {
+  return withStore('readwrite', store => {
+    const req = store.get(uuid);
+    req.onsuccess = () => {
+      const record = req.result;
+      if (record) {
+        record.lastAttemptAt = new Date().toISOString();
+        store.put(record);
+      }
+    };
+    req.onerror = () => {}; // propagado pelo _tx.onerror
+    return req;
+  });
+}
+
+export function clearSendAttempt(uuid) {
+  return withStore('readwrite', store => {
+    const req = store.get(uuid);
+    req.onsuccess = () => {
+      const record = req.result;
+      if (record) {
+        record.lastAttemptAt = null;
+        store.put(record);
+      }
+    };
+    req.onerror = () => {}; // propagado pelo _tx.onerror
+    return req;
+  });
+}
+
 export function updateRecordStatus(uuid, sentData, status = 'sent') {
   return withStore('readwrite', (store, _tx) => {
     const req = store.get(uuid);
@@ -131,11 +167,14 @@ export function updateRecordStatus(uuid, sentData, status = 'sent') {
         record.status = status;
         record.sentData = sentData;
         record.updatedAt = new Date().toISOString();
+        // Envio confirmado encerra a tentativa pendente.
+        record.lastAttemptAt = null;
         store.put(record);
       }
     };
     req.onerror = () => {}; // propagado pelo _tx.onerror
-  });
+    return req;
+  }).then(result => result || null);
 }
 
 // ── Attachments CRUD ─────────────────────────────────────────────────────────

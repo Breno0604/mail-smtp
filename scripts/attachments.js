@@ -76,6 +76,7 @@ export function renderPreviews() {
     removeBtn.className =
       'preview-remove absolute top-0.5 right-0.5 w-[22px] h-[22px] border-none rounded-full bg-black/55 text-white text-xs cursor-pointer flex items-center justify-center leading-none hover:bg-red-600/85';
     removeBtn.textContent = '\u2715';
+    removeBtn.setAttribute('aria-label', `Remover ${file.name}`);
     removeBtn.addEventListener('click', e => {
       e.stopPropagation();
       removeFile(i);

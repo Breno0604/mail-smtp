@@ -89,9 +89,8 @@ function validateSection1() {
     }
   });
 
-  if (!valid) return false;
-
-  // Validações especiais usando os dados já coletados
+  // Validações especiais usando os dados já coletados (rodam mesmo com
+  // obrigatório vazio, para marcar formato inválido na mesma passada)
   let hasSpecialError = false;
 
   // Validação de UC: apenas números, 5 a 10 dígitos
@@ -152,7 +151,7 @@ function validateSection1() {
     hasSpecialError = true;
   }
 
-  if (hasSpecialError) {
+  if (!valid || hasSpecialError) {
     return false;
   }
 
@@ -318,20 +317,22 @@ export function validateSection(n) {
 }
 
 /**
- * Keep only the first .error element, clear the rest, focus and scroll to it.
+ * jsdom não tem layout (offsetParent é sempre null): visibilidade é
+ * decidida apenas por display:none/hidden no elemento ou em ancestrais.
  */
-function showFirstErrorOnly() {
-  const allErrors = document.querySelectorAll('.error');
-  if (allErrors.length === 0) return;
-  const firstError = allErrors[0];
-  // Clear all but the first error (so only the first field shows red)
-  for (let i = 1; i < allErrors.length; i++) {
-    // A explicação do formato das coordenadas continua visível mesmo quando
-    // outro campo é o primeiro erro: é a única mensagem que ensina o formato.
-    if (allErrors[i].closest('.coord-wrapper')) continue;
-    clearError(allErrors[i]);
+function isVisible(el) {
+  for (let node = el; node; node = node.parentElement) {
+    if (node.style?.display === 'none' || node.classList?.contains('hidden')) return false;
+    if (node === document.body) break;
   }
-  // Focus and scroll to the first error
+  return true;
+}
+
+/**
+ * Focus and scroll to the first visible .error element, keeping every error marked.
+ */
+function focusFirstError(firstError) {
+  if (!firstError) return;
   firstError.focus();
   firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -339,32 +340,19 @@ function showFirstErrorOnly() {
 export function validateAll() {
   hideError();
 
-  // Phase 1: Validate fields sequentially — abort on first failure
   const tipo = DOM.tipoOrdem?.value || '';
+  const section1Ok = validateSection1();
+  const section3Ok = tipo ? validateSection3() : true;
+  const section2Ok = validateSection2();
 
-  // Section 1: Iniciais
-  if (!validateSection1()) {
-    showFirstErrorOnly();
+  if (!(section1Ok && section3Ok && section2Ok)) {
+    const visibleErrors = Array.from(document.querySelectorAll('.error')).filter(isVisible);
+    showError(`Preencha os campos destacados — ${visibleErrors.length} campo(s) pendente(s).`);
+    focusFirstError(visibleErrors[0]);
     return false;
   }
 
-  // Section 3: Retorno (only if tipo is selected)
-  if (tipo && !validateSection3()) {
-    showFirstErrorOnly();
-    return false;
-  }
-
-  // Section 2: Equipamentos
-  if (!validateSection2()) {
-    showFirstErrorOnly();
-    return false;
-  }
-
-  // Phase 2: All fields valid — now validate attachments
-  const valid = validateSection4();
-  showFirstErrorOnly();
-
-  return valid;
+  return validateSection4();
 }
 
 export function addBlurValidation(el) {

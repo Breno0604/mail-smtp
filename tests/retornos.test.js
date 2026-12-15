@@ -52,6 +52,20 @@ describe('retornos', () => {
       expect(DOM.retornoDesc.innerHTML).toContain('ADEQUACAO SMF');
     });
 
+    it('should render a tipo label containing HTML as literal text (no XSS)', () => {
+      const payload = '<img src=x onerror=alert(1)>';
+      const opt = document.createElement('option');
+      opt.value = 'ADEQUACAO SMF';
+      opt.textContent = payload;
+      DOM.tipoOrdem.appendChild(opt);
+      opt.selected = true;
+
+      renderRetorno();
+
+      expect(DOM.retornoDesc.querySelector('img')).toBeNull();
+      expect(DOM.retornoDesc.textContent).toContain(payload);
+    });
+
     it('should show the selected option text when no tipo is selected (shows "Selecione")', () => {
       DOM.tipoOrdem.value = '';
       renderRetorno();
@@ -245,6 +259,29 @@ describe('retornos', () => {
       aplicadoToi.dispatchEvent(new Event('change'));
       const toiGroup = document.querySelector('[data-field-nome="toi"]');
       expect(toiGroup.style.display).toBe('');
+    });
+
+    it('should clear the error state when a conditional field is hidden', () => {
+      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
+      renderRetorno();
+      const aplicadoToi = document.getElementById('aplicado-toi');
+      aplicadoToi.value = 'SIM';
+      aplicadoToi.dispatchEvent(new Event('change'));
+
+      const toi = document.getElementById('toi');
+      const toiSpan = toi.nextElementSibling;
+      toi.classList.add('error');
+      toiSpan.textContent = 'Campo obrigatório';
+      toiSpan.classList.add('show');
+
+      aplicadoToi.value = 'NAO';
+      aplicadoToi.dispatchEvent(new Event('change'));
+
+      const toiGroup = document.querySelector('[data-field-nome="toi"]');
+      expect(toiGroup.style.display).toBe('none');
+      expect(toi.classList.contains('error')).toBe(false);
+      expect(toiSpan.classList.contains('show')).toBe(false);
+      expect(toiSpan.textContent).toBe('');
     });
 
     it('should initially hide TOI field on render (no value selected)', () => {

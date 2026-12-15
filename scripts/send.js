@@ -1,13 +1,13 @@
 ﻿import { DOM } from './dom.js';
 import { state } from './state.js';
-import { updateRecordStatus } from './db.js';
+import { updateRecordStatus, markSendAttempt, clearSendAttempt } from './db.js';
 import { showSendModal, showConfirm } from './ui.js';
 import { checkDuplicate } from './duplicate.js';
 import { compressAttachments } from './compress.js';
 import { validateAll, validateCoordinates } from './validation.js';
 import { collectAllData } from './collectors.js';
 import { composeEmail } from './email.js';
-import { saveState } from './persistence.js';
+import { saveState, enqueuePersistence } from './persistence.js';
 
 let isSending = false;
 
@@ -24,7 +24,8 @@ export async function sendEmail() {
 
     if (state.status === 'changed') {
       const confirmed = await showConfirm(
-        'Este registro j\u00e1 foi enviado anteriormente e sofreu altera\u00e7\u00f5es ap\u00f3s o envio. Deseja reenvi\u00e1-lo?'
+        'Este registro j\u00e1 foi enviado anteriormente e sofreu altera\u00e7\u00f5es ap\u00f3s o envio. Deseja reenvi\u00e1-lo?',
+        'Reenviar'
       );
       if (!confirmed) return false;
     }
@@ -44,9 +45,29 @@ export async function sendEmail() {
     const collectedData = collectAllData();
     const text = composeEmail(collectedData);
 
+    // Snapshot do que está sendo enviado: se o usuário editar durante um
+    // envio lento, o status final vira 'changed' em vez de esconder a edição.
+    const sentSnapshot = JSON.parse(
+      JSON.stringify({
+        iniciais: collectedData.iniciais || {},
+        retorno: collectedData.retorno || {},
+        equipamentos: collectedData.equipamentos || {},
+      })
+    );
+
     const attachments = await compressAttachments(state.attachments);
 
     btn.textContent = 'Enviando...';
+
+    // Persiste a tentativa antes do fetch: um reload no meio do envio deixa
+    // lastAttemptAt, e o próximo envio avisa sobre a possível duplicata.
+    if (state.currentUUID) {
+      try {
+        await enqueuePersistence(() => markSendAttempt(state.currentUUID));
+      } catch (err) {
+        console.warn('[send] Falha ao registrar tentativa de envio:', err);
+      }
+    }
 
     let res;
     try {
@@ -58,6 +79,9 @@ export async function sendEmail() {
     } catch (fetchErr) {
       console.error('[send] Fetch error:', fetchErr.message);
       if (!navigator.onLine) {
+        // Offline: o request nunca saiu — definitivamente não enviado.
+        if (state.currentUUID)
+          enqueuePersistence(() => clearSendAttempt(state.currentUUID)).catch(() => {});
         showSendModal('Sem internet \u2014 dados salvos. Conecte-se e clique Enviar novamente.');
       } else {
         showSendModal(
@@ -80,19 +104,36 @@ export async function sendEmail() {
     const data = await res.json();
 
     if (res.ok && data.success) {
-      showSendModal('Email enviado com sucesso!');
+      showSendModal('Email enviado com sucesso!', { offerNew: true });
       if (state.currentUUID) {
-        updateRecordStatus(
-          state.currentUUID,
-          { subject, sentAt: new Date().toISOString() },
-          'sent'
-        ).catch(err => {
-          console.warn('[send] Falha ao persistir status sent:', err);
+        const currentJson = JSON.stringify({
+          iniciais: state.iniciais,
+          retorno: state.retorno,
+          equipamentos: state.equipamentos,
         });
+        const finalStatus = currentJson === JSON.stringify(sentSnapshot) ? 'sent' : 'changed';
+        try {
+          const updated = await enqueuePersistence(() =>
+            updateRecordStatus(
+              state.currentUUID,
+              { subject, sentAt: new Date().toISOString(), snapshot: sentSnapshot },
+              finalStatus
+            )
+          );
+          if (updated) {
+            state.status = updated.status;
+            state._lastSeenUpdatedAt = updated.updatedAt;
+          }
+        } catch (err) {
+          console.warn('[send] Falha ao persistir status sent:', err);
+        }
       }
       return true;
     }
 
+    // Resposta JSON definitiva do servidor: email não foi enviado.
+    if (state.currentUUID)
+      enqueuePersistence(() => clearSendAttempt(state.currentUUID)).catch(() => {});
     showSendModal(data.error || 'Erro ao enviar email.');
     return false;
   } finally {

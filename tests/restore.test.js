@@ -188,6 +188,25 @@ describe('restore', () => {
 
     // ── Bug 4: state.retorno must sync with DOM after restore ──
 
+    it('should fill equipamentos defaults when record has empty equipamentos object', async () => {
+      await applyRecord({ ...sampleRecord, equipamentos: {} });
+      expect(state.equipamentos).toEqual(createDefaultEquipamentos());
+    });
+
+    it('should merge partial equipamentos over defaults without throwing', async () => {
+      const record = {
+        ...sampleRecord,
+        equipamentos: { instaladoEquip: 'SIM', instalados: { medidor: '321' } },
+      };
+      await applyRecord(record);
+      const defaults = createDefaultEquipamentos();
+      expect(state.equipamentos.instaladoEquip).toBe('SIM');
+      expect(state.equipamentos.instalados.medidor).toBe('321');
+      expect(state.equipamentos.instalados.conjunto).toBe(defaults.instalados.conjunto);
+      expect(state.equipamentos.retirados).toEqual(defaults.retirados);
+      expect(state.equipamentos.checkboxes).toEqual(defaults.checkboxes);
+    });
+
     it('should synchronize state.retorno with DOM values after restore', () => {
       applyRecord(sampleRecord);
       // state.retorno must be consistent with what getRetornoData() returns from the DOM

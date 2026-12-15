@@ -33,11 +33,29 @@ export async function applyRecord(record) {
   setCurrentUUID(record.uuid);
   state.iniciaisValido = true;
 
-  // Handle migration from old array format
-  if (Array.isArray(record.equipamentos)) {
+  // Handle migration from old array format; partial objects (legacy records)
+  // are merged over the defaults so nested keys are never undefined.
+  const incomingEquip = record.equipamentos;
+  if (!incomingEquip || Array.isArray(incomingEquip)) {
     state.equipamentos = createDefaultEquipamentos();
   } else {
-    state.equipamentos = record.equipamentos || createDefaultEquipamentos();
+    const defaults = createDefaultEquipamentos();
+    state.equipamentos = {
+      ...defaults,
+      ...incomingEquip,
+      instalados: { ...defaults.instalados, ...(incomingEquip.instalados || {}) },
+      retirados: { ...defaults.retirados, ...(incomingEquip.retirados || {}) },
+      checkboxes: {
+        instalados: {
+          ...defaults.checkboxes.instalados,
+          ...(incomingEquip.checkboxes?.instalados || {}),
+        },
+        retirados: {
+          ...defaults.checkboxes.retirados,
+          ...(incomingEquip.checkboxes?.retirados || {}),
+        },
+      },
+    };
   }
   state.lastTipoOrdem = record.tipoOrdem || '';
   state.iniciais = structuredClone(record.iniciais || {});

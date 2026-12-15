@@ -5,12 +5,16 @@ import { addBlurValidation } from './validation.js';
 import { getRetornoFields } from './fields.js';
 import { INPUT_CREATORS } from './iniciais.js';
 import { ensureSelectOption } from './utils.js';
+import { clearFieldError } from './ui.js';
 
 export function renderRetorno() {
   const tipo = DOM.tipoOrdem?.value || '';
 
   const tipoLabel = DOM.tipoOrdem?.options[DOM.tipoOrdem.selectedIndex]?.text || '—';
-  DOM.retornoDesc.innerHTML = `<span class="text-base font-bold text-slate-900">${tipoLabel}</span>`;
+  const tipoSpan = document.createElement('span');
+  tipoSpan.className = 'text-base font-bold text-slate-900';
+  tipoSpan.textContent = tipoLabel;
+  DOM.retornoDesc.replaceChildren(tipoSpan);
 
   DOM.retornoCampos.innerHTML = '';
 
@@ -103,6 +107,17 @@ function hasConditionalDependents(nome, fields) {
 }
 
 function updateConditionalFields(fields) {
+  // Ocultar um condicional também limpa o erro do input: sem isso, o erro
+  // reaparece stale (e infla o resumo) quando o campo volta a ser exibido.
+  const hideGroup = group => {
+    group.style.display = 'none';
+    const input = group.querySelector('input, select, textarea');
+    if (!input) return;
+    input.value = '';
+    input.classList.remove('error');
+    clearFieldError(input);
+  };
+
   fields.forEach(field => {
     if (!field.condicional) return;
 
@@ -114,9 +129,7 @@ function updateConditionalFields(fields) {
 
     // Se o campo de controle não tem valor selecionado (placeholder "Selecione"), manter oculto
     if (!controlEl.value) {
-      group.style.display = 'none';
-      const input = group.querySelector('input, select, textarea');
-      if (input) input.value = '';
+      hideGroup(group);
       return;
     }
 
@@ -129,9 +142,7 @@ function updateConditionalFields(fields) {
     if (show) {
       group.style.display = '';
     } else {
-      group.style.display = 'none';
-      const input = group.querySelector('input, select, textarea');
-      if (input) input.value = '';
+      hideGroup(group);
     }
   });
 }

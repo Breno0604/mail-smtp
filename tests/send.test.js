@@ -15,6 +15,8 @@ const {
   checkDuplicateMock,
   compressMock,
   updateStatusMock,
+  markAttemptMock,
+  clearAttemptMock,
   collectAllDataMock,
   composeEmailMock,
 } = vi.hoisted(() => ({
@@ -25,6 +27,8 @@ const {
   checkDuplicateMock: vi.fn(() => Promise.resolve(true)),
   compressMock: vi.fn(() => Promise.resolve([])),
   updateStatusMock: vi.fn(() => Promise.resolve()),
+  markAttemptMock: vi.fn(() => Promise.resolve()),
+  clearAttemptMock: vi.fn(() => Promise.resolve()),
   collectAllDataMock: vi.fn(() => ({
     iniciais: { uc: '12345', os: '67890', 'tipo-ordem': 'CORTE POR FALTA DE PAGAMENTO' },
     retorno: {},
@@ -55,6 +59,8 @@ vi.mock('../scripts/ui.js', () => ({
 
 vi.mock('../scripts/db.js', () => ({
   updateRecordStatus: updateStatusMock,
+  markSendAttempt: markAttemptMock,
+  clearSendAttempt: clearAttemptMock,
 }));
 
 vi.mock('../scripts/collectors.js', () => ({
@@ -83,6 +89,10 @@ describe('sendEmail', () => {
     state.attachments = [];
     state.currentUUID = 'test-uuid-123';
     state.status = 'draft';
+    // Alinhados com o collectAllDataMock para o snapshot enviado == estado atual
+    state.retorno = {};
+    state.equipamentos = [];
+    state._lastSeenUpdatedAt = null;
 
     DOM.tipoOrdem.value = 'CORTE POR FALTA DE PAGAMENTO';
 
@@ -93,7 +103,11 @@ describe('sendEmail', () => {
     validateCoordinatesMock.mockImplementation(() => true);
     checkDuplicateMock.mockImplementation(() => Promise.resolve(true));
     compressMock.mockImplementation(() => Promise.resolve([]));
-    updateStatusMock.mockImplementation(() => Promise.resolve());
+    markAttemptMock.mockImplementation(() => Promise.resolve());
+    clearAttemptMock.mockImplementation(() => Promise.resolve());
+    updateStatusMock.mockImplementation((uuid, sentData, status) =>
+      Promise.resolve({ uuid, status, sentData, updatedAt: '2026-01-01T00:00:00.000Z' })
+    );
     collectAllDataMock.mockImplementation(() => ({
       iniciais: { uc: '12345', os: '67890', 'tipo-ordem': 'CORTE POR FALTA DE PAGAMENTO' },
       retorno: {},
@@ -120,6 +134,9 @@ describe('sendEmail', () => {
 
     const result = await sendEmail();
     expect(result).toBe(true);
+    expect(showSendModalMock).toHaveBeenCalledWith('Email enviado com sucesso!', {
+      offerNew: true,
+    });
   });
 
   it('should revalidate coordinates right before sending', async () => {
@@ -146,7 +163,9 @@ describe('sendEmail', () => {
 
     expect(result).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
-    expect(showSendModalMock).not.toHaveBeenCalledWith('Email enviado com sucesso!');
+    expect(showSendModalMock).not.toHaveBeenCalledWith('Email enviado com sucesso!', {
+      offerNew: true,
+    });
   });
 
   it('should call fetch with correct URL and method', async () => {
@@ -220,6 +239,132 @@ describe('sendEmail', () => {
     );
   });
 
+  it('should mark the send attempt before the fetch', async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    await sendEmail();
+
+    expect(markAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(markAttemptMock.mock.invocationCallOrder[0]).toBeLessThan(
+      fetch.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('should persist sentData.snapshot and status sent on success', async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    await sendEmail();
+
+    expect(updateStatusMock).toHaveBeenCalledWith(
+      'test-uuid-123',
+      expect.objectContaining({
+        snapshot: {
+          iniciais: { uc: '12345', os: '67890', 'tipo-ordem': 'CORTE POR FALTA DE PAGAMENTO' },
+          retorno: {},
+          equipamentos: [],
+        },
+      }),
+      'sent'
+    );
+  });
+
+  it('should use final status changed when state changes between snapshot and response', async () => {
+    let resolveFetch;
+    fetch.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveFetch = resolve;
+        })
+    );
+
+    const promise = sendEmail();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+
+    // Edição durante o envio lento: o email saiu com os dados antigos.
+    state.iniciais.uc = '99999';
+
+    resolveFetch({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+    await promise;
+
+    expect(updateStatusMock).toHaveBeenCalledWith(
+      'test-uuid-123',
+      expect.objectContaining({ snapshot: expect.objectContaining({}) }),
+      'changed'
+    );
+  });
+
+  it('should sync state.status and _lastSeenUpdatedAt from the updated record', async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+    updateStatusMock.mockResolvedValue({
+      status: 'sent',
+      updatedAt: '2026-06-01T12:00:00.000Z',
+    });
+
+    await sendEmail();
+
+    expect(state.status).toBe('sent');
+    expect(state._lastSeenUpdatedAt).toBe('2026-06-01T12:00:00.000Z');
+  });
+
+  it('should clear the send attempt on offline failure', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fetch.mockRejectedValue(new Error('Network failure'));
+
+    await sendEmail();
+
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+  });
+
+  it('should clear the send attempt on definitive server JSON error', async () => {
+    fetch.mockResolvedValue({
+      ok: false,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: false, error: 'SMTP error' }),
+    });
+
+    await sendEmail();
+
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+  });
+
+  it('should NOT clear the send attempt on ambiguous online fetch failure', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    fetch.mockRejectedValue(new Error('Network failure'));
+
+    await sendEmail();
+
+    expect(clearAttemptMock).not.toHaveBeenCalled();
+  });
+
+  it('should NOT clear the send attempt on non-JSON response', async () => {
+    fetch.mockResolvedValue({
+      ok: false,
+      headers: { get: () => 'text/html' },
+      text: () => Promise.resolve('<html>error</html>'),
+      json: () => Promise.resolve({}),
+    });
+
+    await sendEmail();
+
+    expect(clearAttemptMock).not.toHaveBeenCalled();
+  });
+
   it('should still return true and log warning when persisting sent status fails', async () => {
     fetch.mockResolvedValue({
       ok: true,
@@ -275,7 +420,8 @@ describe('sendEmail', () => {
 
     const result = await sendEmail();
     expect(showConfirmMock).toHaveBeenCalledWith(
-      'Este registro já foi enviado anteriormente e sofreu alterações após o envio. Deseja reenviá-lo?'
+      'Este registro já foi enviado anteriormente e sofreu alterações após o envio. Deseja reenviá-lo?',
+      'Reenviar'
     );
     expect(result).toBe(true);
   });

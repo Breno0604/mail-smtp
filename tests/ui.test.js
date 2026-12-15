@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { showError, hideError, showToast, showConfirm } from '../scripts/ui.js';
+import { showError, hideError, showToast, showConfirm, showSendModal } from '../scripts/ui.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 
@@ -135,6 +135,14 @@ describe('ui', () => {
       expect(modal.classList.contains('hidden')).toBe(true);
     });
 
+    it('should set a custom confirm label and reset to the default on the next call', () => {
+      showConfirm('Atualizar?', 'Atualizar');
+      expect(DOM.confirmModalOk.textContent).toBe('Atualizar');
+
+      showConfirm('Continuar?');
+      expect(DOM.confirmModalOk.textContent).toBe('Confirmar');
+    });
+
     it('should call cleanup after resolving', async () => {
       const promise = showConfirm('Test');
       const okBtn = document.getElementById('confirm-modal-ok');
@@ -144,6 +152,63 @@ describe('ui', () => {
       okBtn.click(); // No handler should remain
       const modal = document.getElementById('confirm-modal');
       expect(modal.classList.contains('hidden')).toBe(true);
+    });
+  });
+
+  describe('showSendModal', () => {
+    it('should hide the "Novo registro" button by default', () => {
+      showSendModal('Erro ao enviar');
+      expect(DOM.sendModal.classList.contains('hidden')).toBe(false);
+      expect(DOM.sendModalText.textContent).toBe('Erro ao enviar');
+      expect(DOM.sendModalNew.classList.contains('hidden')).toBe(true);
+    });
+
+    it('should show the "Novo registro" button when offerNew is true', () => {
+      showSendModal('Email enviado com sucesso!', { offerNew: true });
+      expect(DOM.sendModalNew.classList.contains('hidden')).toBe(false);
+    });
+
+    it('should close and trigger btnNovoForm when "Novo registro" is clicked', () => {
+      const onNovoForm = vi.fn();
+      DOM.btnNovoForm.addEventListener('click', onNovoForm);
+
+      showSendModal('Email enviado com sucesso!', { offerNew: true });
+      DOM.sendModalNew.click();
+
+      expect(onNovoForm).toHaveBeenCalledTimes(1);
+      expect(DOM.sendModal.classList.contains('hidden')).toBe(true);
+      expect(DOM.sendModalNew.onclick).toBeNull();
+    });
+
+    it('should close via the Fechar button', () => {
+      showSendModal('Email enviado com sucesso!', { offerNew: true });
+      DOM.sendModalClose.click();
+      expect(DOM.sendModal.classList.contains('hidden')).toBe(true);
+    });
+
+    it('should remove the "Novo registro" handler when reopened without offerNew', () => {
+      const onNovoForm = vi.fn();
+      DOM.btnNovoForm.addEventListener('click', onNovoForm);
+
+      showSendModal('Email enviado com sucesso!', { offerNew: true });
+      expect(DOM.sendModalNew.classList.contains('hidden')).toBe(false);
+
+      showSendModal('Erro ao enviar');
+      expect(DOM.sendModalNew.classList.contains('hidden')).toBe(true);
+      expect(DOM.sendModalNew.onclick).toBeNull();
+
+      DOM.sendModalNew.click();
+      expect(onNovoForm).not.toHaveBeenCalled();
+    });
+
+    it('should close via backdrop click and clear all handlers', () => {
+      showSendModal('Email enviado com sucesso!', { offerNew: true });
+      DOM.sendModal.click();
+
+      expect(DOM.sendModal.classList.contains('hidden')).toBe(true);
+      expect(DOM.sendModal.onclick).toBeNull();
+      expect(DOM.sendModalClose.onclick).toBeNull();
+      expect(DOM.sendModalNew.onclick).toBeNull();
     });
   });
 });

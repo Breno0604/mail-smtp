@@ -629,7 +629,7 @@ describe('validation', () => {
       expect(validateCoordinates()).toBe(false);
     });
 
-    it('should keep the coordinates explanation visible next to the first error', () => {
+    it('should keep the coordinates explanation visible alongside other errors', () => {
       fillAllRequiredFields();
       document.getElementById('uc').value = 'abc';
       document.getElementById('coordenadas').value = '3.1245,-38.4156';
@@ -991,8 +991,13 @@ describe('validation', () => {
       expect(result).toBe(true);
     });
 
-    it('should hide global error before validation', () => {
+    it('should hide global error when all fields are valid', () => {
       setupAllSections();
+      fillAllRequiredFields();
+      DOM.instaladoEquip.value = 'NAO';
+      DOM.retiradoEquip.value = 'NAO';
+      state.equipamentos.instaladoEquip = 'NAO';
+      state.equipamentos.retiradoEquip = 'NAO';
       DOM.errorMsg.textContent = 'Previous error';
       DOM.errorMsg.style.display = 'block';
       expect(DOM.errorMsg.style.display).toBe('block');
@@ -1000,12 +1005,13 @@ describe('validation', () => {
         new File(['a'], 'img1.jpg', { type: 'image/jpeg' }),
         new File(['b'], 'img2.jpg', { type: 'image/jpeg' }),
       ];
-      validateAll();
+      expect(validateAll()).toBe(true);
       expect(DOM.errorMsg.style.display).toBe('none');
+      expect(DOM.errorMsg.textContent).toBe('');
     });
   });
 
-  describe('validateAll - first error only', () => {
+  describe('validateAll - all errors + summary', () => {
     beforeEach(() => {
       state.attachments = [];
     });
@@ -1015,11 +1021,17 @@ describe('validation', () => {
       DOM.tipoOrdem.value = 'ADEQUACAO SMF';
     }
 
-    it('should only mark the first empty required field with .error class', () => {
+    function setEquipmentNAO() {
+      DOM.instaladoEquip.value = 'NAO';
+      DOM.retiradoEquip.value = 'NAO';
+      state.equipamentos.instaladoEquip = 'NAO';
+      state.equipamentos.retiradoEquip = 'NAO';
+    }
+
+    it('should mark every empty required field with .error class', () => {
       setupAllSections();
-      // Fill all fields except the first required (lider)
-      document.getElementById('parceiro').value = 'ANTONIO MAURIELLTON DE ARAUJO MARTINS';
-      document.getElementById('municipio').value = 'FORTALEZA';
+      setEquipmentNAO();
+      // Leave lider, parceiro and municipio empty — fill the rest
       document.getElementById('uc').value = '12345';
       document.getElementById('os').value = '67890';
       document.getElementById('notificado').value = 'SIM';
@@ -1029,23 +1041,14 @@ describe('validation', () => {
       document.getElementById('hora_fim').value = '17:00';
       document.getElementById('coordenadas').value = '-3.1245,-38.4156';
 
-      validateAll();
+      expect(validateAll()).toBe(false);
 
-      const lider = document.getElementById('lider');
-      expect(lider.classList.contains('error')).toBe(true);
+      ['lider', 'parceiro', 'municipio'].forEach(name => {
+        expect(document.getElementById(name).classList.contains('error')).toBe(true);
+      });
 
-      const otherRequired = [
-        'parceiro',
-        'municipio',
-        'uc',
-        'os',
-        'notificado',
-        'placa',
-        'data',
-        'hora_inicio',
-        'hora_fim',
-      ];
-      otherRequired.forEach(name => {
+      const filledRequired = ['uc', 'os', 'notificado', 'placa', 'data', 'hora_inicio', 'hora_fim'];
+      filledRequired.forEach(name => {
         const el = document.getElementById(name);
         if (el) {
           expect(el.classList.contains('error')).toBe(false);
@@ -1053,8 +1056,9 @@ describe('validation', () => {
       });
     });
 
-    it('should not mark subsequent empty fields with .error', () => {
+    it('should mark subsequent empty fields with .error too', () => {
       setupAllSections();
+      setEquipmentNAO();
       // Leave lider, parceiro, municipio empty — fill the rest
       document.getElementById('uc').value = '12345';
       document.getElementById('os').value = '67890';
@@ -1071,12 +1075,12 @@ describe('validation', () => {
       const lider = document.getElementById('lider');
       expect(lider.classList.contains('error')).toBe(true);
 
-      // Subsequent empty fields should NOT have error
+      // Subsequent empty fields have error too
       const parceiro = document.getElementById('parceiro');
-      expect(parceiro.classList.contains('error')).toBe(false);
+      expect(parceiro.classList.contains('error')).toBe(true);
 
       const municipio = document.getElementById('municipio');
-      expect(municipio.classList.contains('error')).toBe(false);
+      expect(municipio.classList.contains('error')).toBe(true);
     });
 
     it('should focus on the first invalid field', () => {
@@ -1089,24 +1093,31 @@ describe('validation', () => {
       expect(document.activeElement).toBe(lider);
     });
 
-    it('should show error span only on the first field', () => {
+    it('should show the error span on every invalid field', () => {
       setupAllSections();
+      setEquipmentNAO();
       validateAll();
 
       const visibleErrors = document.querySelectorAll('.field-error.show');
-      expect(visibleErrors.length).toBe(1);
+      expect(visibleErrors.length).toBeGreaterThan(1);
+      expect(visibleErrors.length).toBe(document.querySelectorAll('.error').length);
     });
 
-    it('should show the next error when the first is corrected and re-validated', () => {
+    it('should clear corrected errors and recount the summary on re-validation', () => {
       setupAllSections();
       // Both lider and parceiro empty
       fillAllRequiredFields();
+      setEquipmentNAO();
       document.getElementById('lider').value = '';
       document.getElementById('parceiro').value = '';
       validateAll();
 
       const lider = document.getElementById('lider');
       expect(lider.classList.contains('error')).toBe(true);
+      expect(DOM.errorMsg.textContent).toBe(
+        'Preencha os campos destacados — 2 campo(s) pendente(s).'
+      );
+      expect(DOM.errorMsg.style.display).toBe('block');
 
       // Fill lider and re-validate
       lider.value = 'ANDRE DE SOUSA CARVALHO';
@@ -1115,9 +1126,13 @@ describe('validation', () => {
       // lider should no longer have error
       expect(lider.classList.contains('error')).toBe(false);
 
-      // parceiro should now be the first error
+      // parceiro stays marked and becomes the first (and only) error
       const parceiro = document.getElementById('parceiro');
       expect(parceiro.classList.contains('error')).toBe(true);
+      expect(DOM.errorMsg.textContent).toBe(
+        'Preencha os campos destacados — 1 campo(s) pendente(s).'
+      );
+      expect(document.activeElement).toBe(parceiro);
     });
 
     it('should maintain scrollIntoView behavior on the first error', () => {
@@ -1133,6 +1148,108 @@ describe('validation', () => {
       expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
 
       scrollSpy.mockRestore();
+    });
+
+    it('should mark errors across sections instead of stopping at the first section', () => {
+      setupAllSections();
+      fillAllRequiredFields();
+      // Section 1 error (lider) + section 2 errors (equipment selects left empty)
+      document.getElementById('lider').value = '';
+      DOM.instaladoEquip.value = '';
+      DOM.retiradoEquip.value = '';
+      state.equipamentos.instaladoEquip = '';
+      state.equipamentos.retiradoEquip = '';
+
+      expect(validateAll()).toBe(false);
+
+      expect(document.getElementById('lider').classList.contains('error')).toBe(true);
+      expect(DOM.instaladoEquip.classList.contains('error')).toBe(true);
+      expect(DOM.retiradoEquip.classList.contains('error')).toBe(true);
+      expect(DOM.errorMsg.textContent).toBe(
+        'Preencha os campos destacados — 3 campo(s) pendente(s).'
+      );
+    });
+
+    it('should not open the attachments modal when fields are invalid', () => {
+      setupAllSections();
+      state.attachments = [];
+
+      expect(validateAll()).toBe(false);
+
+      expect(document.getElementById('anexos-modal').classList.contains('hidden')).toBe(true);
+      expect(DOM.errorMsg.style.display).toBe('block');
+      expect(DOM.errorMsg.textContent).toContain('campo(s) pendente(s)');
+    });
+
+    it('should validate attachments when all fields are valid', () => {
+      setupAllSections();
+      fillAllRequiredFields();
+      setEquipmentNAO();
+      state.attachments = [];
+
+      expect(validateAll()).toBe(false);
+
+      expect(document.getElementById('anexos-modal').classList.contains('hidden')).toBe(false);
+      expect(DOM.errorMsg.style.display).toBe('none');
+    });
+
+    it('should not count or focus errors in hidden fields', () => {
+      setupAllSections();
+      fillAllRequiredFields();
+      setEquipmentNAO();
+
+      // Erro oculto por ancestor com display:none (coordenadas, 1º no DOM)
+      document.getElementById('coordenadas').value = '3.1245,-38.4156';
+      document.querySelector('.coord-wrapper').style.display = 'none';
+
+      // Erro oculto por ancestor com classe hidden (parceiro)
+      document.getElementById('parceiro').value = '';
+      document.getElementById('parceiro').parentElement.classList.add('hidden');
+
+      // Único erro visível
+      document.getElementById('lider').value = '';
+
+      expect(validateAll()).toBe(false);
+
+      expect(document.getElementById('coordenadas').classList.contains('error')).toBe(true);
+      expect(document.getElementById('parceiro').classList.contains('error')).toBe(true);
+      expect(DOM.errorMsg.textContent).toBe(
+        'Preencha os campos destacados — 1 campo(s) pendente(s).'
+      );
+      expect(document.activeElement).toBe(document.getElementById('lider'));
+    });
+
+    it('should mark invalid UC/OS even when other required fields are empty', () => {
+      setupAllSections();
+      setEquipmentNAO();
+
+      // lider vazio (obrigatório) na mesma passada em que UC/OS têm formato inválido
+      document.getElementById('uc').value = 'ABC12';
+      document.getElementById('os').value = '6789B';
+      document.getElementById('parceiro').value = 'ANTONIO MAURIELLTON DE ARAUJO MARTINS';
+      document.getElementById('municipio').value = 'FORTALEZA';
+      document.getElementById('notificado').value = 'SIM';
+      document.getElementById('placa').value = 'RIE0D84';
+      document.getElementById('data').value = '2024-03-15';
+      document.getElementById('hora_inicio').value = '08:00';
+      document.getElementById('hora_fim').value = '17:00';
+      document.getElementById('coordenadas').value = '-3.1245,-38.4156';
+
+      expect(validateAll()).toBe(false);
+
+      expect(document.getElementById('lider').classList.contains('error')).toBe(true);
+
+      const ucEl = document.getElementById('uc');
+      expect(ucEl.classList.contains('error')).toBe(true);
+      expect(ucEl.nextElementSibling.textContent).toContain('apenas números');
+
+      const osEl = document.getElementById('os');
+      expect(osEl.classList.contains('error')).toBe(true);
+      expect(osEl.nextElementSibling.textContent).toContain('apenas números');
+
+      expect(DOM.errorMsg.textContent).toBe(
+        'Preencha os campos destacados — 3 campo(s) pendente(s).'
+      );
     });
   });
 

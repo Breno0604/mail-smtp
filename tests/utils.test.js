@@ -243,6 +243,21 @@ describe('utils', () => {
       expect(onInput).toHaveBeenCalledOnce();
     });
 
+    it('o evento input borbulha até o document', async () => {
+      mockGeolocation(success => success({ coords: { latitude: -3.1, longitude: -38.4 } }));
+      const onDocumentInput = vi.fn();
+      document.addEventListener('input', onDocumentInput);
+      try {
+        const ok = await captureCoordinates();
+        expect(ok).toBe(true);
+        expect(onDocumentInput).toHaveBeenCalledOnce();
+        expect(onDocumentInput.mock.calls[0][0].bubbles).toBe(true);
+        expect(onDocumentInput.mock.calls[0][0].target.id).toBe('coordenadas');
+      } finally {
+        document.removeEventListener('input', onDocumentInput);
+      }
+    });
+
     it('recusa leitura fora do formato exigido e mantém o valor atual', async () => {
       mockGeolocation(success => success({ coords: { latitude: 3.1, longitude: -38.4 } }));
       const input = document.getElementById('coordenadas');

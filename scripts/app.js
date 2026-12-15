@@ -84,7 +84,8 @@ export async function offerCleanupOldRecords() {
   if (removable.length === 0) return;
 
   const confirmed = await showConfirm(
-    `Existem ${removable.length} envio(s) com mais de 90 dias. Remover para liberar espaço?`
+    `Existem ${removable.length} envio(s) com mais de 90 dias. Remover para liberar espaço?`,
+    'Remover'
   );
   if (!confirmed) return;
 

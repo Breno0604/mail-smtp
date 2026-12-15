@@ -112,13 +112,15 @@ function createCoordinatesGroup(field, label) {
   refreshBtn.className = 'coord-refresh';
   refreshBtn.innerHTML = '&#x21BB;';
   refreshBtn.title = 'Atualizar coordenadas';
+  refreshBtn.setAttribute('aria-label', 'Atualizar coordenadas');
   refreshBtn.addEventListener('click', async e => {
     e.preventDefault();
 
     // Confirma apenas quando há um valor que será substituído.
     if (input.value.trim() !== '') {
       const confirmed = await showConfirm(
-        'Deseja atualizar as coordenadas GPS? A localização atual será substituída.'
+        'Deseja atualizar as coordenadas GPS? A localização atual será substituída.',
+        'Atualizar'
       );
       if (!confirmed) return;
     }

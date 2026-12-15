@@ -97,7 +97,8 @@ export function showModalElements(
   });
 }
 
-export function showConfirm(message) {
+export function showConfirm(message, confirmLabel = 'Confirmar') {
+  DOM.confirmModalOk.textContent = confirmLabel;
   return showModalElements(
     DOM.confirmModal,
     DOM.confirmModalText,
@@ -123,17 +124,25 @@ export function showAnexosModal() {
   };
 }
 
-export function showSendModal(msg) {
+export function showSendModal(msg, { offerNew = false } = {}) {
   DOM.sendModalText.textContent = msg;
   DOM.sendModal.classList.remove('hidden');
+  DOM.sendModalNew.classList.toggle('hidden', !offerNew);
 
   const close = () => {
     DOM.sendModal.classList.add('hidden');
     DOM.sendModalClose.onclick = null;
+    DOM.sendModalNew.onclick = null;
     DOM.sendModal.onclick = null;
   };
 
   DOM.sendModalClose.onclick = close;
+  DOM.sendModalNew.onclick = offerNew
+    ? () => {
+        close();
+        DOM.btnNovoForm.click();
+      }
+    : null;
   DOM.sendModal.onclick = e => {
     if (e.target === DOM.sendModal) close();
   };

@@ -11,10 +11,17 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { state, clearCurrentUUID, setCurrentUUID } from '../scripts/state.js';
-import { saveState, debouncedSave } from '../scripts/persistence.js';
+import { saveState, debouncedSave, enqueuePersistence } from '../scripts/persistence.js';
 import { DOM } from '../scripts/dom.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
-import { getAllRecords, deleteRecord, saveDraft, getRecord } from '../scripts/db.js';
+import {
+  getAllRecords,
+  deleteRecord,
+  saveDraft,
+  getRecord,
+  markSendAttempt,
+  updateRecordStatus,
+} from '../scripts/db.js';
 
 describe('persistence — API contract', () => {
   it('should export expected functions', () => {
@@ -320,5 +327,216 @@ describe('persistence — status transitions', () => {
     expect(record.status).toBe('changed');
     // sentData should still be preserved
     expect(record.sentData).toBeTruthy();
+  });
+
+  // Snapshot do envio: o status compara o estado atual com exatamente o que
+  // foi enviado (sentData.snapshot), não com os campos gravados no registro.
+  const baseIniciaisForSnapshot = () => ({
+    coordenadas: '',
+    lider: '',
+    parceiro: '',
+    municipio: '',
+    uc: '12345',
+    os: '67890',
+    notificado: '',
+    placa: '',
+    data: '',
+    hora_inicio: '',
+    hora_fim: '',
+    'tipo-ordem': '',
+  });
+
+  it('snapshot igual ao estado atual mantém sent mesmo se os campos gravados divergem', async () => {
+    const snapshot = {
+      iniciais: baseIniciaisForSnapshot(),
+      retorno: {},
+      equipamentos: [],
+    };
+    await saveDraft({
+      uuid: 'snapshot-equal',
+      status: 'changed',
+      // Campos gravados divergem do estado atual (edição durante o envio já
+      // foi persistida) — pela comparação legada daria 'changed'.
+      iniciais: { ...baseIniciaisForSnapshot(), uc: '99999' },
+      retorno: {},
+      equipamentos: [],
+      updatedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      sentData: { subject: 'test', sentAt: new Date().toISOString(), snapshot },
+    });
+
+    state.iniciaisValido = true;
+    state.currentUUID = 'snapshot-equal';
+    state._createdAt = new Date().toISOString();
+    document.getElementById('uc').value = '12345';
+    document.getElementById('os').value = '67890';
+
+    await saveState();
+    const record = await getRecord('snapshot-equal');
+    expect(record.status).toBe('sent');
+  });
+
+  it('snapshot diferente do estado atual marca changed mesmo se os campos gravados coincidem', async () => {
+    const snapshot = {
+      iniciais: baseIniciaisForSnapshot(),
+      retorno: {},
+      equipamentos: [],
+    };
+    await saveDraft({
+      uuid: 'snapshot-different',
+      status: 'sent',
+      // Campos gravados já são os novos (coordenadas editadas) — pela
+      // comparação legada daria 'sent', escondendo a edição pós-envio.
+      iniciais: { ...baseIniciaisForSnapshot(), coordenadas: 'NEW COORDINATES' },
+      retorno: {},
+      equipamentos: [],
+      updatedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      sentData: { subject: 'test', sentAt: new Date().toISOString(), snapshot },
+    });
+
+    state.iniciaisValido = true;
+    state.currentUUID = 'snapshot-different';
+    state._createdAt = new Date().toISOString();
+    document.getElementById('uc').value = '12345';
+    document.getElementById('os').value = '67890';
+    document.getElementById('coordenadas').value = 'NEW COORDINATES';
+
+    await saveState();
+    const record = await getRecord('snapshot-different');
+    expect(record.status).toBe('changed');
+  });
+
+  it('preserva lastAttemptAt existente em saves concorrentes', async () => {
+    await saveDraft({
+      uuid: 'attempt-preserved',
+      status: 'draft',
+      iniciais: baseIniciaisForSnapshot(),
+      retorno: {},
+      equipamentos: [],
+      lastAttemptAt: '2026-01-01T10:00:00.000Z',
+      updatedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      sentData: null,
+    });
+
+    state.iniciaisValido = true;
+    state.currentUUID = 'attempt-preserved';
+    state._createdAt = new Date().toISOString();
+    document.getElementById('uc').value = '12345';
+    document.getElementById('os').value = '67890';
+
+    await saveState();
+    const record = await getRecord('attempt-preserved');
+    expect(record.lastAttemptAt).toBe('2026-01-01T10:00:00.000Z');
+  });
+
+  it('enqueuePersistence durante um saveState roda depois dele e um save posterior preserva lastAttemptAt', async () => {
+    state.iniciaisValido = true;
+    state.currentUUID = 'enqueue-during-save';
+    state._createdAt = new Date().toISOString();
+    document.getElementById('uc').value = '12345';
+    document.getElementById('os').value = '67890';
+
+    // Task enfileirada enquanto o save ainda está em andamento: na fila, ela
+    // só executa depois que o save grava o registro (onde markSendAttempt
+    // encontra o registro e carimba lastAttemptAt).
+    const savePromise = saveState();
+    const taskPromise = enqueuePersistence(() => markSendAttempt('enqueue-during-save'));
+    await savePromise;
+    await taskPromise;
+
+    let record = await getRecord('enqueue-during-save');
+    expect(record.lastAttemptAt).toBeTruthy();
+
+    // E um save posterior não apaga o carimbo da task.
+    await saveState();
+    record = await getRecord('enqueue-during-save');
+    expect(record.lastAttemptAt).toBeTruthy();
+  });
+
+  it('saveState chamado depois de enqueuePersistence roda depois da task (FIFO)', async () => {
+    await saveDraft({
+      uuid: 'enqueue-fifo',
+      status: 'draft',
+      iniciais: baseIniciaisForSnapshot(),
+      retorno: {},
+      equipamentos: [],
+      lastAttemptAt: null,
+      updatedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      sentData: null,
+    });
+
+    state.iniciaisValido = true;
+    state.currentUUID = 'enqueue-fifo';
+    state._createdAt = new Date().toISOString();
+    document.getElementById('uc').value = '12345';
+    document.getElementById('os').value = '67890';
+
+    let releaseGate;
+    const gate = new Promise(resolve => {
+      releaseGate = resolve;
+    });
+    const order = [];
+    const taskPromise = enqueuePersistence(async () => {
+      await gate;
+      await markSendAttempt('enqueue-fifo');
+      order.push('task');
+    });
+    const savePromise = saveState();
+    savePromise.then(() => order.push('save'));
+
+    releaseGate();
+    await taskPromise;
+    await savePromise;
+
+    expect(order).toEqual(['task', 'save']);
+    const record = await getRecord('enqueue-fifo');
+    // O save rodou depois da task e preservou o lastAttemptAt carimbado por ela.
+    expect(record.lastAttemptAt).toBeTruthy();
+  });
+
+  it('saveState após updateRecordStatus enfileirado preserva status e sentData.snapshot', async () => {
+    const snapshot = {
+      iniciais: baseIniciaisForSnapshot(),
+      retorno: {},
+      equipamentos: [],
+    };
+    await saveDraft({
+      uuid: 'enqueue-update',
+      status: 'draft',
+      iniciais: baseIniciaisForSnapshot(),
+      retorno: {},
+      equipamentos: [],
+      lastAttemptAt: '2026-01-01T10:00:00.000Z',
+      updatedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      sentData: null,
+    });
+
+    state.iniciaisValido = true;
+    state.currentUUID = 'enqueue-update';
+    state._createdAt = new Date().toISOString();
+    document.getElementById('uc').value = '12345';
+    document.getElementById('os').value = '67890';
+
+    const taskPromise = enqueuePersistence(() =>
+      updateRecordStatus(
+        'enqueue-update',
+        { subject: 'S', sentAt: new Date().toISOString(), snapshot },
+        'sent'
+      )
+    );
+    const savePromise = saveState();
+
+    const updated = await taskPromise;
+    await savePromise;
+
+    expect(updated.status).toBe('sent');
+    const record = await getRecord('enqueue-update');
+    expect(record.status).toBe('sent');
+    expect(record.sentData.snapshot).toEqual(snapshot);
+    expect(record.lastAttemptAt).toBeNull();
   });
 });

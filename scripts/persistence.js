@@ -34,6 +34,12 @@ export function saveState() {
   return saveChain;
 }
 
+// Serializa escritas de envio (db.js) na mesma fila dos saves: sem isso, um save pode gravar por cima de mark/update e apagar lastAttemptAt/status/sentData.
+export function enqueuePersistence(task) {
+  saveChain = saveChain.then(task, task);
+  return saveChain;
+}
+
 async function saveStateNow() {
   // Do not save until UC and OS fields are filled
   if (!state.iniciaisValido) return;
@@ -76,17 +82,25 @@ async function saveStateNow() {
   let recordStatus = 'draft';
   if (existing) {
     if (existing.sentData) {
-      const prev = JSON.stringify({
-        iniciais: existing.iniciais,
-        retorno: existing.retorno,
-        equipamentos: existing.equipamentos,
-      });
       const curr = JSON.stringify({
         iniciais: state.iniciais,
         retorno: state.retorno,
         equipamentos: state.equipamentos,
       });
-      recordStatus = prev !== curr ? 'changed' : 'sent';
+      if (existing.sentData.snapshot) {
+        // Compara com exatamente o que foi enviado: confiável mesmo se o
+        // usuário editou durante um envio lento (o registro em disco já
+        // teria os dados novos, mascarando a edição).
+        recordStatus = JSON.stringify(existing.sentData.snapshot) !== curr ? 'changed' : 'sent';
+      } else {
+        // Legado (sem snapshot): compara com os campos gravados no registro.
+        const prev = JSON.stringify({
+          iniciais: existing.iniciais,
+          retorno: existing.retorno,
+          equipamentos: existing.equipamentos,
+        });
+        recordStatus = prev !== curr ? 'changed' : 'sent';
+      }
     } else {
       recordStatus = existing.status || 'draft';
     }
@@ -112,6 +126,9 @@ async function saveStateNow() {
     equipamentos: state.equipamentos,
     attachmentCount: state.attachments.length,
     sentData: existing?.sentData ?? null,
+    // Preserva tentativa de envio pendente: um save concorrente durante o
+    // fetch não pode apagar o lastAttemptAt gravado por markSendAttempt.
+    lastAttemptAt: existing?.lastAttemptAt ?? null,
   };
 
   let serializedAttachments;
