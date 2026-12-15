@@ -77,6 +77,16 @@ describe('iniciais', () => {
       expect(coordenadas.hasAttribute('data-required')).toBe(true);
     });
 
+    it('should set format placeholders for data, times, uc and os', () => {
+      renderIniciais();
+      expect(document.getElementById('data').placeholder).toBe('dd/mm/aaaa');
+      expect(document.getElementById('hora_inicio').placeholder).toBe('hh:mm');
+      expect(document.getElementById('hora_fim').placeholder).toBe('hh:mm');
+      expect(document.getElementById('uc').placeholder).toBe('00000');
+      expect(document.getElementById('os').placeholder).toBe('00000');
+      expect(document.getElementById('coordenadas').placeholder).toBe('-3.1245,-38.4156');
+    });
+
     it('should add data-required attribute to required fields', () => {
       renderIniciais();
       const requiredFields = iniciaisFields.filter(f => f.obrigatorio);

@@ -30,6 +30,7 @@ import { renderSidebar, closeSidebar, initSidebarFilter } from './sidebar.js';
 import { sendEmail } from './send.js';
 import { updateLivePreview } from './email.js';
 import { updateFilledClass, updateAllFilledClasses } from './filled-state.js';
+import { initStickyHeaders } from './sticky-headers.js';
 
 /**
  * Verifica se UC e OS estão preenchidos e habilita o auto-save inicial.
@@ -229,6 +230,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Retoma o último registro aberto em vez de começar um formulário vazio.
   await restoreLastRecord();
+  initStickyHeaders();
 
   offerCleanupOldRecords().catch(err => console.error('offerCleanupOldRecords error:', err));
   cleanupOrphanedAttachments().catch(err =>

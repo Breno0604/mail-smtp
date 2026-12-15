@@ -91,6 +91,13 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  transition:
+    box-shadow var(--transition-normal) ease,
+    border-color var(--transition-normal) ease;
+}
+.sec-head.is-stuck {
+  border-bottom-color: #93c5fd;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1);
 }
 .sec-num {
   display: inline-flex;
@@ -665,8 +672,22 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #1e293b !important;
+  color: #64748b !important;
+  font-weight: 400 !important;
   opacity: 1;
+  text-transform: none !important;
+}
+select:not(.is-filled) {
+  color: #64748b !important;
+  font-weight: 400 !important;
+  text-transform: none !important;
+}
+input[type='date'] {
+  text-transform: none !important;
+}
+input[type='date']:not(.is-filled) {
+  color: #64748b !important;
+  font-weight: 400 !important;
 }
 
 /* Preview do email em negrito (seção Revisão) */

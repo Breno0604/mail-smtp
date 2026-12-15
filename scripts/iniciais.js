@@ -13,6 +13,14 @@ const linhaConfig = {
   6: 'linha-data gap-3 mb-4',
 };
 
+const FIELD_PLACEHOLDERS = {
+  data: 'dd/mm/aaaa',
+  hora_inicio: 'hh:mm',
+  hora_fim: 'hh:mm',
+  uc: '00000',
+  os: '00000',
+};
+
 // ── criadores de campo por tipo ───────────────────────────────────────────────
 
 function createSelectInput(field) {
@@ -223,7 +231,7 @@ export function renderIniciais() {
     const creator = INPUT_CREATORS[field.tipo] ?? createTextInput;
     const input = creator(field);
     input.id = field.nome;
-    input.placeholder = field.label;
+    input.placeholder = FIELD_PLACEHOLDERS[field.nome] ?? field.label;
     if (field.obrigatorio) input.setAttribute('data-required', '');
 
     // tipoOrdem tem getter no DOM que sempre consulta o DOM ao vivo.
