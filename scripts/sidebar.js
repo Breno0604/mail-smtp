@@ -97,7 +97,8 @@ export async function renderSidebar(filterTerm = '') {
 
     const editBtn = document.createElement('button');
     editBtn.className = 'sidebar-btn sidebar-btn-edit';
-    editBtn.textContent = '\u270F\uFE0F Editar';
+    editBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar';
     editBtn.addEventListener('click', async e => {
       e.stopPropagation();
       try {
@@ -113,13 +114,15 @@ export async function renderSidebar(filterTerm = '') {
 
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'sidebar-btn sidebar-btn-delete';
-    deleteBtn.textContent = '\uD83D\uDDD1\uFE0F Excluir';
+    deleteBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>Excluir';
     deleteBtn.addEventListener('click', async e => {
       e.stopPropagation();
       closeSidebar();
       const ok = await showConfirm(
         'Excluir este registro? Esta ação não pode ser desfeita.',
-        'Excluir'
+        'Excluir',
+        { title: 'Excluir registro', destructive: true }
       );
       if (!ok) return;
       try {

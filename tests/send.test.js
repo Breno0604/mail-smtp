@@ -464,7 +464,7 @@ describe('sendEmail', () => {
     await sendEmail();
 
     expect(btn.disabled).toBe(false);
-    expect(btn.textContent).toBe('📨 Enviar');
+    expect(btn.textContent).toBe('Enviar');
   });
 
   // ── CENÁRIO 2: Falha na validação ─────────────────────────────────────
@@ -491,7 +491,8 @@ describe('sendEmail', () => {
     const result = await sendEmail();
     expect(showConfirmMock).toHaveBeenCalledWith(
       'Este registro já foi enviado anteriormente e sofreu alterações após o envio. Deseja reenviá-lo?',
-      'Reenviar'
+      'Reenviar',
+      { title: 'Reenviar registro' }
     );
     expect(result).toBe(true);
   });

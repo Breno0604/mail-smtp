@@ -68,6 +68,7 @@ describe('DOM readiness', () => {
       'dup-modal-cancel',
       'dup-modal-confirm',
       'confirm-modal',
+      'confirm-modal-title',
       'confirm-modal-text',
       'confirm-modal-cancel',
       'confirm-modal-ok',

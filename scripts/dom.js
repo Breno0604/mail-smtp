@@ -80,6 +80,7 @@ export function cacheDOM() {
   fresh.lightboxImg = document.getElementById('lightbox-img');
   fresh.lightboxClose = document.getElementById('lightbox-close');
   fresh.confirmModal = document.getElementById('confirm-modal');
+  fresh.confirmModalTitle = document.getElementById('confirm-modal-title');
   fresh.confirmModalText = document.getElementById('confirm-modal-text');
   fresh.confirmModalOk = document.getElementById('confirm-modal-ok');
   fresh.confirmModalCancel = document.getElementById('confirm-modal-cancel');

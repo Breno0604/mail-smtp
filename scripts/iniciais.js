@@ -157,7 +157,8 @@ function createCoordinatesGroup(field, label) {
     if (input.value.trim() !== '') {
       const confirmed = await showConfirm(
         'Deseja atualizar as coordenadas GPS? A localização atual será substituída.',
-        'Atualizar'
+        'Atualizar',
+        { title: 'Atualizar coordenadas' }
       );
       if (!confirmed) return;
     }

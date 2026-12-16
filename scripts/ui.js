@@ -98,8 +98,12 @@ export function showModalElements(
   });
 }
 
-export function showConfirm(message, confirmLabel = 'Confirmar') {
+export function showConfirm(message, confirmLabel = 'Confirmar', options = {}) {
+  const { title = 'Confirmar ação', destructive = false } = options;
+  if (DOM.confirmModalTitle) DOM.confirmModalTitle.textContent = title;
   DOM.confirmModalOk.textContent = confirmLabel;
+  DOM.confirmModalOk.classList.toggle('btn-danger', destructive);
+  DOM.confirmModalOk.classList.toggle('btn-primary', !destructive);
   return showModalElements(
     DOM.confirmModal,
     DOM.confirmModalText,
@@ -125,7 +129,9 @@ export function showAnexosModal() {
   };
 }
 
-export function showSendModal(msg, { offerNew = false } = {}) {
+export function showSendModal(msg, { offerNew = false, title = 'Envio de email' } = {}) {
+  const titleEl = document.getElementById('send-modal-title');
+  if (titleEl) titleEl.textContent = title;
   DOM.sendModalText.textContent = msg;
   DOM.sendModal.classList.remove('hidden');
   DOM.sendModalNew.classList.toggle('hidden', !offerNew);

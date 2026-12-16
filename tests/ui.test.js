@@ -143,6 +143,24 @@ describe('ui', () => {
       expect(DOM.confirmModalOk.textContent).toBe('Confirmar');
     });
 
+    it('should use default title and primary styling when no options are given', () => {
+      showConfirm('Continuar?');
+      expect(DOM.confirmModalTitle.textContent).toBe('Confirmar ação');
+      expect(DOM.confirmModalOk.classList.contains('btn-primary')).toBe(true);
+      expect(DOM.confirmModalOk.classList.contains('btn-danger')).toBe(false);
+    });
+
+    it('should apply custom title and destructive styling when requested', () => {
+      showConfirm('Excluir?', 'Excluir', { title: 'Excluir registro', destructive: true });
+      expect(DOM.confirmModalTitle.textContent).toBe('Excluir registro');
+      expect(DOM.confirmModalOk.classList.contains('btn-danger')).toBe(true);
+      expect(DOM.confirmModalOk.classList.contains('btn-primary')).toBe(false);
+
+      showConfirm('Continuar?');
+      expect(DOM.confirmModalOk.classList.contains('btn-primary')).toBe(true);
+      expect(DOM.confirmModalOk.classList.contains('btn-danger')).toBe(false);
+    });
+
     it('should call cleanup after resolving', async () => {
       const promise = showConfirm('Test');
       const okBtn = document.getElementById('confirm-modal-ok');

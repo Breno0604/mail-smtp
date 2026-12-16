@@ -39,7 +39,19 @@
           aria-label="Abrir menu de registros"
           aria-expanded="false"
         >
-          &#9776;
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
         </button>
         <h1 class="text-lg text-slate-900 font-bold m-0 tracking-tight">Retorno de Ordens</h1>
         <button
@@ -72,7 +84,23 @@
         <div class="sec-body">
           <p class="text-base font-bold text-slate-900 mb-4" id="retorno-desc">—</p>
           <div id="retorno-placeholder" class="ret-placeholder">
-            <span class="ret-icon">👆</span>
+            <span class="ret-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="8" y="2" width="8" height="4" rx="1" />
+                <path
+                  d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"
+                />
+                <line x1="8" y1="11" x2="16" y2="11" />
+                <line x1="8" y1="15" x2="14" y2="15" />
+              </svg>
+            </span>
             Selecione o Tipo de Ordem na seção "Início" para exibir os campos de Retorno
           </div>
           <div id="retorno-campos"></div>
@@ -143,18 +171,31 @@
         <div class="sec-head"><span class="sec-num">4</span> Anexos</div>
         <div class="sec-body">
           <div
-            class="file-upload-area border-2 border-dashed border-slate-200 rounded-[10px] py-8 px-5 text-center cursor-pointer transition-all duration-200 hover:border-blue-500 hover:bg-blue-50/30 bg-slate-50/50"
+            class="file-upload-area"
             id="file-upload-area"
             aria-label="Selecionar imagens"
             role="button"
             tabindex="0"
           >
-            <span class="text-3xl block mb-2">📎</span>
+            <span class="upload-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"
+                />
+              </svg>
+            </span>
             <span class="text-sm text-slate-600 font-semibold">Clique para selecionar imagens</span>
-            <span class="file-count block mt-1.5 text-xs text-slate-400 font-medium" id="file-count"
+            <span class="file-count block mt-1.5 text-xs font-medium" id="file-count"
               >0 / 12 (mín. 2)</span
             >
-            <p class="text-xs font-bold mt-2" style="color: #d97706">⚠️ Mínimo 2 imagens</p>
+            <p class="upload-warning">Mínimo 2 imagens</p>
           </div>
           <input type="file" id="file-input" accept="image/*" multiple class="hidden" />
           <div
@@ -181,7 +222,21 @@
 
       <!-- Send button -->
       <div class="mx-2.5 mt-4 mb-6 text-center">
-        <button class="btn btn-success" id="btn-enviar">📨 Enviar</button>
+        <button class="btn btn-success btn-lg" id="btn-enviar">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m22 2-7 20-4-9-9-4Z" />
+            <path d="M22 2 11 13" />
+          </svg>
+          <span class="btn-label">Enviar</span>
+        </button>
       </div>
     </div>
 
@@ -201,7 +256,7 @@
           id="sidebar-filter"
           placeholder="Buscar por UC, OS ou tipo..."
           autocomplete="off"
-          class="w-full px-3.5 py-3 mb-3 border border-slate-200 rounded-[10px] text-sm font-sans text-slate-900 bg-white outline-none transition-colors focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+          class="w-full mb-3 font-sans outline-none"
         />
         <div class="sidebar-list" id="sidebar-list"></div>
       </div>
@@ -211,16 +266,16 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <div
-      class="modal-overlay fixed inset-0 bg-black/40 z-50 flex items-center justify-center hidden"
+      class="modal-overlay hidden"
       id="dup-modal"
       role="dialog"
       aria-modal="true"
       aria-labelledby="dup-modal-title"
     >
-      <div class="modal bg-white rounded-[10px] p-7 max-w-[420px] w-[90%] shadow-xl text-center">
-        <p class="text-base font-bold text-slate-900 mb-3" id="dup-modal-title"></p>
-        <p class="text-sm text-slate-600 mb-6 leading-relaxed" id="dup-modal-body"></p>
-        <div class="flex gap-3 justify-center">
+      <div class="modal">
+        <p class="modal-title" id="dup-modal-title"></p>
+        <p class="modal-body" id="dup-modal-body"></p>
+        <div class="modal-actions">
           <button class="btn btn-secondary" id="dup-modal-cancel">Cancelar</button>
           <button class="btn btn-primary" id="dup-modal-confirm">Reenviar</button>
         </div>
@@ -228,14 +283,10 @@
     </div>
 
     <div
-      class="lightbox-overlay fixed inset-0 bg-black/95 z-[1001] flex items-center justify-center hidden"
+      class="lightbox-overlay fixed inset-0 z-[1001] flex items-center justify-center hidden"
       id="lightbox"
     >
-      <button
-        class="lightbox-close absolute top-5 right-7 bg-none border-none text-white text-3xl cursor-pointer"
-        id="lightbox-close"
-        aria-label="Fechar visualização ampliada"
-      >
+      <button class="lightbox-close" id="lightbox-close" aria-label="Fechar visualização ampliada">
         ✕
       </button>
       <img
@@ -248,22 +299,35 @@
 
     <div class="orientation-overlay" id="orientation-overlay">
       <div class="orientation-overlay-content">
-        <div class="orientation-icon">📱</div>
+        <div class="orientation-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="6" y="2" width="12" height="20" rx="2" />
+            <line x1="12" y1="18" x2="12.01" y2="18" />
+          </svg>
+        </div>
         <p class="orientation-text">Gire o celular na vertical</p>
         <p class="orientation-sub">O formulário funciona melhor no modo retrato.</p>
       </div>
     </div>
 
     <div
-      class="modal-overlay fixed inset-0 bg-black/40 z-50 flex items-center justify-center hidden"
+      class="modal-overlay hidden"
       id="confirm-modal"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="confirm-modal-text"
+      aria-labelledby="confirm-modal-title"
     >
-      <div class="modal bg-white rounded-[10px] p-7 max-w-[420px] w-[90%] shadow-xl text-center">
-        <p class="text-sm text-slate-600 mb-6 leading-relaxed" id="confirm-modal-text"></p>
-        <div class="flex gap-3 justify-center">
+      <div class="modal">
+        <p class="modal-title" id="confirm-modal-title"></p>
+        <p class="modal-body" id="confirm-modal-text"></p>
+        <div class="modal-actions">
           <button class="btn btn-secondary" id="confirm-modal-cancel">Cancelar</button>
           <button class="btn btn-primary" id="confirm-modal-ok">Confirmar</button>
         </div>
@@ -271,50 +335,52 @@
     </div>
 
     <div
-      class="modal-overlay fixed inset-0 bg-black/40 z-50 flex items-center justify-center hidden"
+      class="modal-overlay hidden"
       id="update-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="update-modal-title"
     >
-      <div class="modal bg-white rounded-[10px] p-7 max-w-[420px] w-[90%] shadow-xl text-center">
-        <p class="text-base font-bold text-slate-900 mb-3">Sistema atualizado</p>
-        <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+      <div class="modal">
+        <p class="modal-title" id="update-modal-title">Sistema atualizado</p>
+        <p class="modal-body">
           O sistema foi atualizado com sucesso. Clique em OK para recarregar.
         </p>
-        <div class="flex gap-3 justify-center">
+        <div class="modal-actions">
           <button class="btn btn-primary" id="update-modal-ok">OK</button>
         </div>
       </div>
     </div>
 
     <div
-      class="modal-overlay fixed inset-0 bg-black/40 z-50 flex items-center justify-center hidden"
+      class="modal-overlay hidden"
       id="anexos-modal"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="anexos-modal-text"
+      aria-labelledby="anexos-modal-title"
     >
-      <div class="modal bg-white rounded-[10px] p-7 max-w-[420px] w-[90%] shadow-xl text-center">
-        <p class="text-sm text-slate-600 mb-6 leading-relaxed" id="anexos-modal-text"></p>
-        <div class="flex gap-3 justify-center">
+      <div class="modal">
+        <p class="modal-title" id="anexos-modal-title">Anexos</p>
+        <p class="modal-body" id="anexos-modal-text"></p>
+        <div class="modal-actions">
           <button class="btn btn-primary" id="anexos-modal-close">Fechar</button>
         </div>
       </div>
     </div>
 
     <div
-      class="modal-overlay fixed inset-0 bg-black/40 z-50 flex items-center justify-center hidden"
+      class="modal-overlay hidden"
       id="send-modal"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="send-modal-text"
+      aria-labelledby="send-modal-title"
     >
-      <div class="modal bg-white rounded-[10px] p-7 max-w-[420px] w-[90%] shadow-xl text-center">
-        <p
-          class="text-base text-slate-700 font-semibold mb-6 leading-relaxed"
-          id="send-modal-text"
-        ></p>
-        <div class="flex gap-3 justify-center">
-          <button class="btn btn-primary hidden" id="send-modal-new">Novo registro</button>
+      <div class="modal">
+        <p class="modal-title" id="send-modal-title">Envio de email</p>
+        <p class="modal-body" id="send-modal-text"></p>
+        <div class="modal-actions">
           <button class="btn btn-secondary" id="send-modal-close">Fechar</button>
+          <button class="btn btn-primary hidden" id="send-modal-new">Novo registro</button>
         </div>
       </div>
     </div>
