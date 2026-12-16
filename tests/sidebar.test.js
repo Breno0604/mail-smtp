@@ -4,7 +4,9 @@ import { closeSidebar, renderSidebar, initSidebarFilter } from '../scripts/sideb
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 import { state } from '../scripts/state.js';
-import { saveDraft, getAllRecords, deleteRecord } from '../scripts/db.js';
+import { saveDraft, getAllRecords, deleteRecord, getRecord } from '../scripts/db.js';
+import * as dbModule from '../scripts/db.js';
+import { saveState } from '../scripts/persistence.js';
 import { applyRecord } from '../scripts/restore.js';
 
 // Mock restore to prevent heavy side effects
@@ -275,6 +277,52 @@ describe('sidebar', () => {
 
       // resetForm should have been called (not just clearCurrentUUID)
       expect(mockResetForm).toHaveBeenCalled();
+    });
+
+    it('exclusão do registro aberto espera a gravação lenta e não deixa fantasma', async () => {
+      await saveDraft({
+        uuid: 'slow-delete',
+        status: 'draft',
+        iniciais: { uc: '12345', os: '67890' },
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
+      state.currentUUID = 'slow-delete';
+      state.iniciaisValido = true;
+      state.iniciais = { uc: '12345', os: '67890' };
+      state.attachments = [];
+
+      let resolveSave;
+      const pendingSave = new Promise(resolve => {
+        resolveSave = resolve;
+      });
+      const spy = vi.spyOn(dbModule, 'saveRecordAtomic').mockImplementationOnce(() => pendingSave);
+      const savePromise = saveState();
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+
+      await renderSidebar();
+      const deleteBtn = DOM.sidebarList.querySelector('.sidebar-btn-delete');
+      expect(deleteBtn).toBeTruthy();
+      deleteBtn.click();
+      await flushPromises();
+      DOM.confirmModalOk.onclick();
+      await new Promise(r => setTimeout(r, 30));
+
+      // A exclusão está na fila atrás do save lento: o registro ainda existe.
+      expect((await getAllRecords()).length).toBe(1);
+
+      resolveSave(undefined);
+      await savePromise;
+
+      await vi.waitFor(async () => {
+        expect((await getAllRecords()).length).toBe(0);
+      });
+      expect(mockResetForm).toHaveBeenCalled();
+      expect(await getRecord('slow-delete')).toBeNull();
+      expect(await getRecord('')).toBeNull();
+      spy.mockRestore();
     });
 
     it('should NOT call resetForm when deleting a different record', async () => {

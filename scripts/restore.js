@@ -31,6 +31,31 @@ function filesFromAttachments(list) {
  */
 export async function applyRecord(record) {
   if (!record?.uuid) return;
+
+  // Carrega/converte os anexos ANTES de mutar qualquer estado: se falhar, o
+  // formulário atual permanece intacto (nunca cai para uma lista vazia que
+  // apagaria os anexos salvos no próximo save). Anexos legados inline são
+  // síncronos, preservando os efeitos imediatos para quem não aguarda a promise.
+  let restoredAttachments;
+  try {
+    if (record.attachments && Array.isArray(record.attachments) && record.attachments.length > 0) {
+      restoredAttachments = filesFromAttachments(record.attachments);
+    } else if (record.attachmentCount > 0 || record.attachments === undefined) {
+      const storedAttachments = await getAttachmentsByUuid(record.uuid);
+      restoredAttachments = filesFromAttachments(storedAttachments);
+    } else {
+      restoredAttachments = [];
+    }
+  } catch (err) {
+    console.error('Erro ao buscar anexos do store:', err);
+    logClientEvent('RESTORE_ATTACHMENTS_FAILED', {
+      action: 'carregando os anexos do registro',
+      message: err?.message,
+      errCode: err?.name,
+    });
+    throw err;
+  }
+
   setCurrentUUID(record.uuid);
   state.iniciaisValido = true;
 
@@ -66,27 +91,7 @@ export async function applyRecord(record) {
   // Baseline para detectar alterações feitas por outra aba (P7).
   state._lastSeenUpdatedAt = record.updatedAt || null;
 
-  // ── Restaurar anexos com migração transparente ──────────────────────────
-  if (record.attachments && Array.isArray(record.attachments) && record.attachments.length > 0) {
-    // Formato antigo (v2): anexos inline no record
-    state.attachments = filesFromAttachments(record.attachments);
-  } else if (record.attachmentCount > 0 || record.attachments === undefined) {
-    // Formato novo (v3): buscar do store separado
-    try {
-      const storedAttachments = await getAttachmentsByUuid(record.uuid);
-      state.attachments = filesFromAttachments(storedAttachments);
-    } catch (err) {
-      console.error('Erro ao buscar anexos do store:', err);
-      logClientEvent('RESTORE_ATTACHMENTS_FAILED', {
-        action: 'carregando os anexos do registro',
-        message: err?.message,
-        errCode: err?.name,
-      });
-      state.attachments = [];
-    }
-  } else {
-    state.attachments = [];
-  }
+  state.attachments = restoredAttachments;
 
   // ── Render Início ───────────────────────────────────────────────────────
   renderIniciais();

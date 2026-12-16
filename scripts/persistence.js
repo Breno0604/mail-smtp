@@ -1,5 +1,5 @@
 // scripts/persistence.js
-import { state, setCurrentUUID } from './state.js';
+import { state, setCurrentUUID, clearCurrentUUID } from './state.js';
 import { getRecord, saveRecordAtomic } from './db.js';
 import { toBase64, fingerprintAttachments } from './utils.js';
 import { generateUUID } from './uuid.js';
@@ -8,8 +8,11 @@ import { iniciaisFields, getAllRetornoFieldNames } from './fields.js';
 import { showToast } from './ui.js';
 import { compressImageFile } from './compress.js';
 import { logClientEvent } from './telemetry.js';
+import { savePendingDraft, clearPendingDraft } from './pending-draft.js';
 
 export const RECORD_SCHEMA_VERSION = 1;
+
+const MAX_SAVE_ATTEMPTS = 3;
 
 // Compara snapshots independentemente da ordem das chaves (a ordem dos campos
 // no DOM pode mudar sem que os dados tenham mudado).
@@ -34,6 +37,17 @@ let saveTimer = null;
 // Fila de saves: evita que dois saveState concorrentes se sobrescrevam fora de ordem.
 let saveChain = Promise.resolve();
 
+function persistPendingDraft() {
+  if (!state.currentUUID || !state.iniciaisValido) return;
+  savePendingDraft({
+    uuid: state.currentUUID,
+    savedAt: Date.now(),
+    iniciais: state.iniciais,
+    retorno: state.retorno,
+    equipamentos: state.equipamentos,
+  });
+}
+
 /**
  * Persiste o estado atual no IndexedDB.
  * Saves são serializados: o próximo só começa quando o anterior termina,
@@ -46,6 +60,9 @@ export function saveState() {
     collectIniciais();
     collectRetorno();
     collectEquipamentos();
+    // Rascunho síncrono antes de enfileirar: se a aba fechar antes da gravação,
+    // a última edição é recuperável no próximo startup.
+    persistPendingDraft();
   }
 
   saveChain = saveChain.then(saveStateNow, saveStateNow);
@@ -56,6 +73,41 @@ export function saveState() {
 export function enqueuePersistence(task) {
   saveChain = saveChain.then(task, task);
   return saveChain;
+}
+
+function determineRecordStatus(existing, attachmentsFingerprint) {
+  if (!existing) return 'draft';
+  if (!existing.sentData) return existing.status || 'draft';
+
+  const curr = comparableJson({
+    iniciais: state.iniciais,
+    retorno: state.retorno,
+    equipamentos: state.equipamentos,
+  });
+  if (existing.sentData.snapshot) {
+    // Compara com exatamente o que foi enviado: confiável mesmo se o
+    // usuário editou durante um envio lento (o registro em disco já
+    // teria os dados novos, mascarando a edição).
+    if (Object.prototype.hasOwnProperty.call(existing.sentData.snapshot, 'attachments')) {
+      const currWithAttachments = comparableJson({
+        iniciais: state.iniciais,
+        retorno: state.retorno,
+        equipamentos: state.equipamentos,
+        attachments: attachmentsFingerprint,
+      });
+      return comparableJson(existing.sentData.snapshot) !== currWithAttachments
+        ? 'changed'
+        : 'sent';
+    }
+    return comparableJson(existing.sentData.snapshot) !== curr ? 'changed' : 'sent';
+  }
+  // Legado (sem snapshot): compara com os campos gravados no registro.
+  const prev = comparableJson({
+    iniciais: existing.iniciais,
+    retorno: existing.retorno,
+    equipamentos: existing.equipamentos,
+  });
+  return prev !== curr ? 'changed' : 'sent';
 }
 
 async function saveStateNow() {
@@ -72,36 +124,35 @@ async function saveStateNow() {
 
   if (!hasData) return;
 
+  const hadUuidBeforeSave = Boolean(state.currentUUID);
+
   // Ensure UUID exists
   if (!state.currentUUID) {
-    const uuid = generateUUID();
-    setCurrentUUID(uuid);
+    setCurrentUUID(generateUUID());
   }
-
-  // 1. Fetch existing record ONCE
-  let existing = null;
-  try {
-    existing = await getRecord(state.currentUUID);
-  } catch (err) {
-    console.error('getRecord in saveState:', err);
+  // Captura o alvo no início: se o registro for resetado/trocado no meio do
+  // save, abortamos em vez de gravar no registro errado (ou com uuid vazio).
+  const uuid = state.currentUUID;
+  if (!uuid) return;
+  const saveStartedAt = Date.now();
+  const isStillCurrent = () => state.currentUUID === uuid;
+  // Já havia registro persistido aberto nesta aba? Se sim e a leitura voltar
+  // null, ele foi excluído em outra aba — nunca ressuscitar o mesmo uuid.
+  const hadPersistedRecord = hadUuidBeforeSave && Boolean(state._lastSeenUpdatedAt);
+  const handleDeletedElsewhere = () => {
+    showToast('Este registro foi excluído em outra aba e não foi salvo.', false);
     logClientEvent('IDB_FAILED', {
-      action: 'salvando o registro (lendo os dados anteriores)',
-      message: err?.message,
-      errCode: err?.name,
+      action: 'salvando o registro excluído em outra aba',
     });
-  }
+    clearPendingDraft(uuid);
+    clearCurrentUUID();
+    state._createdAt = null;
+    state._lastSeenUpdatedAt = null;
+    state.status = 'draft';
+  };
 
-  // 2. Resolve createdAt (reuses existing)
-  const createdAt = resolveCreatedAt(existing);
-
-  // 3. Síntese de outra aba: o registro mudou desde o último save desta aba?
-  const changedElsewhere = Boolean(
-    existing?.updatedAt &&
-    state._lastSeenUpdatedAt &&
-    existing.updatedAt !== state._lastSeenUpdatedAt
-  );
-
-  let serializedAttachments;
+  let serializedAttachments = [];
+  let serializationFailed = false;
   try {
     serializedAttachments = await serializeAttachments(state.attachments);
   } catch (err) {
@@ -111,125 +162,188 @@ async function saveStateNow() {
       message: err?.message,
       errCode: err?.name,
     });
+    serializationFailed = true;
     serializedAttachments = [];
+    showToast(
+      'Não foi possível salvar os anexos. Os dados do formulário foram preservados.',
+      false
+    );
   }
-  const attachmentsFingerprint = fingerprintAttachments(serializedAttachments);
+  if (!isStillCurrent()) return;
+  const attachmentsFingerprint = serializationFailed
+    ? null
+    : cachedFingerprintAttachments(serializedAttachments);
 
-  // 4. Determine status (reuses existing — no more getRecord call)
-  let recordStatus = 'draft';
-  if (existing) {
-    if (existing.sentData) {
-      const curr = comparableJson({
-        iniciais: state.iniciais,
-        retorno: state.retorno,
-        equipamentos: state.equipamentos,
+  let hadConflict = false;
+
+  for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt++) {
+    if (!isStillCurrent()) return;
+
+    // 1. Fetch existing record
+    let existing = null;
+    let readFailed = false;
+    try {
+      existing = await getRecord(uuid);
+    } catch (err) {
+      readFailed = true;
+      console.error('getRecord in saveState:', err);
+      logClientEvent('IDB_FAILED', {
+        action: 'salvando o registro (lendo os dados anteriores)',
+        message: err?.message,
+        errCode: err?.name,
       });
-      if (existing.sentData.snapshot) {
-        if (Object.prototype.hasOwnProperty.call(existing.sentData.snapshot, 'attachments')) {
-          const currWithAttachments = comparableJson({
-            iniciais: state.iniciais,
-            retorno: state.retorno,
-            equipamentos: state.equipamentos,
-            attachments: attachmentsFingerprint,
-          });
-          if (comparableJson(existing.sentData.snapshot) !== currWithAttachments) {
-            recordStatus = 'changed';
-          } else {
-            recordStatus = 'sent';
-          }
-        } else {
-          // Compara com exatamente o que foi enviado: confiável mesmo se o
-          // usuário editou durante um envio lento (o registro em disco já
-          // teria os dados novos, mascarando a edição).
-          recordStatus = comparableJson(existing.sentData.snapshot) !== curr ? 'changed' : 'sent';
-        }
-      } else {
-        // Legado (sem snapshot): compara com os campos gravados no registro.
-        const prev = comparableJson({
-          iniciais: existing.iniciais,
-          retorno: existing.retorno,
-          equipamentos: existing.equipamentos,
-        });
-        recordStatus = prev !== curr ? 'changed' : 'sent';
-      }
-    } else {
-      recordStatus = existing.status || 'draft';
     }
-  }
+    if (!isStillCurrent()) return;
 
-  // Keep in-memory state.status in sync with what we're saving
-  state.status = recordStatus;
+    // Falha de leitura não pode degradar metadados (sentData/status/legado):
+    // nada grava; o rascunho pendente fica para a próxima tentativa.
+    if (readFailed) {
+      showToast('Não foi possível salvar o registro. Tente novamente.', false);
+      return;
+    }
 
-  // Build record from state (single source of truth)
-  const data = {
-    uuid: state.currentUUID,
-    schemaVersion: RECORD_SCHEMA_VERSION,
-    status: recordStatus,
-    createdAt,
-    updatedAt: new Date().toISOString(),
-    iniciais: keepLegacyKeys(
-      state.iniciais,
-      existing?.iniciais,
-      iniciaisFields.map(f => f.nome)
-    ),
-    retorno: keepLegacyKeys(state.retorno, existing?.retorno, getAllRetornoFieldNames()),
-    tipoOrdem: state.iniciais['tipo-ordem'] || '',
-    equipamentos: state.equipamentos,
-    attachmentCount: serializedAttachments.length,
-    sentData: existing?.sentData ?? null,
-    // Preserva tentativa de envio pendente: um save concorrente durante o
-    // fetch não pode apagar o lastAttemptAt gravado por markSendAttempt.
-    lastAttemptAt: existing?.lastAttemptAt ?? null,
-  };
+    if (existing === null && hadPersistedRecord) {
+      handleDeletedElsewhere();
+      return;
+    }
 
-  try {
-    await saveRecordAtomic(state.currentUUID, data, serializedAttachments);
-  } catch (err) {
-    console.error('saveRecordAtomic error:', err);
-    if (isQuotaError(err)) {
+    const createdAt = resolveCreatedAt(existing);
+
+    // 3. Síntese de outra aba: o registro mudou desde o último save desta aba?
+    const changedElsewhere =
+      hadConflict ||
+      Boolean(
+        existing?.updatedAt &&
+        state._lastSeenUpdatedAt &&
+        existing.updatedAt !== state._lastSeenUpdatedAt
+      );
+
+    // Falha de serialização/quota nunca substitui os anexos já salvos.
+    const effectiveAttachmentCount = serializationFailed
+      ? (existing?.attachmentCount ?? 0)
+      : serializedAttachments.length;
+    const effectiveAttachmentsFingerprint = serializationFailed
+      ? (existing?.attachmentsFingerprint ?? null)
+      : attachmentsFingerprint;
+    const attachmentsUnchanged = Boolean(
+      !serializationFailed &&
+      existing &&
+      existing.attachmentCount === serializedAttachments.length &&
+      (existing.attachmentsFingerprint ?? null) === attachmentsFingerprint
+    );
+
+    const recordStatus = determineRecordStatus(
+      existing,
+      serializationFailed ? (existing?.attachmentsFingerprint ?? '') : attachmentsFingerprint
+    );
+    state.status = recordStatus;
+
+    const data = {
+      uuid,
+      schemaVersion: RECORD_SCHEMA_VERSION,
+      status: recordStatus,
+      createdAt,
+      updatedAt: new Date().toISOString(),
+      iniciais: keepLegacyKeys(
+        state.iniciais,
+        existing?.iniciais,
+        iniciaisFields.map(f => f.nome)
+      ),
+      retorno: keepLegacyKeys(state.retorno, existing?.retorno, getAllRetornoFieldNames()),
+      tipoOrdem: state.iniciais['tipo-ordem'] || '',
+      equipamentos: state.equipamentos,
+      attachmentCount: effectiveAttachmentCount,
+      attachmentsFingerprint: effectiveAttachmentsFingerprint,
+      sentData: existing?.sentData ?? null,
+      // Preserva tentativa de envio pendente: um save concorrente durante o
+      // fetch não pode apagar o lastAttemptAt gravado por markSendAttempt.
+      lastAttemptAt: existing?.lastAttemptAt ?? null,
+    };
+
+    const expectedUpdatedAt = existing?.updatedAt ?? null;
+    let outcome;
+    let savedData = data;
+    let savedWithoutAttachments = false;
+    try {
+      outcome = await saveRecordAtomic(
+        uuid,
+        data,
+        serializationFailed ? [] : serializedAttachments,
+        {
+          expectedUpdatedAt,
+          replaceAttachments: serializationFailed ? false : !attachmentsUnchanged,
+        }
+      );
+    } catch (err) {
+      if (!isStillCurrent()) return;
+      if (!isQuotaError(err)) {
+        console.error('saveRecordAtomic error:', err);
+        logClientEvent('IDB_FAILED', {
+          action: 'salvando o registro',
+          message: err?.message,
+          errCode: err?.name,
+        });
+        showToast('Não foi possível salvar. Verifique o espaço livre do navegador.', false);
+        return;
+      }
       logClientEvent('IDB_QUOTA', {
         action: 'salvando o registro',
         message: err?.message,
         errCode: err?.name,
       });
-      await saveWithoutAttachments(data, err);
-    } else {
-      logClientEvent('IDB_FAILED', {
-        action: 'salvando o registro',
-        message: err?.message,
-        errCode: err?.name,
-      });
-      showToast('Não foi possível salvar. Verifique o espaço livre do navegador.', false);
+      // Quota: grava só o registro, preservando contagem/fingerprint dos
+      // anexos já salvos (nunca apaga o que estava no banco).
+      savedData = {
+        ...data,
+        attachmentCount: existing?.attachmentCount ?? 0,
+        attachmentsFingerprint: existing?.attachmentsFingerprint ?? null,
+      };
+      savedWithoutAttachments = true;
+      try {
+        outcome = await saveRecordAtomic(uuid, savedData, [], {
+          expectedUpdatedAt,
+          replaceAttachments: false,
+        });
+      } catch (retryErr) {
+        console.error('saveRecordAtomic error (retry sem anexos):', retryErr, err);
+        logClientEvent('IDB_FAILED', {
+          action: 'salvando o registro sem os anexos',
+          message: retryErr?.message,
+          errCode: retryErr?.name,
+        });
+        showToast('Não foi possível salvar. Verifique o espaço livre do navegador.', false);
+        return;
+      }
+    }
+    if (!isStillCurrent()) return;
+
+    // Mocks legados resolvem `undefined`: tratado como sucesso sem conflito.
+    if (outcome?.conflict) {
+      if (!outcome.current) {
+        handleDeletedElsewhere();
+        return;
+      }
+      hadConflict = true;
+      if (attempt === MAX_SAVE_ATTEMPTS - 1) {
+        showToast('Não foi possível salvar: o registro está sendo alterado em outra aba.', false);
+        return;
+      }
+      continue;
+    }
+
+    state._lastSeenUpdatedAt = savedData.updatedAt;
+    clearPendingDraft(uuid, saveStartedAt);
+
+    if (savedWithoutAttachments) {
+      showToast(
+        'Espaço insuficiente: os anexos novos não foram salvos, mas os anexos anteriores e os dados do formulário foram preservados.',
+        false
+      );
+    }
+    if (changedElsewhere) {
+      showToast('Este registro foi alterado em outra aba. Suas alterações prevaleceram.', false);
     }
     return;
-  }
-
-  state._lastSeenUpdatedAt = data.updatedAt;
-
-  if (changedElsewhere) {
-    showToast('Este registro foi alterado em outra aba. Suas alterações prevaleceram.', false);
-  }
-}
-
-/**
- * A quota pode estourar por causa dos anexos. Nesse caso, preserva os dados
- * do formulário gravando o registro sem anexos em vez de perder tudo.
- */
-async function saveWithoutAttachments(data, originalError) {
-  try {
-    await saveRecordAtomic(data.uuid, { ...data, attachmentCount: 0 }, []);
-    showToast(
-      'Espaço insuficiente: os anexos não foram salvos, mas os dados do formulário foram preservados.',
-      false
-    );
-  } catch (err) {
-    console.error('saveRecordAtomic error (retry sem anexos):', err, originalError);
-    logClientEvent('IDB_FAILED', {
-      action: 'salvando o registro sem os anexos',
-      message: err?.message,
-      errCode: err?.name,
-    });
-    showToast('Não foi possível salvar. Verifique o espaço livre do navegador.', false);
   }
 }
 
@@ -255,6 +369,8 @@ function keepLegacyKeys(current, previous, knownNames) {
  * Debounced save (1 second delay)
  */
 export function debouncedSave() {
+  // Rascunho síncrono: fecha a janela de perda da última edição (< 1s).
+  persistPendingDraft();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
@@ -274,11 +390,12 @@ export function flushPendingSave() {
 }
 
 /**
- * Cancel any pending debounced save
+ * Cancel any pending debounced save (e descarta o rascunho pendente).
  */
 export function cancelDebouncedSave() {
   clearTimeout(saveTimer);
   saveTimer = null;
+  if (state.currentUUID) clearPendingDraft(state.currentUUID);
 }
 
 /**
@@ -298,6 +415,25 @@ function resolveCreatedAt(existing) {
   return state._createdAt;
 }
 
+// Cache por arquivo já armazenado/comprimido: não reconverte a mesma foto
+// entre saves. Em rejeição o cache é limpo para permitir nova tentativa.
+const serializedAttachmentCache = new WeakMap();
+const attachmentFingerprintCache = new WeakMap();
+
+function cachedFingerprintAttachments(serializedAttachments) {
+  if (!serializedAttachments || serializedAttachments.length === 0) return '';
+  return serializedAttachments
+    .map(entry => {
+      let cached = attachmentFingerprintCache.get(entry);
+      if (cached === undefined) {
+        cached = fingerprintAttachments([entry]);
+        attachmentFingerprintCache.set(entry, cached);
+      }
+      return cached;
+    })
+    .join('|');
+}
+
 /**
  * Serialize File objects to base64 for IndexedDB storage
  * @param {File[]} files - Attachment files
@@ -308,11 +444,21 @@ async function serializeAttachments(files) {
   return Promise.all(
     files.map(async file => {
       const storedFile = await getStoredFile(file);
-      return {
-        name: storedFile.name,
-        type: storedFile.type,
-        data: await toBase64(storedFile),
-      };
+      let cached = serializedAttachmentCache.get(storedFile);
+      if (!cached) {
+        cached = (async () => ({
+          name: storedFile.name,
+          type: storedFile.type,
+          data: await toBase64(storedFile),
+        }))();
+        serializedAttachmentCache.set(storedFile, cached);
+        cached.catch(() => {
+          if (serializedAttachmentCache.get(storedFile) === cached) {
+            serializedAttachmentCache.delete(storedFile);
+          }
+        });
+      }
+      return cached;
     })
   );
 }

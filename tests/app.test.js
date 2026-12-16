@@ -4,6 +4,7 @@ import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 import { state, setCurrentUUID, createDefaultEquipamentos } from '../scripts/state.js';
 import { getAllRecords, deleteRecord, saveDraft } from '../scripts/db.js';
+import * as dbModule from '../scripts/db.js';
 import { checkInitialPersistence, restoreLastRecord } from '../scripts/app.js';
 import { renderIniciais } from '../scripts/iniciais.js';
 
@@ -140,6 +141,38 @@ describe('P6 — reabrir o último registro', () => {
     expect(state.currentUUID).toBe('');
     expect(localStorage.getItem('currentUUID')).toBeFalsy();
   });
+
+  it('erro transitório ao ler o registro mantém o UUID no localStorage', async () => {
+    setCurrentUUID('manter-vinculo');
+    const spy = vi.spyOn(dbModule, 'getRecord').mockRejectedValue(new Error('falha transitória'));
+
+    await restoreLastRecord();
+
+    expect(state.currentUUID).toBe('');
+    expect(localStorage.getItem('currentUUID')).toBe('manter-vinculo');
+    spy.mockRestore();
+  });
+
+  it('falha ao aplicar o registro mantém o UUID no localStorage', async () => {
+    await saveDraft({
+      uuid: 'aplicar-falha',
+      status: 'draft',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      iniciais: { uc: '99999', os: '88888' },
+      retorno: {},
+      equipamentos: createDefaultEquipamentos(),
+      attachmentCount: 1,
+    });
+    setCurrentUUID('aplicar-falha');
+    const spy = vi.spyOn(dbModule, 'getAttachmentsByUuid').mockRejectedValue(new Error('DB error'));
+
+    await restoreLastRecord();
+
+    expect(state.currentUUID).toBe('');
+    expect(localStorage.getItem('currentUUID')).toBe('aplicar-falha');
+    spy.mockRestore();
+  });
 });
 
 describe('coordenadas — sem captura automática ao iniciar', () => {
@@ -165,5 +198,38 @@ describe('coordenadas — sem captura automática ao iniciar', () => {
 
     expect(getCurrentPosition).not.toHaveBeenCalled();
     delete navigator.geolocation;
+  });
+
+  it('inicializa mesmo se navigator.storage.persist() rejeitar', async () => {
+    createTestDOM();
+    state.currentUUID = '';
+    state.iniciais = {};
+    state.retorno = {};
+    state.equipamentos = createDefaultEquipamentos();
+    state.attachments = [];
+    state.iniciaisValido = false;
+    localStorage.clear();
+    for (const r of await getAllRecords()) await deleteRecord(r.uuid);
+
+    const storageDescriptor = Object.getOwnPropertyDescriptor(navigator, 'storage');
+    Object.defineProperty(navigator, 'storage', {
+      configurable: true,
+      value: { persist: () => Promise.reject(new Error('denied')) },
+    });
+
+    try {
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+      await new Promise(r => setTimeout(r, 50));
+
+      // O formulário foi renderizado/inicializado apesar da rejeição.
+      expect(document.getElementById('uc')).toBeTruthy();
+      expect(document.getElementById('tipo-ordem')).toBeTruthy();
+    } finally {
+      if (storageDescriptor) {
+        Object.defineProperty(navigator, 'storage', storageDescriptor);
+      } else {
+        delete navigator.storage;
+      }
+    }
   });
 });

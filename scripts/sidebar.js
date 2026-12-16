@@ -5,7 +5,7 @@ import { formatDate } from './utils.js';
 import { applyRecord } from './restore.js';
 import { resetForm } from './reset.js';
 import { showConfirm, showToast } from './ui.js';
-import { flushPendingSave } from './persistence.js';
+import { flushPendingSave, enqueuePersistence, cancelDebouncedSave } from './persistence.js';
 
 export function closeSidebar() {
   document.body.classList.remove('sidebar-open');
@@ -119,6 +119,7 @@ export async function renderSidebar(filterTerm = '') {
     deleteBtn.addEventListener('click', async e => {
       e.stopPropagation();
       closeSidebar();
+      const isOpenRecord = state.currentUUID === record.uuid;
       const ok = await showConfirm(
         'Excluir este registro? Esta ação não pode ser desfeita.',
         'Excluir',
@@ -126,7 +127,10 @@ export async function renderSidebar(filterTerm = '') {
       );
       if (!ok) return;
       try {
-        await deleteRecord(record.uuid);
+        if (isOpenRecord) cancelDebouncedSave();
+        // Exclusão na mesma fila dos saves: nunca concorre com uma gravação
+        // em andamento (que poderia ressuscitar o registro excluído).
+        await enqueuePersistence(async () => deleteRecord(record.uuid));
         if (state.currentUUID === record.uuid) {
           resetForm();
         }
