@@ -1,10 +1,14 @@
 [build]
-  command = "npm install"
+  command = "node netlify/prepare-publish.cjs"
   functions = "netlify/functions"
-  publish = "."
+  publish = "dist"
   [build.environment]
     # nodemailer 10 exige Node >= 20
     NODE_VERSION = "22"
+
+[dev]
+  # Mantém o serve local apontando para a raiz (dispensa rodar o build).
+  publish = "."
 
 [[headers]]
   for = "/sw.js"
