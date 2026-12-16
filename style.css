@@ -59,6 +59,7 @@ body {
   --color-primary-soft-hover: #dbeafe;
   --color-primary-border: #bfdbfe;
   --color-primary-border-strong: #93c5fd;
+  --color-section-border: #60a5fa;
 
   --color-success: #16a34a;
   --color-success-hover: #15803d;
@@ -126,7 +127,7 @@ body {
   margin-left: 0 !important;
   margin-right: 0 !important;
   background: var(--color-surface);
-  border: 1px solid var(--color-primary-border);
+  border: 2px solid var(--color-section-border);
   border-radius: var(--radius-md);
   overflow: clip;
   box-shadow: var(--shadow-card);
@@ -135,11 +136,11 @@ body {
   position: sticky;
   top: var(--app-header-height);
   z-index: 9;
-  padding: 0.75rem 6px;
+  padding: 0.75rem 5px;
   font-weight: 700;
   font-size: 0.9rem;
   color: var(--color-text);
-  border-bottom: 1px solid var(--color-primary-border);
+  border-bottom: 2px solid var(--color-primary-border-strong);
   background: var(--color-primary-soft);
   display: flex;
   align-items: center;
@@ -149,7 +150,7 @@ body {
     border-color var(--transition-normal) ease;
 }
 .sec-head.is-stuck {
-  border-bottom-color: var(--color-primary-border-strong);
+  border-bottom-color: var(--color-section-border);
   box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1);
 }
 .sec-num {
@@ -165,7 +166,7 @@ body {
   font-weight: 700;
 }
 .sec-body {
-  padding: 1rem 6px 8px;
+  padding: 1rem 5px 8px;
 }
 .sec-body .gap-3 {
   gap: 8px !important;

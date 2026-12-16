@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v252';
+const CACHE_NAME = 'retorno-v253';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -106,10 +106,16 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Scripts: rede primeiro, cache só como fallback offline. Com cache-first,
-  // uma versão antiga em cache continuava rodando a validação antiga mesmo
-  // com a correção publicada.
-  if (event.request.destination === 'script' || event.request.url.includes('/scripts/')) {
+  // Scripts e estilos: rede primeiro, cache só como fallback offline.
+  // Com cache-first, uma versão antiga em cache continuava rodando a
+  // validação antiga mesmo com a correção publicada, e o HTML novo podia
+  // carregar com CSS antigo durante uma atualização (quebrando os modais).
+  if (
+    event.request.destination === 'script' ||
+    event.request.destination === 'style' ||
+    event.request.url.includes('/scripts/') ||
+    event.request.url.endsWith('.css')
+  ) {
     event.respondWith(
       fetch(event.request)
         .then(response => {
