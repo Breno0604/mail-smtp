@@ -391,6 +391,7 @@ textarea.is-filled:hover {
 
 /* === New Form Button === */
 .btn-new-form {
+  position: relative;
   width: 44px;
   height: 44px;
   display: flex;
@@ -398,17 +399,37 @@ textarea.is-filled:hover {
   justify-content: center;
   border-radius: 10px;
   border: none;
-  background: linear-gradient(135deg, #3b82f6, #2563eb);
-  color: white;
-  font-size: 20px;
-  font-weight: 700;
-  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+  background: #2563eb;
+  color: #fff;
+  font-size: 0;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+.btn-new-form::before,
+.btn-new-form::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+.btn-new-form::after {
+  transform: translate(-50%, -50%) rotate(90deg);
 }
 .btn-new-form:hover {
-  transform: scale(1.08);
-  box-shadow: 0 5px 16px rgba(37, 99, 235, 0.35);
+  background: #1d4ed8;
+  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.35);
+}
+.btn-new-form:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 
 /* === Hamburger === */
