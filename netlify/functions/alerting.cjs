@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
+const { describeAlert } = require('./alert-messages.cjs');
 
 const SMTP_TIMEOUTS = { connectionTimeout: 4000, greetingTimeout: 4000, socketTimeout: 8000 };
 // SMTP real leva ~2,4 s por envio; 2,5 s derrubava alertas legítimos.
@@ -133,36 +134,107 @@ function sanitizeLine(value, max) {
   return String(value).replace(/[\r\n]+/g, ' ').slice(0, max);
 }
 
+function cleanOptional(value, max) {
+  if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value))) {
+    return '';
+  }
+  return sanitizeLine(value, max).trim();
+}
+
+function formatDateBr(value) {
+  const clean = cleanOptional(value, 20);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : clean;
+}
+
+function describeDevice(ua) {
+  return /Mobi|Android|iPhone|iPad|iPod/i.test(ua) ? 'celular/tablet' : 'computador';
+}
+
+function describeBrowser(ua) {
+  if (/Edg\//.test(ua)) return 'Edge';
+  if (/OPR\//.test(ua)) return 'Opera';
+  if (/Firefox\//.test(ua)) return 'Firefox';
+  if (/Chrome\//.test(ua)) return 'Chrome';
+  if (/Safari\//.test(ua)) return 'Safari';
+  return '';
+}
+
+function referenceIdOf(event, provided) {
+  const given = cleanOptional(provided, 100);
+  if (given) return given;
+  const fromHeader = cleanOptional(headerOf(event, 'x-nf-request-id'), 100);
+  if (fromHeader) return fromHeader;
+  return `local-${crypto.randomBytes(4).toString('hex')}`;
+}
+
+function extractAlertDetails(source = {}) {
+  const input = source && typeof source === 'object' ? source : {};
+  const details = {};
+  const requestId = cleanOptional(input.requestId, 100);
+  if (requestId) details.requestId = requestId;
+  const uc = cleanOptional(input.uc, 30);
+  if (uc) details.uc = uc;
+  const os = cleanOptional(input.os, 40);
+  if (os) details.os = os;
+  const data = cleanOptional(input.data, 20);
+  if (data) details.data = data;
+  const action = cleanOptional(input.action, 120);
+  if (action) details.action = action;
+  const errCode = cleanOptional(input.errCode, 100);
+  if (errCode) details.errCode = errCode;
+  const message = cleanOptional(input.message, 200);
+  if (message) details.message = message;
+  const durMs = Number.isFinite(input.durMs)
+    ? input.durMs
+    : Number.isFinite(input.ms)
+      ? input.ms
+      : null;
+  if (durMs !== null) details.durMs = durMs;
+  if (Number.isFinite(input.bytes)) details.bytes = input.bytes;
+  if (Number.isFinite(input.attachments)) details.attachments = input.attachments;
+  const ua = cleanOptional(input.ua, 200);
+  if (ua) details.ua = ua;
+  return details;
+}
+
 function buildAlert({ code, origin, details = {} }) {
+  const info = describeAlert(code);
   const subject = `[mail-mvp][ALERTA] ${code}`;
   const lines = [
     '[mail-mvp] Alerta automático',
     `Quando: ${new Date().toISOString()}`,
+    `O que aconteceu: ${info.summary}`,
     `Código: ${code}`,
     `Origem: ${sanitizeLine(origin || 'servidor', 50)}`,
   ];
-  if (typeof details.requestId === 'string' && details.requestId) {
-    lines.push(`Request ID: ${sanitizeLine(details.requestId, 100)}`);
-  }
-  if (typeof details.errCode === 'string' && details.errCode) {
-    lines.push(`Erro: ${sanitizeLine(details.errCode, 100)}`);
-  }
-  if (typeof details.message === 'string' && details.message) {
-    lines.push(`Detalhe: ${sanitizeLine(details.message, 200)}`);
-  }
-  const context = [];
-  const durMs = Number.isFinite(details.durMs) ? details.durMs : details.ms;
-  if (Number.isFinite(durMs)) context.push(`durMs=${durMs}`);
-  if (Number.isFinite(details.bytes)) context.push(`bytes=${details.bytes}`);
-  const attachments = Array.isArray(details.attachments)
+  const uc = cleanOptional(details?.uc, 30);
+  if (uc) lines.push(`UC: ${uc}`);
+  const os = cleanOptional(details?.os, 40);
+  if (os) lines.push(`OS: ${os}`);
+  const data = formatDateBr(details?.data);
+  if (data) lines.push(`Data: ${data}`);
+  const requestId = cleanOptional(details?.requestId, 100);
+  if (requestId) lines.push(`Referência: ${requestId}`);
+  const action = cleanOptional(details?.action, 120);
+  if (action) lines.push(`O que estava fazendo: ${action}`);
+  const errCode = cleanOptional(details?.errCode, 100);
+  if (errCode) lines.push(`Erro: ${errCode}`);
+  const message = cleanOptional(details?.message, 200);
+  if (message) lines.push(`Detalhe: ${message}`);
+  const durMs = Number.isFinite(details?.durMs) ? details.durMs : details?.ms;
+  if (Number.isFinite(durMs)) lines.push(`Tempo: ${durMs} ms`);
+  if (Number.isFinite(details?.bytes)) lines.push(`Tamanho: ${details.bytes} bytes`);
+  const attachments = Array.isArray(details?.attachments)
     ? details.attachments.length
-    : details.attachments;
-  if (Number.isFinite(attachments)) context.push(`anexos=${attachments}`);
-  if (typeof details.ua === 'string' && details.ua) {
-    context.push(`ua=${sanitizeLine(details.ua, 120)}`);
+    : details?.attachments;
+  if (Number.isFinite(attachments)) lines.push(`Anexos: ${attachments}`);
+  const ua = cleanOptional(details?.ua, 300);
+  if (ua) {
+    lines.push(`Dispositivo: ${describeDevice(ua)}`);
+    lines.push(`Navegador: ${describeBrowser(ua) || cleanOptional(ua, 80)}`);
   }
-  if (context.length > 0) lines.push(`Contexto: ${context.join(' ')}`);
-  lines.push('Ação: verificar os últimos logs da função no Netlify e a configuração SMTP.');
+  lines.push(`Ação sugerida: ${info.hint}`);
   return { code, subject, text: lines.join('\n') };
 }
 
@@ -212,6 +284,7 @@ async function notifyServerError(payload, deps = {}) {
   try {
     const fetchFn = deps.fetch || fetch;
     const url = `${String(process.env.URL).replace(/\/+$/, '')}/.netlify/functions/alert-background`;
+    const details = extractAlertDetails(payload);
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error('Alert dispatch timed out')), DISPATCH_TIMEOUT_MS);
     });
@@ -224,12 +297,7 @@ async function notifyServerError(payload, deps = {}) {
         },
         body: JSON.stringify({
           code: payload.code,
-          requestId: payload.requestId,
-          errCode: payload.errCode,
-          message: payload.message,
-          durMs: payload.durMs,
-          bytes: payload.bytes,
-          attachments: payload.attachments,
+          ...details,
         }),
       }),
       timeout,
@@ -246,12 +314,14 @@ async function notifyServerError(payload, deps = {}) {
 module.exports = {
   log,
   requestIdOf,
+  referenceIdOf,
   headerOf,
   safeEqual,
   createTransport,
   classifySmtpError,
   adminEmails,
   createThrottle,
+  extractAlertDetails,
   buildAlert,
   sendAlert,
   notifyServerError,

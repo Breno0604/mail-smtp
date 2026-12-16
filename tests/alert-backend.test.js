@@ -4,8 +4,10 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { handler } = require('../netlify/functions/alert-background.cjs');
 
+let logSpy;
+
 beforeEach(() => {
-  vi.spyOn(console, 'log').mockImplementation(() => {});
+  logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
   delete process.env.EMAIL_ADMIN;
   process.env.SMTP_PASS = 'secret-key';
   process.env.SMTP_FROM = 'from@example.com';
@@ -53,5 +55,47 @@ describe('netlify/functions/alert-background.cjs', () => {
   it('returns 405 for non-POST', async () => {
     const res = await handler({ httpMethod: 'GET', headers: {}, body: '' });
     expect(res.statusCode).toBe(405);
+  });
+
+  it('logs sanitized server alert details and record context with the reference', async () => {
+    await handler(
+      event(
+        {
+          code: 'SMTP_EAUTH',
+          requestId: 'req-1',
+          uc: '12345',
+          os: '67890',
+          data: '2026-12-16',
+          action: 'enviando o email',
+          errCode: 'EAUTH',
+          message: 'falha\nx',
+          durMs: 12,
+          bytes: 34,
+          attachments: 2,
+          text: 'SECRET_TEXT',
+        },
+        { 'x-alert-key': 'secret-key', 'x-nf-request-id': 'nf-background-1' }
+      )
+    );
+
+    const logged = logSpy.mock.calls
+      .map(call => JSON.parse(call[0]))
+      .find(entry => entry.code === 'SERVER_ALERT');
+    expect(logged).toMatchObject({
+      level: 'error',
+      code: 'SERVER_ALERT',
+      alertCode: 'SMTP_EAUTH',
+      requestId: 'req-1',
+      uc: '12345',
+      os: '67890',
+      data: '2026-12-16',
+      action: 'enviando o email',
+      errCode: 'EAUTH',
+      message: 'falha x',
+      durMs: 12,
+      bytes: 34,
+      attachments: 2,
+    });
+    expect(JSON.stringify(logged)).not.toContain('SECRET');
   });
 });

@@ -1,4 +1,5 @@
 // scripts/telemetry.js — alertas operacionais do cliente; fire-and-forget, nunca lança.
+import { state } from './state.js';
 
 export const CLIENT_CODES = new Set([
   'SEND_NETWORK',
@@ -35,6 +36,14 @@ function readLastSent(key) {
   }
 }
 
+function cleanText(value, max) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[\r\n]+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
 function markSent(key, now) {
   try {
     localStorage.setItem(key, String(now));
@@ -55,14 +64,27 @@ export function logClientEvent(code, details = {}) {
     if (lastSent !== null && now - lastSent < DEDUPE_MS) return;
 
     const payload = { code };
-    if (typeof details?.requestId === 'string') {
-      payload.requestId = details.requestId.slice(0, 100);
-    }
+    const requestId = cleanText(details?.requestId, 100);
+    if (requestId) payload.requestId = requestId;
     if (typeof navigator !== 'undefined' && navigator.userAgent) {
       payload.ua = String(navigator.userAgent).slice(0, 200);
     }
     if (Number.isFinite(details?.ms)) payload.ms = details.ms;
     if (Number.isFinite(details?.bytes)) payload.bytes = details.bytes;
+    const action = cleanText(details?.action, 120);
+    if (action) payload.action = action;
+    const message = cleanText(details?.message, 200);
+    if (message) payload.message = message;
+    const errCode = cleanText(details?.errCode, 100);
+    if (errCode) payload.errCode = errCode;
+
+    const iniciais = state.iniciais || {};
+    const uc = cleanText(iniciais.uc, 30);
+    if (uc) payload.uc = uc;
+    const os = cleanText(iniciais.os, 40);
+    if (os) payload.os = os;
+    const data = cleanText(iniciais.data, 20);
+    if (data) payload.data = data;
 
     sessionCount += 1;
     markSent(key, now);

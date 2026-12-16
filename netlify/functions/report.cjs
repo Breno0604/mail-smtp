@@ -1,4 +1,11 @@
-const { log, createThrottle, buildAlert, sendAlert } = require('./alerting.cjs');
+const {
+  log,
+  referenceIdOf,
+  createThrottle,
+  extractAlertDetails,
+  buildAlert,
+  sendAlert,
+} = require('./alerting.cjs');
 
 const CLIENT_CODES = new Set([
   'SEND_NETWORK',
@@ -42,13 +49,11 @@ exports.handler = async event => {
 
     if (!throttle.allow(code)) return { statusCode: 204, body: '' };
 
-    const details = {};
-    if (typeof payload.requestId === 'string') {
-      details.requestId = payload.requestId.slice(0, 100);
-    }
-    if (typeof payload.ua === 'string') details.ua = payload.ua;
-    if (Number.isFinite(payload.ms)) details.ms = payload.ms;
-    if (Number.isFinite(payload.bytes)) details.bytes = payload.bytes;
+    const details = extractAlertDetails({
+      ...(payload || {}),
+      requestId: referenceIdOf(event, payload.requestId),
+    });
+    log('error', { code: 'CLIENT_ALERT', alertCode: code, ...details });
 
     await sendAlert(buildAlert({ code, origin: 'cliente', details }));
     return { statusCode: 204, body: '' };

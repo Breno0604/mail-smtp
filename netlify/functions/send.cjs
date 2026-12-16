@@ -1,14 +1,28 @@
 const {
   log,
-  requestIdOf,
+  referenceIdOf,
   createTransport,
   classifySmtpError,
+  extractAlertDetails,
   notifyServerError,
 } = require('./alerting.cjs');
 
+async function reportFailure({
+  level,
+  logCode,
+  alertCode,
+  requestId,
+  recordDetails,
+  fields = {},
+}) {
+  const details = { action: 'enviando o email', ...fields, ...recordDetails };
+  log(level, { code: logCode, requestId, ...details });
+  await notifyServerError({ code: alertCode, requestId, ...details });
+}
+
 exports.handler = async event => {
   const startedAt = Date.now();
-  const requestId = requestIdOf(event);
+  const requestId = referenceIdOf(event);
 
   if (event.httpMethod === 'GET') {
     return {
@@ -26,15 +40,20 @@ exports.handler = async event => {
 
   const { findCoordinatesError } = require('./validate-coordinates.cjs');
 
+  let recordDetails = {};
   try {
     // ── Segurança: limite de payload ────────────────────────────
     const rawBody = event.body || '';
     if (Buffer.byteLength(rawBody, 'utf-8') > 10 * 1024 * 1024) {
-      log('warn', { code: 'PAYLOAD_413', requestId });
-      await notifyServerError({
-        code: 'PAYLOAD_REJECTED',
+      const bytes = Buffer.byteLength(rawBody, 'utf-8');
+      const message = 'Payload acima do limite de 10 MB.';
+      await reportFailure({
+        level: 'warn',
+        logCode: 'PAYLOAD_413',
+        alertCode: 'PAYLOAD_REJECTED',
         requestId,
-        bytes: Buffer.byteLength(rawBody, 'utf-8'),
+        recordDetails,
+        fields: { bytes, message },
       });
       return {
         statusCode: 413,
@@ -52,6 +71,11 @@ exports.handler = async event => {
         body: JSON.stringify({ error: 'Requisição inválida.' }),
       };
     }
+    recordDetails = extractAlertDetails({
+      uc: body?.uc,
+      os: body?.os,
+      data: body?.data,
+    });
     const { subject, text, attachments } = body;
 
     if (!subject) {
@@ -70,8 +94,14 @@ exports.handler = async event => {
     // não consegue enviar coordenadas inválidas.
     const coordinatesError = findCoordinatesError(text);
     if (coordinatesError) {
-      log('info', { code: 'COORDS_REJECTED', requestId });
-      await notifyServerError({ code: 'COORDS_REJECTED', requestId });
+      await reportFailure({
+        level: 'info',
+        logCode: 'COORDS_REJECTED',
+        alertCode: 'COORDS_REJECTED',
+        requestId,
+        recordDetails,
+        fields: { message: coordinatesError },
+      });
       return {
         statusCode: 400,
         headers: { 'Content-Type': 'application/json' },
@@ -81,7 +111,15 @@ exports.handler = async event => {
 
     const SMTP_FROM = process.env.SMTP_FROM;
     if (!SMTP_FROM || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(SMTP_FROM)) {
-      await notifyServerError({ code: 'CONFIG', requestId });
+      const message = 'SMTP_FROM inválido ou não configurado.';
+      await reportFailure({
+        level: 'error',
+        logCode: 'CONFIG',
+        alertCode: 'CONFIG',
+        requestId,
+        recordDetails,
+        fields: { message },
+      });
       return {
         statusCode: 500,
         body: JSON.stringify({ error: 'SMTP_FROM inválido ou não configurado.' }),
@@ -95,13 +133,29 @@ exports.handler = async event => {
       .filter(e => e.length > 0);
 
     if (toList.length === 0) {
-      await notifyServerError({ code: 'CONFIG', requestId });
+      const message = 'SMTP_TO não configurado.';
+      await reportFailure({
+        level: 'error',
+        logCode: 'CONFIG',
+        alertCode: 'CONFIG',
+        requestId,
+        recordDetails,
+        fields: { message },
+      });
       return { statusCode: 500, body: JSON.stringify({ error: 'SMTP_TO não configurado.' }) };
     }
 
     const invalid = toList.filter(e => !emailRegex.test(e));
     if (invalid.length > 0) {
-      await notifyServerError({ code: 'CONFIG', requestId });
+      const message = 'SMTP_TO contém endereço inválido.';
+      await reportFailure({
+        level: 'error',
+        logCode: 'CONFIG',
+        alertCode: 'CONFIG',
+        requestId,
+        recordDetails,
+        fields: { message },
+      });
       return {
         statusCode: 500,
         body: JSON.stringify({ error: 'Configuração do servidor de email inválida.' }),
@@ -109,11 +163,14 @@ exports.handler = async event => {
     }
 
     if (attachments && attachments.length > 12) {
-      log('info', { code: 'ATTACHMENTS_LIMIT', requestId });
-      await notifyServerError({
-        code: 'PAYLOAD_REJECTED',
+      const message = 'Mais de 12 anexos no envio.';
+      await reportFailure({
+        level: 'info',
+        logCode: 'ATTACHMENTS_LIMIT',
+        alertCode: 'PAYLOAD_REJECTED',
         requestId,
-        attachments: attachments.length,
+        recordDetails,
+        fields: { attachments: attachments.length, message },
       });
       return { statusCode: 400, body: JSON.stringify({ error: 'Máximo de 12 anexos permitido.' }) };
     }
@@ -125,8 +182,15 @@ exports.handler = async event => {
 
         const size = Buffer.from(att.content, 'base64').length;
         if (size > 8 * 1024 * 1024) {
-          log('warn', { code: 'ATTACHMENT_TOO_LARGE', requestId, bytes: size });
-          await notifyServerError({ code: 'PAYLOAD_REJECTED', requestId, bytes: size });
+          const message = 'Um anexo excede o limite de 8 MB.';
+          await reportFailure({
+            level: 'warn',
+            logCode: 'ATTACHMENT_TOO_LARGE',
+            alertCode: 'PAYLOAD_REJECTED',
+            requestId,
+            recordDetails,
+            fields: { bytes: size, message },
+          });
           return {
             statusCode: 400,
             body: JSON.stringify({ error: `Anexo '${att.filename}' excede 8 MB.` }),
@@ -156,6 +220,7 @@ exports.handler = async event => {
       durMs: Date.now() - startedAt,
       bytes: Buffer.byteLength(rawBody, 'utf-8'),
       attachments: (attachments || []).length,
+      ...recordDetails,
     });
 
     const responseBody = JSON.stringify({ success: true });
@@ -168,23 +233,17 @@ exports.handler = async event => {
     const code = classifySmtpError(error);
     const durMs = Date.now() - startedAt;
     const bytes = Buffer.byteLength(event.body || '', 'utf-8');
-    log('error', {
-      code,
+    const details = {
       requestId,
       errCode: error.code,
       message: error.message,
       durMs,
       bytes,
-      stack: error.stack,
-    });
-    await notifyServerError({
-      code,
-      requestId,
-      errCode: error.code,
-      message: error.message,
-      durMs,
-      bytes,
-    });
+      action: 'enviando o email',
+      ...recordDetails,
+    };
+    log('error', { code, ...details, stack: error.stack });
+    await notifyServerError({ code, ...details });
     const errorBody = JSON.stringify({ error: 'Erro interno ao enviar o email. Tente novamente.' });
     return {
       statusCode: 500,

@@ -2,7 +2,7 @@
 // Contract tests for the netlify/functions/send.cjs backend.
 // Covers only the paths that do NOT reach real SMTP (GET, 4xx validations),
 // confirming the module loads with the installed nodemailer.
-import { describe, it, beforeAll, expect } from 'vitest';
+import { describe, it, beforeAll, expect, vi } from 'vitest';
 import { createRequire } from 'node:module';
 import { isValidCoordinates } from '../scripts/utils.js';
 
@@ -85,6 +85,70 @@ describe('netlify/functions/send.cjs', () => {
     expect(res.statusCode).toBe(400);
     expect(JSON.parse(res.body).error).toBe('Requisição inválida.');
   });
+
+  it.skipIf(!handler)('inclui mensagem e registro no alerta de configuração inválida', async () => {
+    const previousFrom = process.env.SMTP_FROM;
+    process.env.SMTP_FROM = '';
+    process.env.URL = 'https://example.com';
+    const fetchSpy = vi.fn().mockResolvedValue({});
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const res = await invoke({
+        subject: 's',
+        text: 'COORDENADAS: -3.12345678,-38.41567890',
+        uc: '12345',
+        os: '67890',
+        data: '2026-12-16',
+      });
+      expect(res.statusCode).toBe(500);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(fetchSpy.mock.calls[0][1].body);
+      expect(body).toMatchObject({
+        code: 'CONFIG',
+        uc: '12345',
+        os: '67890',
+        data: '2026-12-16',
+        action: 'enviando o email',
+        message: 'SMTP_FROM inválido ou não configurado.',
+      });
+    } finally {
+      process.env.SMTP_FROM = previousFrom;
+      delete process.env.URL;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.skipIf(!handler)(
+    'envia UC, OS, data e mensagem no alerta de coordenadas rejeitadas',
+    async () => {
+      process.env.URL = 'https://example.com';
+      const fetchSpy = vi.fn().mockResolvedValue({});
+      vi.stubGlobal('fetch', fetchSpy);
+      try {
+        const res = await invoke({
+          subject: 's',
+          text: 'UC: 123\nCOORDENADAS: coordenada-invalida',
+          uc: '12345',
+          os: '67890',
+          data: '2026-12-16',
+        });
+        expect(res.statusCode).toBe(400);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        const body = JSON.parse(fetchSpy.mock.calls[0][1].body);
+        expect(body).toMatchObject({
+          code: 'COORDS_REJECTED',
+          uc: '12345',
+          os: '67890',
+          data: '2026-12-16',
+          action: 'enviando o email',
+          message: 'Formato de coordenadas inválido. Use -3.12345678,-38.41567890.',
+        });
+      } finally {
+        delete process.env.URL;
+        vi.unstubAllGlobals();
+      }
+    }
+  );
 
   it.skipIf(!handler)('keeps the server rule in sync with the client rule', () => {
     const values = [
