@@ -32,6 +32,7 @@ import { updateLivePreview } from './email.js';
 import { updateFilledClass, updateAllFilledClasses } from './filled-state.js';
 import { initStickyHeaders } from './sticky-headers.js';
 import { logClientEvent } from './telemetry.js';
+import { readPendingDraft } from './pending-draft.js';
 
 window.addEventListener('error', event => {
   if (event?.message || event?.error) {
@@ -70,6 +71,27 @@ export async function checkInitialPersistence() {
  * Sem isso, recarregar a página perdia o vínculo com o rascunho e o autosave
  * passava a criar registros duplicados.
  */
+function mergePendingDraft(record) {
+  const draft = readPendingDraft();
+  if (!draft || draft.uuid !== record.uuid) return record;
+  const recordUpdatedAt = Date.parse(record.updatedAt || '') || 0;
+  if (!(Number(draft.savedAt) > recordUpdatedAt)) return record;
+
+  const isPlainObject = value =>
+    Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+  return {
+    ...record,
+    iniciais: { ...(record.iniciais || {}), ...(draft.iniciais || {}) },
+    retorno: isPlainObject(draft.retorno) ? draft.retorno : record.retorno,
+    equipamentos: isPlainObject(draft.equipamentos) ? draft.equipamentos : record.equipamentos,
+    tipoOrdem:
+      draft.iniciais?.['tipo-ordem'] !== undefined
+        ? draft.iniciais['tipo-ordem']
+        : record.tipoOrdem,
+  };
+}
+
 export async function restoreLastRecord() {
   const uuid = state.currentUUID;
   if (!uuid) return;
@@ -84,6 +106,10 @@ export async function restoreLastRecord() {
       message: err?.message,
       errCode: err?.name,
     });
+    // Erro transitório não apaga o vínculo salvo: só limpa em memória para
+    // tentar de novo no próximo carregamento.
+    state.currentUUID = '';
+    return;
   }
 
   if (!record) {
@@ -91,8 +117,10 @@ export async function restoreLastRecord() {
     return;
   }
 
+  const recordToApply = mergePendingDraft(record);
+
   try {
-    await applyRecord(record);
+    await applyRecord(recordToApply);
   } catch (err) {
     console.error('restoreLastRecord error:', err);
     logClientEvent('RESTORE_FAILED', {
@@ -100,7 +128,21 @@ export async function restoreLastRecord() {
       message: err?.message,
       errCode: err?.name,
     });
-    clearCurrentUUID();
+    state.currentUUID = '';
+    return;
+  }
+
+  if (recordToApply !== record) {
+    try {
+      await saveState();
+    } catch (err) {
+      console.error('saveState after pending draft restore error:', err);
+      logClientEvent('RESTORE_FAILED', {
+        action: 'salvando o rascunho recuperado ao abrir o aplicativo',
+        message: err?.message,
+        errCode: err?.name,
+      });
+    }
   }
 }
 
@@ -245,9 +287,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   cacheDOM();
   initSidebarFilter();
 
-  // Solicita armazenamento persistente (protege contra limpeza automática do navegador)
-  if (navigator.storage?.persist) {
-    await navigator.storage.persist();
+  // Solicita armazenamento persistente (protege contra limpeza automática do
+  // navegador) sem bloquear a abertura: rejeição/erro é ignorado.
+  try {
+    navigator.storage?.persist?.()?.catch?.(() => {});
+  } catch {
+    // Fire-and-forget: nunca impede renderização/eventos/restauração.
   }
 
   renderIniciais();

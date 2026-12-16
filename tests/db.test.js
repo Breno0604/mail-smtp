@@ -10,6 +10,7 @@ import {
   clearSendAttempt,
   saveAttachments,
   getAttachmentsByUuid,
+  saveRecordAtomic,
 } from '../scripts/db.js';
 
 describe('db', () => {
@@ -258,6 +259,73 @@ describe('db', () => {
       expect(retrieved1[0].name).toBe('a.jpg');
       expect(retrieved2).toHaveLength(1);
       expect(retrieved2[0].name).toBe('b.jpg');
+    });
+  });
+
+  describe('saveRecordAtomic — expectedUpdatedAt / replaceAttachments', () => {
+    const att = name => [{ name, type: 'image/jpeg', data: 'data1' }];
+
+    it('grava normalmente quando expectedUpdatedAt confere', async () => {
+      await saveDraft(sampleRecord);
+      await saveAttachments('test-uuid-1', att('old.jpg'));
+
+      const result = await saveRecordAtomic(
+        'test-uuid-1',
+        { ...sampleRecord, status: 'sent', updatedAt: '2024-03-16T10:00:00.000Z' },
+        att('new.jpg'),
+        { expectedUpdatedAt: sampleRecord.updatedAt }
+      );
+
+      expect(result).toEqual({ conflict: false, current: null });
+      expect((await getRecord('test-uuid-1')).status).toBe('sent');
+      expect((await getAttachmentsByUuid('test-uuid-1')).map(a => a.name)).toEqual(['new.jpg']);
+    });
+
+    it('retorna conflict e não altera nada quando updatedAt diverge', async () => {
+      await saveDraft(sampleRecord);
+      await saveAttachments('test-uuid-1', att('old.jpg'));
+
+      const result = await saveRecordAtomic(
+        'test-uuid-1',
+        { ...sampleRecord, status: 'sent', updatedAt: '2024-03-16T10:00:00.000Z' },
+        att('new.jpg'),
+        { expectedUpdatedAt: '2024-01-01T00:00:00.000Z' }
+      );
+
+      expect(result.conflict).toBe(true);
+      expect(result.current.uuid).toBe('test-uuid-1');
+      expect(result.current.updatedAt).toBe(sampleRecord.updatedAt);
+      expect((await getRecord('test-uuid-1')).status).toBe('draft');
+      expect((await getAttachmentsByUuid('test-uuid-1')).map(a => a.name)).toEqual(['old.jpg']);
+    });
+
+    it('retorna conflict com current null quando o registro não existe', async () => {
+      const result = await saveRecordAtomic(
+        'inexistente',
+        { ...sampleRecord, uuid: 'inexistente' },
+        att('a.jpg'),
+        { expectedUpdatedAt: sampleRecord.updatedAt }
+      );
+
+      expect(result).toEqual({ conflict: true, current: null });
+      expect(await getRecord('inexistente')).toBeNull();
+      expect(await getAttachmentsByUuid('inexistente')).toEqual([]);
+    });
+
+    it('replaceAttachments:false grava só o registro e preserva os anexos', async () => {
+      await saveDraft(sampleRecord);
+      await saveAttachments('test-uuid-1', att('old.jpg'));
+
+      const result = await saveRecordAtomic(
+        'test-uuid-1',
+        { ...sampleRecord, status: 'sent', updatedAt: '2024-03-16T10:00:00.000Z' },
+        att('ignored.jpg'),
+        { replaceAttachments: false }
+      );
+
+      expect(result.conflict).toBe(false);
+      expect((await getRecord('test-uuid-1')).status).toBe('sent');
+      expect((await getAttachmentsByUuid('test-uuid-1')).map(a => a.name)).toEqual(['old.jpg']);
     });
   });
 

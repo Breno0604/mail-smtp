@@ -21,6 +21,7 @@ export function resetForm() {
   state.lastTipoOrdem = '';
   state.status = 'draft';
   state._createdAt = null;
+  state._lastSeenUpdatedAt = null;
   state.iniciaisValido = false;
 
   // Clear all sections

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v255';
+const CACHE_NAME = 'retorno-v256';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   '/scripts/data/fields-data.js',
   '/scripts/iniciais.js',
   '/scripts/limits.js',
+  '/scripts/pending-draft.js',
   '/scripts/persistence.js',
   '/scripts/reset.js',
   '/scripts/restore.js',

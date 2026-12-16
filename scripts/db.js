@@ -228,14 +228,46 @@ export function saveAttachments(uuid, attachments) {
  * @param {string} uuid - UUID do registro
  * @param {object} record - Dados do registro (colocados no store 'records')
  * @param {Array<{name: string, type: string, data: string}>} serializedAttachments - Anexos já serializados em base64
+ * @param {object} [options]
+ * @param {string|null} [options.expectedUpdatedAt] - Quando informado, só grava se o
+ *   registro atual tiver exatamente este `updatedAt` (leitura+escrita na mesma
+ *   transação); senão nada é gravado e resolve `{ conflict: true, current }`.
+ * @param {boolean} [options.replaceAttachments=true] - `false` grava só o registro,
+ *   preservando os anexos já salvos.
+ * @returns {Promise<{conflict: boolean, current: object|null}>}
  */
-export function saveRecordAtomic(uuid, record, serializedAttachments) {
-  return withTransaction([STORE_RECORDS, STORE_ATTACHMENTS], 'readwrite', tx => {
-    // 1. Gravar registro principal
-    tx.objectStore(STORE_RECORDS).put(record);
+export function saveRecordAtomic(uuid, record, serializedAttachments = [], options = {}) {
+  const expectedUpdatedAt = options.expectedUpdatedAt ?? null;
+  const shouldReplaceAttachments = options.replaceAttachments !== false;
+  const outcome = { conflict: false, current: null };
 
-    // 2. Substituir anexos do uuid na mesma transação
-    replaceAttachments(tx.objectStore(STORE_ATTACHMENTS), uuid, serializedAttachments);
+  return withTransaction([STORE_RECORDS, STORE_ATTACHMENTS], 'readwrite', tx => {
+    const recordStore = tx.objectStore(STORE_RECORDS);
+
+    const writeRecordAndAttachments = () => {
+      recordStore.put(record);
+      if (shouldReplaceAttachments) {
+        replaceAttachments(tx.objectStore(STORE_ATTACHMENTS), uuid, serializedAttachments);
+      }
+    };
+
+    if (expectedUpdatedAt == null) {
+      writeRecordAndAttachments();
+      return outcome;
+    }
+
+    const req = recordStore.get(uuid);
+    req.onsuccess = () => {
+      const current = req.result || null;
+      if (!current || current.updatedAt !== expectedUpdatedAt) {
+        outcome.conflict = true;
+        outcome.current = current;
+        return;
+      }
+      writeRecordAndAttachments();
+    };
+    req.onerror = () => {}; // propagado pelo tx.onerror
+    return outcome;
   });
 }
 

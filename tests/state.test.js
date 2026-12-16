@@ -24,6 +24,7 @@ describe('state', () => {
     state.currentUUID = '';
     state.iniciaisValido = false;
     state._createdAt = null;
+    state._lastSeenUpdatedAt = null;
     localStorage.clear();
   });
 

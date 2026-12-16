@@ -224,6 +224,7 @@ describe('persistence — status transitions', () => {
     state.iniciaisValido = false;
     state.retorno = {};
     state._createdAt = null;
+    state._lastSeenUpdatedAt = null;
     localStorage.clear();
   });
 

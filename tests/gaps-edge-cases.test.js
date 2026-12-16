@@ -56,16 +56,18 @@ describe('G2: saveState QuotaExceededError', () => {
   });
 
   it('should handle QuotaExceededError gracefully', async () => {
-    // Espiar saveDraft para rejeitar com QuotaExceededError
-    const saveDraftSpy = vi.spyOn(dbModule, 'saveDraft').mockRejectedValue({
-      name: 'QuotaExceededError',
-      message: 'Quota exceeded',
-    });
+    const spy = vi
+      .spyOn(dbModule, 'saveRecordAtomic')
+      .mockRejectedValueOnce({ name: 'QuotaExceededError', message: 'Quota exceeded' })
+      .mockResolvedValueOnce(undefined);
 
-    // Deve não lançar exceção
     await expect(saveState()).resolves.toBeUndefined();
 
-    saveDraftSpy.mockRestore();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls[1][3].replaceAttachments).toBe(false);
+    expect(DOM.toast.textContent).toContain('Espaço insuficiente');
+
+    spy.mockRestore();
   });
 });
 
@@ -115,8 +117,12 @@ describe('G4: applyRecord attachment migration fallback', () => {
     state._createdAt = null;
   });
 
-  it('should handle getAttachmentsByUuid failure gracefully (v3 fallback)', async () => {
+  it('rejeita quando getAttachmentsByUuid falha, sem mutar o estado atual', async () => {
     const spy = vi.spyOn(dbModule, 'getAttachmentsByUuid').mockRejectedValue(new Error('DB error'));
+    const keepFile = new File(['x'], 'keep.jpg', { type: 'image/jpeg' });
+    state.attachments = [keepFile];
+    state.iniciais = { uc: 'KEEP' };
+    state.currentUUID = 'keep-uuid';
 
     const record = {
       uuid: 'test-uuid-fallback',
@@ -128,12 +134,34 @@ describe('G4: applyRecord attachment migration fallback', () => {
       createdAt: new Date().toISOString(),
     };
 
-    await applyRecord(record);
+    await expect(applyRecord(record)).rejects.toThrow('DB error');
 
-    // Não deve lançar — fallback captura erro e zera attachments
-    expect(state.attachments).toEqual([]);
+    // Nada foi aplicado: o formulário atual permanece como estava.
+    expect(state.attachments).toEqual([keepFile]);
+    expect(state.currentUUID).toBe('keep-uuid');
+    expect(state.iniciais).toEqual({ uc: 'KEEP' });
 
     spy.mockRestore();
+  });
+
+  it('rejeita quando a conversão de anexo legado inline falha, sem mutar estado', async () => {
+    const keepFile = new File(['x'], 'keep.jpg', { type: 'image/jpeg' });
+    state.attachments = [keepFile];
+    state.currentUUID = 'keep-uuid';
+
+    await expect(
+      applyRecord({
+        uuid: 'bad-legacy',
+        iniciais: { uc: '11111', os: '22222' },
+        retorno: {},
+        equipamentos: {},
+        attachments: [{ name: 'x.jpg', type: 'image/jpeg', data: '%%%' }],
+        createdAt: new Date().toISOString(),
+      })
+    ).rejects.toThrow();
+
+    expect(state.attachments).toEqual([keepFile]);
+    expect(state.currentUUID).toBe('keep-uuid');
   });
 });
 
@@ -177,7 +205,7 @@ describe('G6: resolveCreatedAt failure fallback', () => {
     localStorage.clear();
   });
 
-  it('should generate new createdAt when getRecord fails in resolveCreatedAt', async () => {
+  it('não grava nada quando getRecord falha (sem degradar metadados)', async () => {
     renderIniciais();
     const uc = document.getElementById('uc');
     if (uc) uc.value = '11111';
@@ -189,16 +217,18 @@ describe('G6: resolveCreatedAt failure fallback', () => {
       if (el && !el.value) el.value = 'teste';
     });
 
-    // Mock getRecord para rejeitar no resolveCreatedAt
-    const spy = vi.spyOn(dbModule, 'getRecord').mockRejectedValue(new Error('DB error'));
+    const getSpy = vi.spyOn(dbModule, 'getRecord').mockRejectedValue(new Error('DB error'));
+    const saveSpy = vi.spyOn(dbModule, 'saveRecordAtomic');
+    DOM.toast.textContent = '';
 
-    // saveState não deve lançar
     await expect(saveState()).resolves.toBeUndefined();
 
-    // _createdAt deve ter sido preenchido (novo timestamp)
-    expect(state._createdAt).toBeTruthy();
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(state._createdAt).toBeNull();
+    expect(DOM.toast.textContent).toContain('Não foi possível salvar');
 
-    spy.mockRestore();
+    getSpy.mockRestore();
+    saveSpy.mockRestore();
   });
 });
 
