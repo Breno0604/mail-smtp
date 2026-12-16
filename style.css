@@ -1171,22 +1171,17 @@ h3 {
 /* Tailwind static não inclui grid-cols-3, definimos aqui */
 .equip-checkboxes-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
   margin-bottom: 1rem;
-}
-@media (min-width: 560px) {
-  .equip-checkboxes-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 .equip-option {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
+  gap: 4px;
+  min-height: 44px;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 5px 4px;
   border: 2px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -1211,12 +1206,12 @@ h3 {
   appearance: none;
   -webkit-appearance: none;
   position: relative;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   margin: 0;
   border: 2px solid var(--color-border-strong);
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--color-surface);
   cursor: pointer;
   transition:
@@ -1230,23 +1225,47 @@ h3 {
 .equip-checkbox:checked::after {
   content: '';
   position: absolute;
-  top: 2px;
-  left: 6px;
-  width: 5px;
-  height: 10px;
+  top: 1px;
+  left: 5px;
+  width: 4px;
+  height: 8px;
   border: solid #fff;
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
 .equip-option-label {
-  font-size: 0.8125rem;
+  min-width: 0;
+  font-size: 0.75rem;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
 .equip-option:has(.equip-checkbox:checked) .equip-option-label {
   color: var(--color-primary-active);
+}
+@media (max-width: 340px) {
+  .equip-checkboxes-grid {
+    gap: 4px;
+  }
+  .equip-option {
+    gap: 2px;
+    padding: 4px 2px;
+  }
+  .equip-checkbox {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+  }
+  .equip-checkbox:checked::after {
+    top: 1px;
+    left: 4px;
+    width: 4px;
+    height: 7px;
+  }
+  .equip-option-label {
+    font-size: 0.6875rem;
+  }
 }
 
 /* === Coordinates widget ────────────────────────────────────────────────── */
