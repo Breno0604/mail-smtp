@@ -78,6 +78,7 @@ describe('dom — element caching', () => {
     expect(DOM.lightboxImg).toBeInstanceOf(HTMLElement);
     expect(DOM.lightboxClose).toBeInstanceOf(HTMLElement);
     expect(DOM.confirmModal).toBeInstanceOf(HTMLElement);
+    expect(DOM.confirmModalTitle).toBeInstanceOf(HTMLElement);
     expect(DOM.confirmModalText).toBeInstanceOf(HTMLElement);
     expect(DOM.confirmModalOk).toBeInstanceOf(HTMLElement);
     expect(DOM.confirmModalCancel).toBeInstanceOf(HTMLElement);

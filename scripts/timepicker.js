@@ -146,18 +146,17 @@ let active = null;
 function createUI() {
   const overlay = document.createElement('div');
   overlay.id = 'time-picker';
-  overlay.className =
-    'modal-overlay fixed inset-0 bg-black/40 z-50 flex items-center justify-center hidden';
+  overlay.className = 'modal-overlay hidden';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'time-picker-title');
 
   const box = document.createElement('div');
-  box.className = 'modal bg-white rounded-[10px] p-7 max-w-[420px] w-[90%] shadow-xl';
+  box.className = 'modal';
 
   const title = document.createElement('p');
   title.id = 'time-picker-title';
-  title.className = 'text-base font-bold text-slate-900 mb-4 text-center';
+  title.className = 'modal-title';
 
   const hourWheel = createWheel({ unit: 'hour', label: 'Hora' });
   const minuteWheel = createWheel({ unit: 'minute', label: 'Minuto' });
@@ -179,7 +178,7 @@ function createUI() {
   saveBtn.textContent = 'Salvar';
 
   const actions = document.createElement('div');
-  actions.className = 'flex gap-3 justify-center mt-6';
+  actions.className = 'modal-actions';
   actions.append(cancelBtn, saveBtn);
 
   box.append(title, columns, actions);

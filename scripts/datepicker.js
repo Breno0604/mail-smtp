@@ -152,22 +152,21 @@ function ensureUI() {
 
   overlay = document.createElement('div');
   overlay.id = 'date-picker';
-  overlay.className =
-    'modal-overlay fixed inset-0 bg-black/40 z-50 flex items-center justify-center hidden';
+  overlay.className = 'modal-overlay hidden';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'date-picker-title');
   overlay.innerHTML = `
-    <div class="modal bg-white rounded-[10px] p-7 max-w-[420px] w-[90%] shadow-xl">
-      <h2 id="date-picker-title" class="text-lg font-semibold mb-4"></h2>
+    <div class="modal">
+      <h2 id="date-picker-title" class="modal-title"></h2>
       <div class="date-picker-nav">
-        <button type="button" class="date-picker-nav-btn" data-action="prev" aria-label="Mês anterior">‹</button>
+        <button type="button" class="date-picker-nav-btn" data-action="prev" aria-label="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
         <span class="date-picker-month" aria-live="polite"></span>
-        <button type="button" class="date-picker-nav-btn" data-action="next" aria-label="Próximo mês">›</button>
+        <button type="button" class="date-picker-nav-btn" data-action="next" aria-label="Próximo mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
       </div>
       <div class="date-picker-weekdays" aria-hidden="true">${WEEKDAY_LABELS.map(d => `<span>${d}</span>`).join('')}</div>
       <div class="date-picker-grid"></div>
-      <div class="date-picker-actions">
+      <div class="modal-actions">
         <button type="button" class="btn btn-secondary" data-action="cancel">Cancelar</button>
         <button type="button" class="btn btn-primary" data-action="save">Salvar</button>
       </div>

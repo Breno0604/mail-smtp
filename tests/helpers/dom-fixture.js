@@ -103,7 +103,7 @@ export function createTestDOM(opts = {}) {
       </section>
 
       <!-- Send button -->
-      <button id="btn-enviar">📨 Enviar</button>
+      <button class="btn btn-success btn-lg" id="btn-enviar"><span class="btn-label">Enviar</span></button>
     </div>
 
     <div class="sidebar" id="sidebar" role="complementary" aria-label="Registros">
@@ -139,9 +139,10 @@ export function createTestDOM(opts = {}) {
     </div>
 
     <div class="modal-overlay hidden" id="confirm-modal" role="dialog" aria-modal="true">
+      <p id="confirm-modal-title"></p>
       <p id="confirm-modal-text"></p>
-      <button id="confirm-modal-cancel">Cancelar</button>
-      <button id="confirm-modal-ok">Confirmar</button>
+      <button class="btn btn-secondary" id="confirm-modal-cancel">Cancelar</button>
+      <button class="btn btn-primary" id="confirm-modal-ok">Confirmar</button>
     </div>
 
     <div class="modal-overlay hidden" id="update-modal">
@@ -155,12 +156,13 @@ export function createTestDOM(opts = {}) {
       </div>
     </div>
 
-    <div class="modal-overlay hidden" id="send-modal" role="dialog" aria-modal="true" aria-labelledby="send-modal-text">
+    <div class="modal-overlay hidden" id="send-modal" role="dialog" aria-modal="true" aria-labelledby="send-modal-title">
       <div class="modal">
-        <p id="send-modal-text"></p>
-        <div class="flex gap-3 justify-center">
-          <button class="btn btn-primary hidden" id="send-modal-new">Novo registro</button>
+        <p class="modal-title" id="send-modal-title">Envio de email</p>
+        <p class="modal-body" id="send-modal-text"></p>
+        <div class="modal-actions">
           <button class="btn btn-secondary" id="send-modal-close">Fechar</button>
+          <button class="btn btn-primary hidden" id="send-modal-new">Novo registro</button>
         </div>
       </div>
     </div>

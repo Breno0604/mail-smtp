@@ -58,23 +58,20 @@ export function renderPreviews() {
   DOM.previewGrid.innerHTML = '';
   state.attachments.forEach((file, i) => {
     const div = document.createElement('div');
-    div.className =
-      'preview-item relative border border-slate-200 rounded-[10px] overflow-hidden bg-slate-50 cursor-pointer transition-all duration-200 hover:border-blue-300';
+    div.className = 'preview-item';
 
     const img = document.createElement('img');
     const objectUrl = URL.createObjectURL(file);
     previewObjectUrls.push(objectUrl); // Rastrear URL para revogação futura
     img.src = objectUrl;
     img.alt = file.name;
-    img.className = 'w-full aspect-square object-cover block';
 
     const name = document.createElement('div');
-    name.className = 'preview-name text-[11px] text-slate-500 px-1.5 py-1 truncate';
+    name.className = 'preview-name';
     name.textContent = file.name;
 
     const removeBtn = document.createElement('button');
-    removeBtn.className =
-      'preview-remove absolute top-0.5 right-0.5 w-[22px] h-[22px] border-none rounded-full bg-black/55 text-white text-xs cursor-pointer flex items-center justify-center leading-none hover:bg-red-600/85';
+    removeBtn.className = 'preview-remove';
     removeBtn.textContent = '\u2715';
     removeBtn.setAttribute('aria-label', `Remover ${file.name}`);
     removeBtn.addEventListener('click', e => {

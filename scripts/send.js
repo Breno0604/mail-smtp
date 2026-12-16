@@ -19,6 +19,12 @@ function redactAttachmentNames(message) {
   return String(message || '').replace(/"[^"]*"/g, '"anexo"');
 }
 
+function setSendButtonLabel(btn, text) {
+  const label = btn?.querySelector?.('.btn-label');
+  if (label) label.textContent = text;
+  else if (btn) btn.textContent = text;
+}
+
 export async function sendEmail() {
   if (isSending) return false;
   isSending = true;
@@ -33,7 +39,8 @@ export async function sendEmail() {
     if (state.status === 'changed') {
       const confirmed = await showConfirm(
         'Este registro j\u00e1 foi enviado anteriormente e sofreu altera\u00e7\u00f5es ap\u00f3s o envio. Deseja reenvi\u00e1-lo?',
-        'Reenviar'
+        'Reenviar',
+        { title: 'Reenviar registro' }
       );
       if (!confirmed) return false;
     }
@@ -93,7 +100,7 @@ export async function sendEmail() {
       return false;
     }
 
-    btn.textContent = 'Enviando...';
+    setSendButtonLabel(btn, 'Enviando...');
 
     // Persiste a tentativa antes do fetch: um reload no meio do envio deixa
     // lastAttemptAt, e o próximo envio avisa sobre a possível duplicata.
@@ -214,6 +221,6 @@ export async function sendEmail() {
   } finally {
     isSending = false;
     btn.disabled = false;
-    btn.textContent = '\uD83D\uDCE8 Enviar';
+    setSendButtonLabel(btn, 'Enviar');
   }
 }
