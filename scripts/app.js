@@ -31,6 +31,7 @@ import { sendEmail } from './send.js';
 import { updateLivePreview } from './email.js';
 import { updateFilledClass, updateAllFilledClasses } from './filled-state.js';
 import { initStickyHeaders } from './sticky-headers.js';
+import { logClientEvent } from './telemetry.js';
 
 /**
  * Verifica se UC e OS estão preenchidos e habilita o auto-save inicial.
@@ -60,6 +61,7 @@ export async function restoreLastRecord() {
     record = await getRecord(uuid);
   } catch (err) {
     console.error('restoreLastRecord error:', err);
+    logClientEvent('RESTORE_FAILED');
   }
 
   if (!record) {
@@ -71,6 +73,7 @@ export async function restoreLastRecord() {
     await applyRecord(record);
   } catch (err) {
     console.error('restoreLastRecord error:', err);
+    logClientEvent('RESTORE_FAILED');
     clearCurrentUUID();
   }
 }

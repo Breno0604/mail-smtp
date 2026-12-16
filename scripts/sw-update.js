@@ -1,4 +1,5 @@
 import { DOM } from './dom.js';
+import { logClientEvent } from './telemetry.js';
 
 function initSW() {
   if (!('serviceWorker' in navigator)) return;
@@ -18,6 +19,7 @@ function initSW() {
     })
     .catch(err => {
       console.warn('[SW] Registration failed:', err);
+      logClientEvent('SW_FAILED');
     });
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v247';
+const CACHE_NAME = 'retorno-v248';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -32,6 +32,7 @@ const STATIC_ASSETS = [
   '/scripts/state.js',
   '/scripts/styles.js',
   '/scripts/sw-update.js',
+  '/scripts/telemetry.js',
   '/scripts/timepicker.js',
   '/scripts/ui.js',
   '/scripts/uuid.js',

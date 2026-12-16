@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { getRecord } from './db.js';
 import { formatDate } from './utils.js';
 import { showModalElements } from './ui.js';
+import { logClientEvent } from './telemetry.js';
 
 export async function checkDuplicate() {
   const uuid = state.currentUUID;
@@ -51,6 +52,7 @@ export async function checkDuplicate() {
 
     return true;
   } catch {
+    logClientEvent('DUP_CHECK_FAILED');
     return true;
   }
 }

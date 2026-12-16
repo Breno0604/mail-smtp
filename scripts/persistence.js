@@ -7,6 +7,7 @@ import { collectIniciais, collectRetorno, collectEquipamentos } from './collecto
 import { iniciaisFields, getAllRetornoFieldNames } from './fields.js';
 import { showToast } from './ui.js';
 import { compressImageFile } from './compress.js';
+import { logClientEvent } from './telemetry.js';
 
 export const RECORD_SCHEMA_VERSION = 1;
 
@@ -83,6 +84,7 @@ async function saveStateNow() {
     existing = await getRecord(state.currentUUID);
   } catch (err) {
     console.error('getRecord in saveState:', err);
+    logClientEvent('IDB_FAILED');
   }
 
   // 2. Resolve createdAt (reuses existing)
@@ -176,8 +178,10 @@ async function saveStateNow() {
   } catch (err) {
     console.error('saveRecordAtomic error:', err);
     if (isQuotaError(err)) {
+      logClientEvent('IDB_QUOTA');
       await saveWithoutAttachments(data, err);
     } else {
+      logClientEvent('IDB_FAILED');
       showToast('Não foi possível salvar. Verifique o espaço livre do navegador.', false);
     }
     return;

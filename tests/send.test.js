@@ -22,6 +22,7 @@ const {
   clearAttemptMock,
   collectAllDataMock,
   composeEmailMock,
+  telemetryMock,
 } = vi.hoisted(() => ({
   showSendModalMock: vi.fn(),
   showConfirmMock: vi.fn(() => Promise.resolve(true)),
@@ -43,6 +44,7 @@ const {
     tipoOrdem: 'CORTE POR FALTA DE PAGAMENTO',
   })),
   composeEmailMock: vi.fn(() => 'UC: 12345\nOS: 67890'),
+  telemetryMock: vi.fn(),
 }));
 
 vi.mock('../scripts/validation.js', () => ({
@@ -77,6 +79,8 @@ vi.mock('../scripts/collectors.js', () => ({
 vi.mock('../scripts/email.js', () => ({
   composeEmail: composeEmailMock,
 }));
+
+vi.mock('../scripts/telemetry.js', () => ({ logClientEvent: telemetryMock }));
 
 import { sendEmail } from '../scripts/send.js';
 
@@ -147,6 +151,7 @@ describe('sendEmail', () => {
     expect(showSendModalMock).toHaveBeenCalledWith('Email enviado com sucesso!', {
       offerNew: true,
     });
+    expect(telemetryMock).not.toHaveBeenCalled();
   });
 
   it('should revalidate coordinates right before sending', async () => {
@@ -340,6 +345,7 @@ describe('sendEmail', () => {
     await sendEmail();
 
     expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(telemetryMock).not.toHaveBeenCalled();
   });
 
   it('should clear the send attempt on definitive server JSON error', async () => {
@@ -352,6 +358,7 @@ describe('sendEmail', () => {
     await sendEmail();
 
     expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(telemetryMock).not.toHaveBeenCalled();
   });
 
   it('should NOT clear the send attempt on ambiguous online fetch failure', async () => {
@@ -361,6 +368,7 @@ describe('sendEmail', () => {
     await sendEmail();
 
     expect(clearAttemptMock).not.toHaveBeenCalled();
+    expect(telemetryMock).toHaveBeenCalledWith('SEND_NETWORK');
   });
 
   it('should NOT clear the send attempt on non-JSON response', async () => {
@@ -560,6 +568,25 @@ describe('sendEmail', () => {
     );
   });
 
+  it('should log SEND_TIMEOUT with requestId on non-JSON response', async () => {
+    fetch.mockResolvedValue({
+      ok: false,
+      headers: {
+        get: key => (key === 'x-nf-request-id' ? 'req-abc' : 'text/html'),
+      },
+      text: () => Promise.resolve('<html>error</html>'),
+      json: () => Promise.resolve({}),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(telemetryMock).toHaveBeenCalledWith(
+      'SEND_TIMEOUT',
+      expect.objectContaining({ requestId: 'req-abc' })
+    );
+  });
+
   it('should show offline message when fetch fails and navigator is offline', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     fetch.mockRejectedValue(new Error('Network failure'));
@@ -594,6 +621,7 @@ describe('sendEmail', () => {
 
     expect(result).toBe(false);
     expect(showSendModalMock).toHaveBeenCalledWith('Não foi possível comprimir "foto.jpg".');
+    expect(telemetryMock).toHaveBeenCalledWith('COMPRESS_FAILED');
     expect(markAttemptMock).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });

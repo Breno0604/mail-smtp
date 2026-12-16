@@ -10,6 +10,7 @@ import { collectAllData } from './collectors.js';
 import { composeEmail } from './email.js';
 import { saveState, enqueuePersistence } from './persistence.js';
 import { fingerprintAttachments } from './utils.js';
+import { logClientEvent } from './telemetry.js';
 
 let isSending = false;
 
@@ -62,6 +63,7 @@ export async function sendEmail() {
       attachments = await compressAttachments(state.attachments);
     } catch (err) {
       console.error('[send] compress error:', err);
+      logClientEvent('COMPRESS_FAILED');
       showSendModal(err?.message || 'Não foi possível processar os anexos. Tente novamente.');
       return false;
     }
@@ -104,6 +106,7 @@ export async function sendEmail() {
           enqueuePersistence(() => clearSendAttempt(state.currentUUID)).catch(() => {});
         showSendModal('Sem internet \u2014 dados salvos. Conecte-se e clique Enviar novamente.');
       } else {
+        logClientEvent('SEND_NETWORK');
         showSendModal(
           'N\u00e3o foi poss\u00edvel confirmar o envio \u2014 o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.'
         );
@@ -115,6 +118,9 @@ export async function sendEmail() {
     if (!ct.includes('application/json')) {
       const snippet = (await res.text().catch(() => '')).slice(0, 200);
       console.error('[send] Non-JSON response:', snippet);
+      logClientEvent('SEND_TIMEOUT', {
+        requestId: res.headers?.get?.('x-nf-request-id') || undefined,
+      });
       showSendModal(
         'N\u00e3o foi poss\u00edvel confirmar o envio \u2014 o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.'
       );

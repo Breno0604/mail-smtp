@@ -1,0 +1,71 @@
+// scripts/telemetry.js — alertas operacionais do cliente; fire-and-forget, nunca lança.
+
+export const CLIENT_CODES = new Set([
+  'SEND_NETWORK',
+  'SEND_TIMEOUT',
+  'COMPRESS_FAILED',
+  'IDB_QUOTA',
+  'IDB_FAILED',
+  'DUP_CHECK_FAILED',
+  'RESTORE_FAILED',
+  'SW_FAILED',
+]);
+
+const DEDUPE_MS = 6 * 60 * 60 * 1000;
+const MAX_PER_SESSION = 3;
+
+let sessionCount = 0;
+
+function readLastSent(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function markSent(key, now) {
+  try {
+    localStorage.setItem(key, String(now));
+  } catch {
+    // Sem storage, vale só o limite de sessão.
+  }
+}
+
+export function logClientEvent(code, details = {}) {
+  try {
+    if (typeof code !== 'string' || !CLIENT_CODES.has(code)) return;
+    if (typeof fetch !== 'function') return;
+    if (sessionCount >= MAX_PER_SESSION) return;
+
+    const now = Date.now();
+    const key = `telemetry:${code}`;
+    const lastSent = readLastSent(key);
+    if (lastSent !== null && now - lastSent < DEDUPE_MS) return;
+
+    const payload = { code };
+    if (typeof details?.requestId === 'string') {
+      payload.requestId = details.requestId.slice(0, 100);
+    }
+    if (typeof navigator !== 'undefined' && navigator.userAgent) {
+      payload.ua = String(navigator.userAgent).slice(0, 200);
+    }
+    if (Number.isFinite(details?.ms)) payload.ms = details.ms;
+    if (Number.isFinite(details?.bytes)) payload.bytes = details.bytes;
+
+    sessionCount += 1;
+    markSent(key, now);
+
+    fetch('/api/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Telemetria nunca pode afetar o fluxo do usuário.
+  }
+}
