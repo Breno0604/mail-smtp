@@ -2,7 +2,17 @@
 import pluginPrettier from 'eslint-plugin-prettier';
 
 export default [
-  { ignores: ['tailwind.css', 'dist/', 'node_modules/', 'graphify-out/', 'coverage/'] },
+  {
+    ignores: [
+      'tailwind.css',
+      'dist/',
+      'node_modules/',
+      'graphify-out/',
+      'coverage/',
+      '.opencode/',
+      '.netlify/',
+    ],
+  },
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: {
