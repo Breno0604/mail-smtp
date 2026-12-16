@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v249';
+const CACHE_NAME = 'retorno-v250';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -53,6 +53,9 @@ self.addEventListener('install', event => {
             body: JSON.stringify({
               code: 'SW_CACHE_FAILED',
               ua: String(navigator.userAgent).slice(0, 200),
+              action: 'guardando os arquivos do aplicativo para uso offline',
+              message: String(err?.message || err || '').slice(0, 200),
+              errCode: err?.name,
             }),
             keepalive: true,
           }).catch(() => {});

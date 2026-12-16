@@ -19,7 +19,11 @@ function initSW() {
     })
     .catch(err => {
       console.warn('[SW] Registration failed:', err);
-      logClientEvent('SW_FAILED');
+      logClientEvent('SW_FAILED', {
+        action: 'registrando ou atualizando o aplicativo no navegador',
+        message: err?.message,
+        errCode: err?.name,
+      });
     });
 }
 

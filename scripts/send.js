@@ -15,6 +15,10 @@ import { logClientEvent } from './telemetry.js';
 let isSending = false;
 const SLOW_SEND_MS = 6000;
 
+function redactAttachmentNames(message) {
+  return String(message || '').replace(/"[^"]*"/g, '"anexo"');
+}
+
 export async function sendEmail() {
   if (isSending) return false;
   isSending = true;
@@ -48,6 +52,11 @@ export async function sendEmail() {
 
     const collectedData = collectAllData();
     const text = composeEmail(collectedData);
+    const recordContext = {
+      uc: collectedData.iniciais?.uc || '',
+      os: collectedData.iniciais?.os || '',
+      data: collectedData.iniciais?.data || '',
+    };
 
     // Snapshot do que está sendo enviado: se o usuário editar durante um
     // envio lento, o status final vira 'changed' em vez de esconder a edição.
@@ -64,7 +73,11 @@ export async function sendEmail() {
       attachments = await compressAttachments(state.attachments);
     } catch (err) {
       console.error('[send] compress error:', err);
-      logClientEvent('COMPRESS_FAILED');
+      logClientEvent('COMPRESS_FAILED', {
+        action: 'compactando os anexos antes do envio',
+        message: redactAttachmentNames(err?.message),
+        errCode: err?.name,
+      });
       showSendModal(err?.message || 'Não foi possível processar os anexos. Tente novamente.');
       return false;
     }
@@ -89,7 +102,11 @@ export async function sendEmail() {
         await enqueuePersistence(() => markSendAttempt(state.currentUUID));
       } catch (err) {
         console.warn('[send] Falha ao registrar tentativa de envio:', err);
-        logClientEvent('SEND_ATTEMPT_FAILED');
+        logClientEvent('SEND_ATTEMPT_FAILED', {
+          action: 'registrando a tentativa de envio',
+          message: err?.message,
+          errCode: err?.name,
+        });
       }
     }
 
@@ -99,7 +116,7 @@ export async function sendEmail() {
       res = await fetch('/api/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject, text, attachments }),
+        body: JSON.stringify({ subject, text, attachments, ...recordContext }),
       });
     } catch (fetchErr) {
       console.error('[send] Fetch error:', fetchErr.message);
@@ -109,7 +126,11 @@ export async function sendEmail() {
           enqueuePersistence(() => clearSendAttempt(state.currentUUID)).catch(() => {});
         showSendModal('Sem internet \u2014 dados salvos. Conecte-se e clique Enviar novamente.');
       } else {
-        logClientEvent('SEND_NETWORK');
+        logClientEvent('SEND_NETWORK', {
+          action: 'enviando o email',
+          message: fetchErr?.message,
+          errCode: fetchErr?.name,
+        });
         showSendModal(
           'N\u00e3o foi poss\u00edvel confirmar o envio \u2014 o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.'
         );
@@ -123,6 +144,8 @@ export async function sendEmail() {
       console.error('[send] Non-JSON response:', snippet);
       logClientEvent('SEND_TIMEOUT', {
         requestId: res.headers?.get?.('x-nf-request-id') || undefined,
+        action: 'aguardando a resposta do envio',
+        message: 'O servidor não retornou uma resposta válida.',
       });
       showSendModal(
         'N\u00e3o foi poss\u00edvel confirmar o envio \u2014 o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.'
@@ -134,7 +157,9 @@ export async function sendEmail() {
 
     if (res.ok && data.success) {
       const sendElapsedMs = Date.now() - sendStartedAt;
-      if (sendElapsedMs > SLOW_SEND_MS) logClientEvent('SEND_SLOW', { ms: sendElapsedMs });
+      if (sendElapsedMs > SLOW_SEND_MS) {
+        logClientEvent('SEND_SLOW', { ms: sendElapsedMs, action: 'enviando o email' });
+      }
       showSendModal('Email enviado com sucesso!', { offerNew: true });
       if (state.currentUUID) {
         let currentFingerprint = '';
@@ -171,7 +196,11 @@ export async function sendEmail() {
           }
         } catch (err) {
           console.warn('[send] Falha ao persistir status sent:', err);
-          logClientEvent('SENT_STATUS_FAILED');
+          logClientEvent('SENT_STATUS_FAILED', {
+            action: 'atualizando o status do envio',
+            message: err?.message,
+            errCode: err?.name,
+          });
         }
       }
       return true;

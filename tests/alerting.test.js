@@ -8,9 +8,12 @@ const {
   classifySmtpError,
   createThrottle,
   createTransport,
+  extractAlertDetails,
   notifyServerError,
+  referenceIdOf,
   safeEqual,
   sendAlert,
+  ALLOWED_CODES,
 } = require('../netlify/functions/alerting.cjs');
 
 beforeEach(() => {
@@ -89,7 +92,7 @@ describe('adminEmails', () => {
 });
 
 describe('buildAlert', () => {
-  it('never includes forbidden details fields', () => {
+  it('keeps sensitive fields out while including the record context', () => {
     const alert = buildAlert({
       code: 'CONFIG',
       origin: 'servidor',
@@ -97,17 +100,26 @@ describe('buildAlert', () => {
         text: 'SECRET_TEXT_XYZ',
         subject: 'SECRET_SUBJECT_XYZ',
         to: 'secret-to@example.com',
-        attachments: 'SECRET_ATTACHMENT_XYZ',
-        uc: 'SECRET_UC_123',
+        attachments: [{ filename: 'SECRET_ATTACHMENT_XYZ', content: 'SECRET_CONTENT_XYZ' }],
+        uc: '12345',
+        os: '67890',
+        data: '2026-12-16',
       },
     });
     expect(alert.subject).toBe('[mail-mvp][ALERTA] CONFIG');
-    expect(alert.text).not.toContain('SECRET_TEXT_XYZ');
-    expect(alert.text).not.toContain('SECRET_SUBJECT_XYZ');
-    expect(alert.text).not.toContain('secret-to@example.com');
-    expect(alert.text).not.toContain('SECRET_ATTACHMENT_XYZ');
-    expect(alert.text).not.toContain('SECRET_UC_123');
-    expect(alert.subject).not.toContain('SECRET_TEXT_XYZ');
+    for (const secret of [
+      'SECRET_TEXT_XYZ',
+      'SECRET_SUBJECT_XYZ',
+      'secret-to@example.com',
+      'SECRET_ATTACHMENT_XYZ',
+      'SECRET_CONTENT_XYZ',
+    ]) {
+      expect(alert.text).not.toContain(secret);
+    }
+    expect(alert.text).toContain('UC: 12345');
+    expect(alert.text).toContain('OS: 67890');
+    expect(alert.text).toContain('Data: 16/12/2026');
+    expect(alert.text).toContain('Anexos: 1');
   });
 
   it('sanitizes newlines in message and truncates at 200 chars', () => {
@@ -124,29 +136,148 @@ describe('buildAlert', () => {
     expect(detailLine.length).toBeLessThanOrEqual('Detalhe: '.length + 200);
   });
 
-  it('includes context fields only when present', () => {
+  it('sanitizes and truncates record context and action fields', () => {
+    const alert = buildAlert({
+      code: 'APP_ERROR',
+      origin: 'cliente',
+      details: {
+        uc: `123\n${'9'.repeat(40)}`,
+        os: `456\r\n${'8'.repeat(60)}`,
+        data: `2026-12-16\nEXTRA`,
+        action: `usando\n${'a'.repeat(150)}`,
+        errCode: `Type\n${'E'.repeat(120)}`,
+        requestId: `req\n${'x'.repeat(150)}`,
+      },
+    });
+    const lines = alert.text.split('\n');
+    const lineOf = prefix => lines.find(line => line.startsWith(prefix));
+    expect(lineOf('UC:').length).toBeLessThanOrEqual('UC: '.length + 30);
+    expect(lineOf('OS:').length).toBeLessThanOrEqual('OS: '.length + 40);
+    expect(lineOf('O que estava fazendo:').length).toBeLessThanOrEqual(
+      'O que estava fazendo: '.length + 120
+    );
+    expect(lineOf('Erro:').length).toBeLessThanOrEqual('Erro: '.length + 100);
+    expect(lineOf('Referência:').length).toBeLessThanOrEqual('Referência: '.length + 100);
+    expect(alert.text).not.toContain('\r');
+    expect(lines.some(line => line.startsWith('EXTRA'))).toBe(false);
+  });
+
+  it('includes a clear summary, context, device, browser and suggested action', () => {
     const alert = buildAlert({
       code: 'SMTP_EAUTH',
       origin: 'servidor',
       details: {
         requestId: 'req-123',
+        uc: '12345',
+        os: '67890',
+        data: '2026-12-16',
+        action: 'enviando o email',
         errCode: 'EAUTH',
         message: 'falhou\nde novo',
         durMs: 123,
         bytes: 456,
         attachments: 2,
-        ua: 'BrowserX/1.0',
+        ua: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
       },
     });
-    expect(alert.text).toContain('Request ID: req-123');
+    const lines = alert.text.split('\n');
+    expect(lines[0]).toBe('[mail-mvp] Alerta automático');
+    expect(alert.text).toContain('O que aconteceu: O servidor de e-mail recusou a autenticação.');
+    expect(alert.text).toContain('Código: SMTP_EAUTH');
+    expect(alert.text).toContain('Referência: req-123');
+    expect(alert.text).toContain('UC: 12345');
+    expect(alert.text).toContain('OS: 67890');
+    expect(alert.text).toContain('Data: 16/12/2026');
+    expect(alert.text).toContain('O que estava fazendo: enviando o email');
     expect(alert.text).toContain('Erro: EAUTH');
     expect(alert.text).toContain('Detalhe: falhou de novo');
-    expect(alert.text).toContain('durMs=123');
-    expect(alert.text).toContain('bytes=456');
-    expect(alert.text).toContain('anexos=2');
-    expect(alert.text).toContain('ua=BrowserX/1.0');
-    expect(alert.text.split('\n')[0]).toBe('[mail-mvp] Alerta automático');
-    expect(alert.text.split('\n').at(-1)).toContain('Ação: verificar');
+    expect(alert.text).toContain('Tempo: 123 ms');
+    expect(alert.text).toContain('Tamanho: 456 bytes');
+    expect(alert.text).toContain('Anexos: 2');
+    expect(alert.text).toContain('Dispositivo: celular/tablet');
+    expect(alert.text).toContain('Navegador: Chrome');
+    expect(lines.at(-1)).toBe(
+      'Ação sugerida: Conferir SMTP_USER e SMTP_PASS e se o provedor permite autenticação.'
+    );
+  });
+
+  it('omits optional lines when details are missing', () => {
+    const alert = buildAlert({ code: 'CONFIG', origin: 'servidor' });
+    expect(alert.text).toContain(
+      'O que aconteceu: A configuração de e-mail do servidor está incompleta ou inválida.'
+    );
+    expect(alert.text).toContain('Ação sugerida: Conferir as variáveis SMTP_FROM');
+    expect(alert.text).not.toContain('Referência:');
+    expect(alert.text).not.toContain('UC:');
+    expect(alert.text).not.toContain('Dispositivo:');
+    expect(alert.text).not.toContain('Navegador:');
+  });
+
+  it('has a specific summary and hint for every allowed code', () => {
+    const { describeAlert } = require('../netlify/functions/alert-messages.cjs');
+    for (const code of ALLOWED_CODES) {
+      const info = describeAlert(code);
+      expect(info.summary).toBeTruthy();
+      expect(info.hint).toBeTruthy();
+      expect(info.summary).not.toBe('Ocorreu uma falha durante o uso do aplicativo.');
+    }
+  });
+});
+
+describe('referenceIdOf', () => {
+  it('prefers the provided reference, then the request header, then generates one', () => {
+    const event = { headers: { 'X-NF-Request-Id': 'nf-123' } };
+    expect(referenceIdOf(event, 'req-1')).toBe('req-1');
+    expect(referenceIdOf(event)).toBe('nf-123');
+    expect(referenceIdOf({ headers: {} })).toMatch(/^local-[0-9a-f]+$/);
+  });
+
+  it('sanitizes and truncates references', () => {
+    expect(referenceIdOf({}, `req\n${'x'.repeat(150)}`)).toBe(`req ${'x'.repeat(96)}`);
+  });
+});
+
+describe('extractAlertDetails', () => {
+  it('keeps only allowed sanitized fields and normalizes ms to durMs', () => {
+    const details = extractAlertDetails({
+      requestId: 'req\n123',
+      uc: '12345',
+      os: '67890',
+      data: '2026-12-16',
+      action: 'enviando\nemail',
+      errCode: 'TypeError',
+      message: `falha\n${'x'.repeat(300)}`,
+      ms: 1500,
+      durMs: 999,
+      bytes: 256,
+      attachments: 2,
+      ua: 'UA',
+      text: 'SECRET',
+      subject: 'SECRET',
+      extra: 'SECRET',
+    });
+    expect(Object.keys(details).sort()).toEqual(
+      [
+        'action',
+        'attachments',
+        'bytes',
+        'data',
+        'durMs',
+        'errCode',
+        'message',
+        'os',
+        'requestId',
+        'ua',
+        'uc',
+      ].sort()
+    );
+    expect(details.requestId).toBe('req 123');
+    expect(details.action).toBe('enviando email');
+    expect(details.message).toHaveLength(200);
+    expect(details.message).not.toContain('\n');
+    expect(details.durMs).toBe(999);
+    expect(extractAlertDetails({ ms: 1500 }).durMs).toBe(1500);
+    expect(JSON.stringify(details)).not.toContain('SECRET');
   });
 });
 
@@ -243,6 +374,44 @@ describe('notifyServerError', () => {
       notifyServerError({ code: 'NOT_ALLOWED', requestId: 'r1' }, { fetch: fetchFn })
     ).resolves.toBe(false);
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('forwards sanitized record context and details in the body', async () => {
+    process.env.URL = 'https://example.com';
+    const fetchFn = vi.fn().mockResolvedValue({});
+    await expect(
+      notifyServerError(
+        {
+          code: 'SMTP_EAUTH',
+          requestId: 'r1',
+          uc: '123\n45',
+          os: '67890',
+          data: '2026-12-16',
+          action: 'enviando o email',
+          errCode: 'EAUTH',
+          message: `falhou\n${'x'.repeat(300)}`,
+          durMs: 123,
+          bytes: 456,
+          attachments: 2,
+          extra: 'SECRET',
+        },
+        { fetch: fetchFn }
+      )
+    ).resolves.toBe(true);
+    const body = JSON.parse(fetchFn.mock.calls[0][1].body);
+    expect(body).toEqual({
+      code: 'SMTP_EAUTH',
+      requestId: 'r1',
+      uc: '123 45',
+      os: '67890',
+      data: '2026-12-16',
+      action: 'enviando o email',
+      errCode: 'EAUTH',
+      message: `falhou ${'x'.repeat(193)}`,
+      durMs: 123,
+      bytes: 456,
+      attachments: 2,
+    });
   });
 });
 

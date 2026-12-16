@@ -4,8 +4,10 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { handler } = require('../netlify/functions/report.cjs');
 
+let logSpy;
+
 beforeEach(() => {
-  vi.spyOn(console, 'log').mockImplementation(() => {});
+  logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
   delete process.env.EMAIL_ADMIN;
   process.env.SMTP_FROM = 'from@example.com';
   process.env.email_admin = '';
@@ -52,5 +54,55 @@ describe('netlify/functions/report.cjs', () => {
   it('returns 204 for non-string code', async () => {
     const res = await handler(event({ code: 123 }));
     expect(res.statusCode).toBe(204);
+  });
+
+  it('logs client alert details and record context with the request reference', async () => {
+    await handler({
+      httpMethod: 'POST',
+      headers: { 'x-nf-request-id': 'nf-report-1' },
+      body: JSON.stringify({
+        code: 'SEND_TIMEOUT',
+        uc: '12345',
+        os: '67890',
+        data: '2026-12-16',
+        action: 'aguardando a resposta do envio',
+        message: 'O servidor não retornou uma resposta válida.',
+        errCode: 'HTTP_502',
+        ms: 1500,
+        bytes: 2500,
+        ua: 'Mozilla/5.0 (Linux; Android 13) Chrome/120.0 Mobile',
+        text: 'SECRET_TEXT',
+        subject: 'SECRET_SUBJECT',
+      }),
+    });
+
+    const logged = logSpy.mock.calls
+      .map(call => JSON.parse(call[0]))
+      .find(entry => entry.code === 'CLIENT_ALERT');
+    expect(logged).toMatchObject({
+      level: 'error',
+      code: 'CLIENT_ALERT',
+      alertCode: 'SEND_TIMEOUT',
+      requestId: 'nf-report-1',
+      uc: '12345',
+      os: '67890',
+      data: '2026-12-16',
+      action: 'aguardando a resposta do envio',
+      message: 'O servidor não retornou uma resposta válida.',
+      errCode: 'HTTP_502',
+      durMs: 1500,
+      bytes: 2500,
+    });
+    expect(logged.ua).toContain('Chrome');
+    expect(JSON.stringify(logged)).not.toContain('SECRET');
+  });
+
+  it('uses the reference number sent in the payload when present', async () => {
+    await handler(event({ code: 'SEND_SLOW', requestId: 'req-do-envio' }));
+
+    const logged = logSpy.mock.calls
+      .map(call => JSON.parse(call[0]))
+      .find(entry => entry.code === 'CLIENT_ALERT');
+    expect(logged.requestId).toBe('req-do-envio');
   });
 });

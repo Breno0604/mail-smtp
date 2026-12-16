@@ -368,7 +368,11 @@ describe('sendEmail', () => {
     await sendEmail();
 
     expect(clearAttemptMock).not.toHaveBeenCalled();
-    expect(telemetryMock).toHaveBeenCalledWith('SEND_NETWORK');
+    expect(telemetryMock).toHaveBeenCalledWith('SEND_NETWORK', {
+      action: 'enviando o email',
+      message: 'Network failure',
+      errCode: 'Error',
+    });
   });
 
   it('should NOT clear the send attempt on non-JSON response', async () => {
@@ -398,7 +402,11 @@ describe('sendEmail', () => {
     expect(result).toBe(true);
     expect(console.warn).toHaveBeenCalled();
     expect(console.warn.mock.calls[0][0]).toContain('Falha ao persistir status sent');
-    expect(telemetryMock).toHaveBeenCalledWith('SENT_STATUS_FAILED');
+    expect(telemetryMock).toHaveBeenCalledWith('SENT_STATUS_FAILED', {
+      action: 'atualizando o status do envio',
+      message: 'IDB quota',
+      errCode: 'Error',
+    });
   });
 
   it('should continue sending and log when marking the send attempt fails', async () => {
@@ -415,7 +423,11 @@ describe('sendEmail', () => {
     expect(result).toBe(true);
     expect(fetch).toHaveBeenCalled();
     expect(console.warn).toHaveBeenCalled();
-    expect(telemetryMock).toHaveBeenCalledWith('SEND_ATTEMPT_FAILED');
+    expect(telemetryMock).toHaveBeenCalledWith('SEND_ATTEMPT_FAILED', {
+      action: 'registrando a tentativa de envio',
+      message: 'IDB failure',
+      errCode: 'Error',
+    });
   });
 
   it('should log SEND_SLOW when a successful send takes over 6s', async () => {
@@ -433,7 +445,10 @@ describe('sendEmail', () => {
     const result = await sendEmail();
 
     expect(result).toBe(true);
-    expect(telemetryMock).toHaveBeenCalledWith('SEND_SLOW', { ms: 7000 });
+    expect(telemetryMock).toHaveBeenCalledWith('SEND_SLOW', {
+      ms: 7000,
+      action: 'enviando o email',
+    });
   });
 
   it('should disable button while sending and re-enable after', async () => {
@@ -619,7 +634,11 @@ describe('sendEmail', () => {
     expect(result).toBe(false);
     expect(telemetryMock).toHaveBeenCalledWith(
       'SEND_TIMEOUT',
-      expect.objectContaining({ requestId: 'req-abc' })
+      expect.objectContaining({
+        requestId: 'req-abc',
+        action: 'aguardando a resposta do envio',
+        message: 'O servidor não retornou uma resposta válida.',
+      })
     );
   });
 
@@ -650,6 +669,30 @@ describe('sendEmail', () => {
     expect(callBody.text).toBe('UC: 12345\nOS: 67890');
   });
 
+  it('should include UC, OS and date in /api/send body', async () => {
+    collectAllDataMock.mockImplementationOnce(() => ({
+      iniciais: {
+        uc: '12345',
+        os: '67890',
+        data: '2026-12-16',
+        'tipo-ordem': 'CORTE POR FALTA DE PAGAMENTO',
+      },
+      retorno: {},
+      equipamentos: [],
+      attachments: [],
+      tipoOrdem: 'CORTE POR FALTA DE PAGAMENTO',
+    }));
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    await sendEmail();
+    const callBody = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(callBody).toMatchObject({ uc: '12345', os: '67890', data: '2026-12-16' });
+  });
+
   it('mostra modal e não envia quando a compressão falha', async () => {
     compressMock.mockRejectedValueOnce(new Error('Não foi possível comprimir "foto.jpg".'));
 
@@ -657,7 +700,11 @@ describe('sendEmail', () => {
 
     expect(result).toBe(false);
     expect(showSendModalMock).toHaveBeenCalledWith('Não foi possível comprimir "foto.jpg".');
-    expect(telemetryMock).toHaveBeenCalledWith('COMPRESS_FAILED');
+    expect(telemetryMock).toHaveBeenCalledWith('COMPRESS_FAILED', {
+      action: 'compactando os anexos antes do envio',
+      message: 'Não foi possível comprimir "anexo".',
+      errCode: 'Error',
+    });
     expect(markAttemptMock).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });

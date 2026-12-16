@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 describe('logClientEvent', () => {
   let logClientEvent;
+  let state;
   let fetchMock;
 
   beforeEach(async () => {
@@ -11,6 +12,7 @@ describe('logClientEvent', () => {
     fetchMock = vi.fn(() => Promise.resolve({}));
     vi.stubGlobal('fetch', fetchMock);
     ({ logClientEvent } = await import('../scripts/telemetry.js'));
+    ({ state } = await import('../scripts/state.js'));
   });
 
   afterEach(() => {
@@ -53,12 +55,18 @@ describe('logClientEvent', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('sends only valid fields and discards extra/free-text detail', () => {
+  it('sends only valid fields with sanitized details and record context', () => {
+    state.iniciais = { uc: '123\n45', os: '67890', data: '2026-12-16' };
+
     logClientEvent('SEND_NETWORK', {
       requestId: 'x'.repeat(150),
       ms: 123,
       bytes: 456,
       ua: 'fake-ua',
+      action: `enviando\n${'a'.repeat(150)}`,
+      message: `falha\n${'m'.repeat(250)}`,
+      errCode: `Err\n${'E'.repeat(150)}`,
+      uc: '99999',
       extra: 'free text',
       nested: { evil: 1 },
     });
@@ -79,7 +87,43 @@ describe('logClientEvent', () => {
     expect(body.ms).toBe(123);
     expect(body.bytes).toBe(456);
     expect(body.ua).toBe(navigator.userAgent);
-    expect(Object.keys(body).sort()).toEqual(['bytes', 'code', 'ms', 'requestId', 'ua']);
+    expect(body.action).toBe(`enviando ${'a'.repeat(111)}`);
+    expect(body.message).toBe(`falha ${'m'.repeat(194)}`);
+    expect(body.errCode).toBe(`Err ${'E'.repeat(96)}`);
+    expect(body.uc).toBe('123 45');
+    expect(body.os).toBe('67890');
+    expect(body.data).toBe('2026-12-16');
+    expect(Object.keys(body).sort()).toEqual(
+      [
+        'action',
+        'bytes',
+        'code',
+        'data',
+        'errCode',
+        'message',
+        'ms',
+        'os',
+        'requestId',
+        'ua',
+        'uc',
+      ].sort()
+    );
+  });
+
+  it('omits optional context fields when empty and ignores non-string details', () => {
+    logClientEvent('SEND_NETWORK', {
+      action: ['x'],
+      message: { evil: 1 },
+      errCode: 123,
+    });
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).not.toHaveProperty('action');
+    expect(body).not.toHaveProperty('message');
+    expect(body).not.toHaveProperty('errCode');
+    expect(body).not.toHaveProperty('uc');
+    expect(body).not.toHaveProperty('os');
+    expect(body).not.toHaveProperty('data');
   });
 
   it('discards invalid ms/bytes/requestId', () => {

@@ -34,9 +34,22 @@ import { initStickyHeaders } from './sticky-headers.js';
 import { logClientEvent } from './telemetry.js';
 
 window.addEventListener('error', event => {
-  if (event?.message || event?.error) logClientEvent('APP_ERROR');
+  if (event?.message || event?.error) {
+    logClientEvent('APP_ERROR', {
+      action: 'usando o aplicativo',
+      message: event.message || event.error?.message,
+      errCode: event.error?.name,
+    });
+  }
 });
-window.addEventListener('unhandledrejection', () => logClientEvent('APP_ERROR'));
+window.addEventListener('unhandledrejection', event => {
+  const reason = event?.reason;
+  logClientEvent('APP_ERROR', {
+    action: 'usando o aplicativo',
+    message: reason?.message || (typeof reason === 'string' ? reason : undefined),
+    errCode: reason?.name,
+  });
+});
 
 /**
  * Verifica se UC e OS estão preenchidos e habilita o auto-save inicial.
@@ -66,7 +79,11 @@ export async function restoreLastRecord() {
     record = await getRecord(uuid);
   } catch (err) {
     console.error('restoreLastRecord error:', err);
-    logClientEvent('RESTORE_FAILED');
+    logClientEvent('RESTORE_FAILED', {
+      action: 'abrindo o último registro salvo',
+      message: err?.message,
+      errCode: err?.name,
+    });
   }
 
   if (!record) {
@@ -78,7 +95,11 @@ export async function restoreLastRecord() {
     await applyRecord(record);
   } catch (err) {
     console.error('restoreLastRecord error:', err);
-    logClientEvent('RESTORE_FAILED');
+    logClientEvent('RESTORE_FAILED', {
+      action: 'restaurando os dados do registro',
+      message: err?.message,
+      errCode: err?.name,
+    });
     clearCurrentUUID();
   }
 }
@@ -242,11 +263,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   offerCleanupOldRecords().catch(err => {
     console.error('offerCleanupOldRecords error:', err);
-    logClientEvent('STARTUP_CLEANUP_FAILED');
+    logClientEvent('STARTUP_CLEANUP_FAILED', {
+      action: 'limpando registros antigos ao abrir o aplicativo',
+      message: err?.message,
+      errCode: err?.name,
+    });
   });
   cleanupOrphanedAttachments().catch(err => {
     console.error('cleanupOrphanedAttachments error:', err);
-    logClientEvent('STARTUP_CLEANUP_FAILED');
+    logClientEvent('STARTUP_CLEANUP_FAILED', {
+      action: 'limpando anexos sem registro ao abrir o aplicativo',
+      message: err?.message,
+      errCode: err?.name,
+    });
   });
 
   // Garante que a última edição pendente seja gravada ao sair/esconder a aba.

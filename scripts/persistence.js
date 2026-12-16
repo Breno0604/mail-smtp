@@ -84,7 +84,11 @@ async function saveStateNow() {
     existing = await getRecord(state.currentUUID);
   } catch (err) {
     console.error('getRecord in saveState:', err);
-    logClientEvent('IDB_FAILED');
+    logClientEvent('IDB_FAILED', {
+      action: 'salvando o registro (lendo os dados anteriores)',
+      message: err?.message,
+      errCode: err?.name,
+    });
   }
 
   // 2. Resolve createdAt (reuses existing)
@@ -102,7 +106,11 @@ async function saveStateNow() {
     serializedAttachments = await serializeAttachments(state.attachments);
   } catch (err) {
     console.error('serializeAttachments error:', err);
-    logClientEvent('ATTACHMENTS_SAVE_FAILED');
+    logClientEvent('ATTACHMENTS_SAVE_FAILED', {
+      action: 'salvando os anexos do registro',
+      message: err?.message,
+      errCode: err?.name,
+    });
     serializedAttachments = [];
   }
   const attachmentsFingerprint = fingerprintAttachments(serializedAttachments);
@@ -179,10 +187,18 @@ async function saveStateNow() {
   } catch (err) {
     console.error('saveRecordAtomic error:', err);
     if (isQuotaError(err)) {
-      logClientEvent('IDB_QUOTA');
+      logClientEvent('IDB_QUOTA', {
+        action: 'salvando o registro',
+        message: err?.message,
+        errCode: err?.name,
+      });
       await saveWithoutAttachments(data, err);
     } else {
-      logClientEvent('IDB_FAILED');
+      logClientEvent('IDB_FAILED', {
+        action: 'salvando o registro',
+        message: err?.message,
+        errCode: err?.name,
+      });
       showToast('Não foi possível salvar. Verifique o espaço livre do navegador.', false);
     }
     return;
@@ -208,6 +224,11 @@ async function saveWithoutAttachments(data, originalError) {
     );
   } catch (err) {
     console.error('saveRecordAtomic error (retry sem anexos):', err, originalError);
+    logClientEvent('IDB_FAILED', {
+      action: 'salvando o registro sem os anexos',
+      message: err?.message,
+      errCode: err?.name,
+    });
     showToast('Não foi possível salvar. Verifique o espaço livre do navegador.', false);
   }
 }

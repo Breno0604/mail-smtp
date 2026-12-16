@@ -1,8 +1,10 @@
 const {
   log,
   headerOf,
+  referenceIdOf,
   safeEqual,
   createThrottle,
+  extractAlertDetails,
   buildAlert,
   sendAlert,
   ALLOWED_CODES,
@@ -32,7 +34,7 @@ exports.handler = async event => {
       return { statusCode: 202, body: '' };
     }
 
-    const { code, requestId, errCode, message, durMs, bytes, attachments } = payload || {};
+    const { code } = payload || {};
     if (!ALLOWED_CODES.has(code)) {
       log('warn', { code: 'ALERT_DROPPED' });
       return { statusCode: 202, body: '' };
@@ -43,13 +45,13 @@ exports.handler = async event => {
       return { statusCode: 202, body: '' };
     }
 
-    await sendAlert(
-      buildAlert({
-        code,
-        origin: 'servidor',
-        details: { requestId, errCode, message, durMs, bytes, attachments },
-      }),
-    );
+    const details = extractAlertDetails({
+      ...(payload || {}),
+      requestId: referenceIdOf(event, payload.requestId),
+    });
+    log('error', { code: 'SERVER_ALERT', alertCode: code, ...details });
+
+    await sendAlert(buildAlert({ code, origin: 'servidor', details }));
     return { statusCode: 202, body: '' };
   } catch (error) {
     log('error', { code: 'ALERT_HANDLER_FAILED', message: error?.message });

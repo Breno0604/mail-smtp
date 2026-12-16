@@ -77,7 +77,11 @@ export async function applyRecord(record) {
       state.attachments = filesFromAttachments(storedAttachments);
     } catch (err) {
       console.error('Erro ao buscar anexos do store:', err);
-      logClientEvent('RESTORE_ATTACHMENTS_FAILED');
+      logClientEvent('RESTORE_ATTACHMENTS_FAILED', {
+        action: 'carregando os anexos do registro',
+        message: err?.message,
+        errCode: err?.name,
+      });
       state.attachments = [];
     }
   } else {

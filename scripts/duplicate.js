@@ -51,8 +51,12 @@ export async function checkDuplicate() {
     }
 
     return true;
-  } catch {
-    logClientEvent('DUP_CHECK_FAILED');
+  } catch (err) {
+    logClientEvent('DUP_CHECK_FAILED', {
+      action: 'verificando se o registro já foi enviado',
+      message: err?.message,
+      errCode: err?.name,
+    });
     return true;
   }
 }
