@@ -16,6 +16,8 @@ beforeAll(() => {
   process.env.SMTP_PORT = '465';
   process.env.SMTP_USER = 'user';
   process.env.SMTP_PASS = 'pass';
+  delete process.env.URL;
+  process.env.email_admin = '';
 });
 
 let handler = null;
@@ -76,6 +78,12 @@ describe('netlify/functions/send.cjs', () => {
     const res = await invoke({ subject: 's', text: 'COORDENADAS: -91.12345678,-38.4156789' });
     expect(res.statusCode).toBe(400);
     expect(JSON.parse(res.body).error).toMatch(/coordenadas/i);
+  });
+
+  it.skipIf(!handler)('returns 400 for invalid JSON body', async () => {
+    const res = await invoke('{not-valid-json');
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(res.body).error).toBe('Requisição inválida.');
   });
 
   it.skipIf(!handler)('keeps the server rule in sync with the client rule', () => {

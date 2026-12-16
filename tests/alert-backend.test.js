@@ -1,0 +1,57 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { handler } = require('../netlify/functions/alert-background.cjs');
+
+beforeEach(() => {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  delete process.env.EMAIL_ADMIN;
+  process.env.SMTP_PASS = 'secret-key';
+  process.env.SMTP_FROM = 'from@example.com';
+  process.env.email_admin = '';
+  delete process.env.URL;
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const event = (body, headers = {}) => ({
+  httpMethod: 'POST',
+  headers,
+  body: typeof body === 'string' ? body : JSON.stringify(body),
+});
+
+describe('netlify/functions/alert-background.cjs', () => {
+  it('returns 401 without key', async () => {
+    const res = await handler(event({ code: 'CONFIG' }));
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('returns 401 with wrong key', async () => {
+    const res = await handler(event({ code: 'CONFIG' }, { 'x-alert-key': 'wrong' }));
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('returns 202 with correct key and unknown code', async () => {
+    const res = await handler(event({ code: 'UNKNOWN_CODE_XYZ' }, { 'x-alert-key': 'secret-key' }));
+    expect(res.statusCode).toBe(202);
+  });
+
+  it('returns 202 with correct key and valid code when admin email is empty', async () => {
+    await expect(
+      handler(event({ code: 'CONFIG' }, { 'x-alert-key': 'secret-key' }))
+    ).resolves.toMatchObject({ statusCode: 202 });
+  });
+
+  it('returns 202 for malformed body', async () => {
+    const res = await handler(event('{malformed', { 'x-alert-key': 'secret-key' }));
+    expect(res.statusCode).toBe(202);
+  });
+
+  it('returns 405 for non-POST', async () => {
+    const res = await handler({ httpMethod: 'GET', headers: {}, body: '' });
+    expect(res.statusCode).toBe(405);
+  });
+});

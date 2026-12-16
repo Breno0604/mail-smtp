@@ -1,8 +1,14 @@
+const {
+  log,
+  requestIdOf,
+  createTransport,
+  classifySmtpError,
+  notifyServerError,
+} = require('./alerting.cjs');
+
 exports.handler = async event => {
-  console.log('[send] Function invoked', {
-    method: event.httpMethod,
-    timestamp: new Date().toISOString(),
-  });
+  const startedAt = Date.now();
+  const requestId = requestIdOf(event);
 
   if (event.httpMethod === 'GET') {
     return {
@@ -18,20 +24,29 @@ exports.handler = async event => {
     return { statusCode: 405, body: JSON.stringify({ error: 'Method not allowed' }) };
   }
 
-  const nodemailer = require('nodemailer');
   const { findCoordinatesError } = require('./validate-coordinates.cjs');
 
   try {
     // ── Segurança: limite de payload ────────────────────────────
     const rawBody = event.body || '';
     if (Buffer.byteLength(rawBody, 'utf-8') > 10 * 1024 * 1024) {
+      log('warn', { code: 'PAYLOAD_413', requestId });
       return {
         statusCode: 413,
         body: JSON.stringify({ error: 'Payload excede o limite de 10 MB.' }),
       };
     }
 
-    const body = JSON.parse(rawBody);
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      log('warn', { code: 'BAD_JSON', requestId });
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ error: 'Requisição inválida.' }),
+      };
+    }
     const { subject, text, attachments } = body;
 
     if (!subject) {
@@ -50,6 +65,8 @@ exports.handler = async event => {
     // não consegue enviar coordenadas inválidas.
     const coordinatesError = findCoordinatesError(text);
     if (coordinatesError) {
+      log('info', { code: 'COORDS_REJECTED', requestId });
+      await notifyServerError({ code: 'COORDS_REJECTED', requestId });
       return {
         statusCode: 400,
         headers: { 'Content-Type': 'application/json' },
@@ -59,6 +76,7 @@ exports.handler = async event => {
 
     const SMTP_FROM = process.env.SMTP_FROM;
     if (!SMTP_FROM || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(SMTP_FROM)) {
+      await notifyServerError({ code: 'CONFIG', requestId });
       return {
         statusCode: 500,
         body: JSON.stringify({ error: 'SMTP_FROM inválido ou não configurado.' }),
@@ -72,12 +90,13 @@ exports.handler = async event => {
       .filter(e => e.length > 0);
 
     if (toList.length === 0) {
+      await notifyServerError({ code: 'CONFIG', requestId });
       return { statusCode: 500, body: JSON.stringify({ error: 'SMTP_TO não configurado.' }) };
     }
 
     const invalid = toList.filter(e => !emailRegex.test(e));
     if (invalid.length > 0) {
-      console.error('[send] Emails inválidos em SMTP_TO:', invalid);
+      await notifyServerError({ code: 'CONFIG', requestId });
       return {
         statusCode: 500,
         body: JSON.stringify({ error: 'Configuração do servidor de email inválida.' }),
@@ -85,6 +104,7 @@ exports.handler = async event => {
     }
 
     if (attachments && attachments.length > 12) {
+      log('info', { code: 'ATTACHMENTS_LIMIT', requestId });
       return { statusCode: 400, body: JSON.stringify({ error: 'Máximo de 12 anexos permitido.' }) };
     }
 
@@ -103,18 +123,7 @@ exports.handler = async event => {
       }
     }
 
-    const transportConfig = {
-      host: process.env.SMTP_HOST,
-      port: parseInt(process.env.SMTP_PORT || '465', 10),
-      secure: parseInt(process.env.SMTP_PORT || '465', 10) === 465,
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-      tls: { rejectUnauthorized: false },
-    };
-
-    const transporter = nodemailer.createTransport(transportConfig);
+    const transporter = createTransport();
 
     const mailOptions = {
       from: SMTP_FROM,
@@ -124,35 +133,47 @@ exports.handler = async event => {
       attachments: attachments || [],
     };
 
+    const smtpStartedAt = Date.now();
     await transporter.sendMail(mailOptions);
+    const smtpMs = Date.now() - smtpStartedAt;
 
-    // ── Segurança: log de auditoria ─────────────────────────────
-    const auditLog = {
-      audit: true,
-      to: toList,
-      subject,
-      anexos: (attachments || []).length,
-      timestamp: new Date().toISOString(),
-    };
-    console.log(JSON.stringify(auditLog));
+    log('info', {
+      code: 'SEND_OK',
+      requestId,
+      smtpMs,
+      durMs: Date.now() - startedAt,
+      bytes: Buffer.byteLength(rawBody, 'utf-8'),
+      attachments: (attachments || []).length,
+    });
 
     const responseBody = JSON.stringify({ success: true });
-    console.log('[send] Returning 200 with body:', responseBody);
     return {
       statusCode: 200,
       headers: { 'Content-Type': 'application/json' },
       body: responseBody,
     };
   } catch (error) {
-    console.error('[send] SMTP error:', {
+    const code = classifySmtpError(error);
+    const durMs = Date.now() - startedAt;
+    const bytes = Buffer.byteLength(event.body || '', 'utf-8');
+    log('error', {
+      code,
+      requestId,
+      errCode: error.code,
       message: error.message,
-      code: error.code,
-      command: error.command,
+      durMs,
+      bytes,
       stack: error.stack,
-      timestamp: new Date().toISOString(),
+    });
+    await notifyServerError({
+      code,
+      requestId,
+      errCode: error.code,
+      message: error.message,
+      durMs,
+      bytes,
     });
     const errorBody = JSON.stringify({ error: 'Erro interno ao enviar o email. Tente novamente.' });
-    console.log('[send] Returning 500 with body:', errorBody);
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json' },
