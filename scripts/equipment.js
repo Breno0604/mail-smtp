@@ -29,18 +29,17 @@ function renderCheckboxes(tipo) {
   EQUIPMENT_KEYS.forEach(equip => {
     const wrapper = document.createElement('label');
     wrapper.setAttribute('for', `checkbox-${tipo}-${equip.key}`);
-    wrapper.className = 'flex items-center gap-2 cursor-pointer';
+    wrapper.className = 'equip-option';
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.id = `checkbox-${tipo}-${equip.key}`;
     checkbox.setAttribute('data-tipo', tipo);
     checkbox.setAttribute('data-equip', equip.key);
-    checkbox.className =
-      'equip-checkbox w-4 h-4 flex-shrink-0 border-slate-300 rounded cursor-pointer accent-blue-600';
+    checkbox.className = 'equip-checkbox';
 
     const label = document.createElement('span');
-    label.className = 'font-semibold text-[13px] text-slate-600 select-none'; // inline label (ao lado do checkbox)
+    label.className = 'equip-option-label';
     label.textContent = equip.label;
 
     wrapper.appendChild(checkbox);

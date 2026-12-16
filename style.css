@@ -1171,9 +1171,82 @@ h3 {
 /* Tailwind static não inclui grid-cols-3, definimos aqui */
 .equip-checkboxes-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 1rem;
+}
+@media (min-width: 560px) {
+  .equip-checkboxes-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.equip-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+.equip-option:active {
+  background: var(--color-primary-soft-hover);
+}
+.equip-option:has(.equip-checkbox:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.equip-option:has(.equip-checkbox:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.equip-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin: 0;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+.equip-checkbox:checked {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.equip-checkbox:checked::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  width: 5px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.equip-option-label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.equip-option:has(.equip-checkbox:checked) .equip-option-label {
+  color: var(--color-primary-active);
 }
 
 /* === Coordinates widget ────────────────────────────────────────────────── */
