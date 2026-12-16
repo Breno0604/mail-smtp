@@ -102,6 +102,7 @@ async function saveStateNow() {
     serializedAttachments = await serializeAttachments(state.attachments);
   } catch (err) {
     console.error('serializeAttachments error:', err);
+    logClientEvent('ATTACHMENTS_SAVE_FAILED');
     serializedAttachments = [];
   }
   const attachmentsFingerprint = fingerprintAttachments(serializedAttachments);

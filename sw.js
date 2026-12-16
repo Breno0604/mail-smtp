@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v248';
+const CACHE_NAME = 'retorno-v249';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -47,6 +47,15 @@ self.addEventListener('install', event => {
       .then(cache => {
         return cache.addAll(STATIC_ASSETS).catch(err => {
           console.error('[SW] Falha ao cachear assets:', err.message);
+          fetch('/api/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              code: 'SW_CACHE_FAILED',
+              ua: String(navigator.userAgent).slice(0, 200),
+            }),
+            keepalive: true,
+          }).catch(() => {});
         });
       })
       .then(() => self.skipWaiting())

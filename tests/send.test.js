@@ -398,6 +398,42 @@ describe('sendEmail', () => {
     expect(result).toBe(true);
     expect(console.warn).toHaveBeenCalled();
     expect(console.warn.mock.calls[0][0]).toContain('Falha ao persistir status sent');
+    expect(telemetryMock).toHaveBeenCalledWith('SENT_STATUS_FAILED');
+  });
+
+  it('should continue sending and log when marking the send attempt fails', async () => {
+    markAttemptMock.mockRejectedValue(new Error('IDB failure'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(true);
+    expect(fetch).toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalled();
+    expect(telemetryMock).toHaveBeenCalledWith('SEND_ATTEMPT_FAILED');
+  });
+
+  it('should log SEND_SLOW when a successful send takes over 6s', async () => {
+    let now = 1000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    fetch.mockImplementation(() => {
+      now = 8000;
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve({ success: true }),
+      });
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(true);
+    expect(telemetryMock).toHaveBeenCalledWith('SEND_SLOW', { ms: 7000 });
   });
 
   it('should disable button while sending and re-enable after', async () => {

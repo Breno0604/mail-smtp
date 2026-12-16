@@ -31,6 +31,11 @@ exports.handler = async event => {
     const rawBody = event.body || '';
     if (Buffer.byteLength(rawBody, 'utf-8') > 10 * 1024 * 1024) {
       log('warn', { code: 'PAYLOAD_413', requestId });
+      await notifyServerError({
+        code: 'PAYLOAD_REJECTED',
+        requestId,
+        bytes: Buffer.byteLength(rawBody, 'utf-8'),
+      });
       return {
         statusCode: 413,
         body: JSON.stringify({ error: 'Payload excede o limite de 10 MB.' }),
@@ -105,6 +110,11 @@ exports.handler = async event => {
 
     if (attachments && attachments.length > 12) {
       log('info', { code: 'ATTACHMENTS_LIMIT', requestId });
+      await notifyServerError({
+        code: 'PAYLOAD_REJECTED',
+        requestId,
+        attachments: attachments.length,
+      });
       return { statusCode: 400, body: JSON.stringify({ error: 'Máximo de 12 anexos permitido.' }) };
     }
 
@@ -115,6 +125,8 @@ exports.handler = async event => {
 
         const size = Buffer.from(att.content, 'base64').length;
         if (size > 8 * 1024 * 1024) {
+          log('warn', { code: 'ATTACHMENT_TOO_LARGE', requestId, bytes: size });
+          await notifyServerError({ code: 'PAYLOAD_REJECTED', requestId, bytes: size });
           return {
             statusCode: 400,
             body: JSON.stringify({ error: `Anexo '${att.filename}' excede 8 MB.` }),

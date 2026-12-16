@@ -10,6 +10,7 @@ import { getAttachmentsByUuid } from './db.js';
 import { updateLivePreview } from './email.js';
 import { collectIniciais, collectRetorno } from './collectors.js';
 import { updateAllFilledClasses } from './filled-state.js';
+import { logClientEvent } from './telemetry.js';
 
 /**
  * Convert serialized attachments (base64) to File objects.
@@ -76,6 +77,7 @@ export async function applyRecord(record) {
       state.attachments = filesFromAttachments(storedAttachments);
     } catch (err) {
       console.error('Erro ao buscar anexos do store:', err);
+      logClientEvent('RESTORE_ATTACHMENTS_FAILED');
       state.attachments = [];
     }
   } else {

@@ -2,7 +2,8 @@ const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 
 const SMTP_TIMEOUTS = { connectionTimeout: 4000, greetingTimeout: 4000, socketTimeout: 8000 };
-const ALERT_SEND_TIMEOUT_MS = 2500;
+// SMTP real leva ~2,4 s por envio; 2,5 s derrubava alertas legítimos.
+const ALERT_SEND_TIMEOUT_MS = 6000;
 const DISPATCH_TIMEOUT_MS = 1000;
 const CODE_COOLDOWN_MS = 30 * 60 * 1000;
 const WINDOW_MS = 60 * 60 * 1000;
@@ -34,6 +35,15 @@ const ALLOWED_CODES = new Set([
   'DUP_CHECK_FAILED',
   'RESTORE_FAILED',
   'SW_FAILED',
+  'SENT_STATUS_FAILED',
+  'SEND_ATTEMPT_FAILED',
+  'ATTACHMENTS_SAVE_FAILED',
+  'STARTUP_CLEANUP_FAILED',
+  'SW_CACHE_FAILED',
+  'RESTORE_ATTACHMENTS_FAILED',
+  'APP_ERROR',
+  'SEND_SLOW',
+  'PAYLOAD_REJECTED',
 ]);
 
 function log(level, entry) {

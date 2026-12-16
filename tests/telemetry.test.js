@@ -19,17 +19,25 @@ describe('logClientEvent', () => {
     vi.restoreAllMocks();
   });
 
-  it('exposes the expected 8 client codes', async () => {
+  it('exposes the expected 16 client codes', async () => {
     const { CLIENT_CODES } = await import('../scripts/telemetry.js');
     expect([...CLIENT_CODES].sort()).toEqual(
       [
+        'APP_ERROR',
+        'ATTACHMENTS_SAVE_FAILED',
         'COMPRESS_FAILED',
         'DUP_CHECK_FAILED',
         'IDB_FAILED',
         'IDB_QUOTA',
+        'RESTORE_ATTACHMENTS_FAILED',
         'RESTORE_FAILED',
+        'SEND_ATTEMPT_FAILED',
         'SEND_NETWORK',
+        'SEND_SLOW',
         'SEND_TIMEOUT',
+        'SENT_STATUS_FAILED',
+        'STARTUP_CLEANUP_FAILED',
+        'SW_CACHE_FAILED',
         'SW_FAILED',
       ].sort()
     );

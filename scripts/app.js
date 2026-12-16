@@ -33,6 +33,11 @@ import { updateFilledClass, updateAllFilledClasses } from './filled-state.js';
 import { initStickyHeaders } from './sticky-headers.js';
 import { logClientEvent } from './telemetry.js';
 
+window.addEventListener('error', event => {
+  if (event?.message || event?.error) logClientEvent('APP_ERROR');
+});
+window.addEventListener('unhandledrejection', () => logClientEvent('APP_ERROR'));
+
 /**
  * Verifica se UC e OS estão preenchidos e habilita o auto-save inicial.
  * Quando ambos estão preenchidos, seta iniciaisValido = true e dispara saveState().
@@ -235,10 +240,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   await restoreLastRecord();
   initStickyHeaders();
 
-  offerCleanupOldRecords().catch(err => console.error('offerCleanupOldRecords error:', err));
-  cleanupOrphanedAttachments().catch(err =>
-    console.error('cleanupOrphanedAttachments error:', err)
-  );
+  offerCleanupOldRecords().catch(err => {
+    console.error('offerCleanupOldRecords error:', err);
+    logClientEvent('STARTUP_CLEANUP_FAILED');
+  });
+  cleanupOrphanedAttachments().catch(err => {
+    console.error('cleanupOrphanedAttachments error:', err);
+    logClientEvent('STARTUP_CLEANUP_FAILED');
+  });
 
   // Garante que a última edição pendente seja gravada ao sair/esconder a aba.
   document.addEventListener('visibilitychange', () => {

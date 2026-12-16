@@ -13,6 +13,7 @@ import { fingerprintAttachments } from './utils.js';
 import { logClientEvent } from './telemetry.js';
 
 let isSending = false;
+const SLOW_SEND_MS = 6000;
 
 export async function sendEmail() {
   if (isSending) return false;
@@ -88,9 +89,11 @@ export async function sendEmail() {
         await enqueuePersistence(() => markSendAttempt(state.currentUUID));
       } catch (err) {
         console.warn('[send] Falha ao registrar tentativa de envio:', err);
+        logClientEvent('SEND_ATTEMPT_FAILED');
       }
     }
 
+    const sendStartedAt = Date.now();
     let res;
     try {
       res = await fetch('/api/send', {
@@ -130,6 +133,8 @@ export async function sendEmail() {
     const data = await res.json();
 
     if (res.ok && data.success) {
+      const sendElapsedMs = Date.now() - sendStartedAt;
+      if (sendElapsedMs > SLOW_SEND_MS) logClientEvent('SEND_SLOW', { ms: sendElapsedMs });
       showSendModal('Email enviado com sucesso!', { offerNew: true });
       if (state.currentUUID) {
         let currentFingerprint = '';
@@ -166,6 +171,7 @@ export async function sendEmail() {
           }
         } catch (err) {
           console.warn('[send] Falha ao persistir status sent:', err);
+          logClientEvent('SENT_STATUS_FAILED');
         }
       }
       return true;
