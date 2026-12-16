@@ -200,13 +200,14 @@ test('MEU_TIPO tem campos corretos', () => {
 - `tests/retornos.test.js` se tem condicionais (testar renderização e visibilidade)
 - `tests/email.test.js` se tem template complexo (testar variantes e placeholders)
 
-## Etapa 5: Commit
+## Etapa 5: Commit e PR
 
 ```powershell
-git add -A; if ($?) { git commit -m "feat: adicionar NOME DO TIPO" }; if ($?) { git push }
+git switch -c feat/adicionar-nome-do-tipo
+git add -A; if ($?) { git commit -m "feat: adicionar NOME DO TIPO" }; if ($?) { git push -u origin feat/adicionar-nome-do-tipo }
 ```
 
-Husky bumpa `CACHE_NAME` automaticamente.
+Depois abra o PR e só faça o merge com o CI (`lint-and-test`) verde — `main` é protegida (ver `AGENTS.md` → Dev workflow). O hook pre-push roda `npm test` antes de enviar; Husky bumpa `CACHE_NAME` automaticamente no commit.
 
 ## Arquitetura
 
