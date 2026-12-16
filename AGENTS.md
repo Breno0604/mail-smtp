@@ -14,7 +14,7 @@
 - Backend: two Netlify Functions (CommonJS) — `netlify/functions/send.cjs` (Node.js + nodemailer) and `netlify/functions/validate-coordinates.cjs`
 - Persistence: IndexedDB (`mail-mvp` DB, `records` store) + localStorage (UUID only)
 - Tests: Vitest + jsdom, 35 arquivos de teste em `tests/`
-- Deploy: `git push` → Netlify auto-deploys (`npm install` runs on build)
+- Deploy: merge to `main` → Netlify auto-deploys (`npm install` runs on build)
 
 ## Dev workflow
 
@@ -23,8 +23,9 @@
 - **Test commands**: `npm test` (all), `npx vitest run tests/FILE.test.js` (single)
 - **Email sending is mocked in tests**: `tests/send.test.js` mocks `fetch` and `tests/send-backend.test.js` calls the function handler directly with a mocked nodemailer — no real SMTP in CI.
 - **Test setup** (`tests/setup.js`) mocks canvas, crypto, URL and Image; the real DOM is built per suite by `tests/helpers/dom-fixture.js` (mirrors `index.html`).
-- **Deploy**: `git add -A && git commit -m "msg" && git push`
+- **Deploy**: create a branch for every change, push it, open a PR, and merge only after CI (`lint-and-test`) passes. `main` is protected on GitHub — direct pushes are rejected. Netlify auto-deploys after the merge.
 - **Husky pre-commit**: Auto-bumps `CACHE_NAME` in `sw.js` when static assets (JS/CSS/HTML) change. Runs on `git commit`.
+- **Husky pre-push**: runs `npm test` before every push and aborts the push if any test fails.
 
 ## PowerShell Rules (Windows 5.1)
 

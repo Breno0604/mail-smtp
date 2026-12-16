@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+
+# Roda os testes antes de enviar; bloqueia o push se algum falhar
+echo "Rodando os testes antes do push..."
+npm test
