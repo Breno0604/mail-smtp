@@ -13,7 +13,7 @@
 - Frontend: vanilla HTML/CSS/JS (ES6 modules), Tailwind CSS (static), no bundler
 - Backend: Netlify Functions (CommonJS) em `netlify/functions/`: `send.cjs` (envio de e-mail com nodemailer), `validate-coordinates.cjs` (validação de coordenadas), `report.cjs` (relatos de alertas do cliente), `alert-background.cjs` (alertas do servidor), `alerting.cjs` (throttle/envio de alertas) e `alert-messages.cjs` (textos dos alertas)
 - Persistence: IndexedDB (`mail-mvp` DB v3: stores `records` e `attachments`) + localStorage (UUID do registro aberto, rascunho pendente e marcas de deduplicação da telemetria)
-- Tests: Vitest + jsdom, 47 arquivos de teste em `tests/` (932 testes no total)
+- Tests: Vitest + jsdom, 48 arquivos de teste em `tests/` (937 testes no total)
 - Deploy: merge to `main` → Netlify auto-deploys (`npm install` runs on build)
 
 ## Dev workflow
@@ -77,3 +77,4 @@
 - **Time fields use an in-app modal**: `hora_inicio`/`hora_fim` are read-only text inputs — clicking or pressing Enter on them opens `openTimePicker()` (`scripts/timepicker.js`), so the native time picker never appears. Empty fields start at the device's current time (rounded to 5 minutes); filled fields load their own value; the field is only updated on "Salvar" (Cancel/Esc/backdrop resolve `null` and keep the previous value).
 - **Alertas operacionais** (`telemetry.js`, `send.js`, `alerting.cjs`, `report.cjs`, `alert-background.cjs`): `SEND_SLOW` é somente-log (nunca envia e-mail; o cliente novo nem o envia, e o backend só aceita o código legado para registro). `APP_ERROR` é agrupado por assinatura (`errCode` + mensagem normalizada com até 120 caracteres): cooldown de 12h no servidor (em memória, por instância) e 24h por assinatura no mesmo aparelho; erros diferentes continuam alertando. Os demais códigos mantêm cooldown de 30 min por código e limite global de 5 alertas por hora. `LOG_ONLY_CODES`/`isLogOnlyCode` são a defesa central contra e-mail de códigos somente-log.
 - **Conversão para maiúsculas** (`app.js`): `handleFieldChange` só aplica uppercase e `setSelectionRange` em `TEXTAREA` e `INPUT` de tipos textuais; checkbox, radio, number, date, time etc. não têm valor alterado nem seleção de texto.
+- **Modo retrato** (`manifest.json`, `orientation.js`, `style.css`): o manifest trava o PWA instalado em `portrait`; no início `lockPortraitOrientation()` tenta `screen.orientation.lock('portrait')` (em aba comum o navegador pode recusar e o erro é ignorado). O overlay de orientação em `style.css` fica como fallback em paisagem real (largura mínima 500px), sem voltar a aparecer quando o teclado encolhe o viewport.

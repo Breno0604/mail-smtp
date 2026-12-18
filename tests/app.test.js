@@ -232,4 +232,35 @@ describe('coordenadas — sem captura automática ao iniciar', () => {
       }
     }
   });
+
+  it('solicita trava da orientação em retrato ao iniciar', async () => {
+    createTestDOM();
+    state.currentUUID = '';
+    state.iniciais = {};
+    state.retorno = {};
+    state.equipamentos = createDefaultEquipamentos();
+    state.attachments = [];
+    state.iniciaisValido = false;
+    localStorage.clear();
+    for (const r of await getAllRecords()) await deleteRecord(r.uuid);
+
+    const lock = vi.fn(() => Promise.resolve());
+    const orientationDescriptor = Object.getOwnPropertyDescriptor(window.screen, 'orientation');
+    Object.defineProperty(window.screen, 'orientation', {
+      configurable: true,
+      value: { lock },
+    });
+
+    try {
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+      await new Promise(r => setTimeout(r, 50));
+      expect(lock).toHaveBeenCalledWith('portrait');
+    } finally {
+      if (orientationDescriptor) {
+        Object.defineProperty(window.screen, 'orientation', orientationDescriptor);
+      } else {
+        delete window.screen.orientation;
+      }
+    }
+  });
 });
