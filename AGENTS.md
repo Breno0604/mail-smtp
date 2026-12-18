@@ -13,7 +13,7 @@
 - Frontend: vanilla HTML/CSS/JS (ES6 modules), Tailwind CSS (static), no bundler
 - Backend: Netlify Functions (CommonJS) em `netlify/functions/`: `send.cjs` (envio de e-mail com nodemailer), `validate-coordinates.cjs` (validação de coordenadas), `report.cjs` (relatos de alertas do cliente), `alert-background.cjs` (alertas do servidor), `alerting.cjs` (throttle/envio de alertas) e `alert-messages.cjs` (textos dos alertas)
 - Persistence: IndexedDB (`mail-mvp` DB v3: stores `records` e `attachments`) + localStorage (UUID do registro aberto, rascunho pendente e marcas de deduplicação da telemetria)
-- Tests: Vitest + jsdom, 47 arquivos de teste em `tests/` (931 testes no total)
+- Tests: Vitest + jsdom, 47 arquivos de teste em `tests/` (932 testes no total)
 - Deploy: merge to `main` → Netlify auto-deploys (`npm install` runs on build)
 
 ## Dev workflow
