@@ -4,6 +4,7 @@
   "description": "Formulário de retorno de ordens de serviço com persistência local (IndexedDB) e envio por email",
   "type": "module",
   "scripts": {
+    "build": "npm run build:css",
     "build:css": "tailwindcss -i tailwind-input.css -o tailwind.css --minify",
     "test": "vitest run",
     "test:watch": "vitest",

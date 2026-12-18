@@ -7,6 +7,9 @@ import { ATTACHMENTS_MAX } from './limits.js';
 // Array para rastrear Object URLs criadas para previews
 let previewObjectUrls = [];
 
+// Elemento que abriu o lightbox, para devolver o foco ao fechar
+let lightboxOpener = null;
+
 // Função para revogar todas as URLs de preview
 function revokePreviewUrls() {
   previewObjectUrls.forEach(url => URL.revokeObjectURL(url));
@@ -60,6 +63,11 @@ export function renderPreviews() {
     const div = document.createElement('div');
     div.className = 'preview-item';
 
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'preview-open';
+    openBtn.setAttribute('aria-label', `Visualizar ${file.name}`);
+
     const img = document.createElement('img');
     const objectUrl = URL.createObjectURL(file);
     previewObjectUrls.push(objectUrl); // Rastrear URL para revogação futura
@@ -71,6 +79,7 @@ export function renderPreviews() {
     name.textContent = file.name;
 
     const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
     removeBtn.className = 'preview-remove';
     removeBtn.textContent = '\u2715';
     removeBtn.setAttribute('aria-label', `Remover ${file.name}`);
@@ -79,13 +88,20 @@ export function renderPreviews() {
       removeFile(i);
     });
 
-    div.addEventListener('click', () => {
+    const openLightbox = () => {
+      lightboxOpener = openBtn;
       DOM.lightboxImg.src = img.src;
       DOM.lightbox.classList.remove('hidden');
-    });
+      if (DOM.lightboxClose && typeof DOM.lightboxClose.focus === 'function') {
+        DOM.lightboxClose.focus();
+      }
+    };
 
-    div.appendChild(img);
-    div.appendChild(name);
+    div.addEventListener('click', openLightbox);
+
+    openBtn.appendChild(img);
+    openBtn.appendChild(name);
+    div.appendChild(openBtn);
     div.appendChild(removeBtn);
     DOM.previewGrid.appendChild(div);
   });
@@ -97,4 +113,15 @@ export function updateFileCount() {
 
 export function closeLightbox() {
   DOM.lightbox.classList.add('hidden');
+  const opener = lightboxOpener;
+  lightboxOpener = null;
+  if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
 }
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const lightbox = DOM.lightbox;
+  if (!lightbox || lightbox.classList.contains('hidden')) return;
+  e.preventDefault();
+  closeLightbox();
+});

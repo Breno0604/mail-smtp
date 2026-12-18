@@ -2,6 +2,9 @@ import { DOM } from './dom.js';
 import { ATTACHMENTS_MIN, ATTACHMENTS_MAX } from './limits.js';
 
 let toastTimer = null;
+let errorSpanSeq = 0;
+let activeModalKeydown = null;
+let activeSendModalKeydown = null;
 
 export function showError(msg) {
   DOM.errorMsg.textContent = msg;
@@ -34,19 +37,46 @@ function findFieldErrorSpan(el) {
   return scope?.querySelector('.field-error') || null;
 }
 
+function addDescribedBy(el, id) {
+  const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+  if (!ids.includes(id)) ids.push(id);
+  el.setAttribute('aria-describedby', ids.join(' '));
+}
+
+function removeDescribedBy(el, id) {
+  if (!id) return;
+  const ids = (el.getAttribute('aria-describedby') || '')
+    .split(/\s+/)
+    .filter(part => part && part !== id);
+  if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+  else el.removeAttribute('aria-describedby');
+}
+
+function ensureErrorSpanId(span, el) {
+  if (span.id) return span.id;
+  span.id = el.id ? `${el.id}-error` : `field-error-${++errorSpanSeq}`;
+  return span.id;
+}
+
 export function setFieldError(el, message) {
+  if (!el) return;
+  el.setAttribute('aria-invalid', 'true');
   const span = findFieldErrorSpan(el);
   if (span) {
     span.textContent = message;
     span.classList.add('show');
+    addDescribedBy(el, ensureErrorSpanId(span, el));
   }
 }
 
 export function clearFieldError(el) {
+  if (!el) return;
+  el.removeAttribute('aria-invalid');
   const span = findFieldErrorSpan(el);
   if (span) {
     span.textContent = '';
     span.classList.remove('show');
+    removeDescribedBy(el, span.id);
   }
 }
 
@@ -84,6 +114,14 @@ export function showModalElements(
       overlay.classList.add('hidden');
       confirmBtn.onclick = null;
       cancelBtn.onclick = null;
+      document.removeEventListener('keydown', onKeydown);
+      if (activeModalKeydown === onKeydown) activeModalKeydown = null;
+    };
+
+    const onKeydown = event => {
+      if (event.key !== 'Escape') return;
+      cleanup();
+      resolve(false);
     };
 
     confirmBtn.onclick = () => {
@@ -95,6 +133,10 @@ export function showModalElements(
       cleanup();
       resolve(false);
     };
+
+    if (activeModalKeydown) document.removeEventListener('keydown', activeModalKeydown);
+    activeModalKeydown = onKeydown;
+    document.addEventListener('keydown', onKeydown);
   });
 }
 
@@ -133,15 +175,26 @@ export function showSendModal(msg, { offerNew = false, title = 'Envio de email' 
   const titleEl = document.getElementById('send-modal-title');
   if (titleEl) titleEl.textContent = title;
   DOM.sendModalText.textContent = msg;
+  DOM.sendModal.dataset.state = offerNew ? 'success' : 'error';
   DOM.sendModal.classList.remove('hidden');
   DOM.sendModalNew.classList.toggle('hidden', !offerNew);
+
+  const onKeydown = event => {
+    if (event.key === 'Escape') close();
+  };
 
   const close = () => {
     DOM.sendModal.classList.add('hidden');
     DOM.sendModalClose.onclick = null;
     DOM.sendModalNew.onclick = null;
     DOM.sendModal.onclick = null;
+    document.removeEventListener('keydown', onKeydown);
+    if (activeSendModalKeydown === onKeydown) activeSendModalKeydown = null;
   };
+
+  if (activeSendModalKeydown) document.removeEventListener('keydown', activeSendModalKeydown);
+  activeSendModalKeydown = onKeydown;
+  document.addEventListener('keydown', onKeydown);
 
   DOM.sendModalClose.onclick = close;
   DOM.sendModalNew.onclick = offerNew

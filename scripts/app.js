@@ -26,7 +26,7 @@ import {
   renderPreviews,
 } from './attachments.js';
 import { resetForm } from './reset.js';
-import { renderSidebar, closeSidebar, initSidebarFilter } from './sidebar.js';
+import { openSidebar, closeSidebar, initSidebarFilter } from './sidebar.js';
 import { sendEmail } from './send.js';
 import { updateLivePreview } from './email.js';
 import { updateFilledClass, updateAllFilledClasses } from './filled-state.js';
@@ -193,7 +193,22 @@ function initEvents() {
   });
 
   DOM.fileUploadArea.addEventListener('click', handleUploadClick);
+  DOM.fileUploadArea.addEventListener('keydown', e => {
+    if (e.repeat) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleUploadClick();
+    }
+  });
   DOM.fileInput.addEventListener('change', handleFileChange);
+
+  // Fecha o teclado virtual antes do envio (o clique no botão continua normal).
+  DOM.btnEnviar.addEventListener('pointerdown', () => {
+    const active = document.activeElement;
+    if (!active) return;
+    const tag = active.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') active.blur();
+  });
 
   DOM.lightboxClose.addEventListener('click', closeLightbox);
   DOM.lightbox.addEventListener('click', e => {
@@ -201,8 +216,7 @@ function initEvents() {
   });
 
   DOM.hamburger.addEventListener('click', () => {
-    renderSidebar();
-    document.body.classList.add('sidebar-open');
+    openSidebar();
   });
   DOM.sidebarOverlay.addEventListener('click', closeSidebar);
   DOM.sidebarClose.addEventListener('click', closeSidebar);
@@ -335,10 +349,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Keep focused input visible when Android virtual keyboard opens
   window.visualViewport?.addEventListener('resize', () => {
     const focused = document.activeElement;
-    if (focused && focused !== document.body) {
-      setTimeout(() => {
-        focused.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 100);
+    if (!focused || focused === document.body) return;
+    const tag = focused.tagName;
+    if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') return;
+    const scrollToField = () => {
+      if (document.activeElement !== focused) return;
+      if (typeof focused.scrollIntoView !== 'function') return;
+      focused.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(scrollToField);
+    } else {
+      setTimeout(scrollToField, 100);
     }
   });
 });

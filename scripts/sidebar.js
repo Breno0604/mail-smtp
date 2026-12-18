@@ -7,9 +7,84 @@ import { resetForm } from './reset.js';
 import { showConfirm, showToast } from './ui.js';
 import { flushPendingSave, enqueuePersistence, cancelDebouncedSave } from './persistence.js';
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function isVisible(el) {
+  if (el.hidden) return false;
+  const style = window.getComputedStyle(el);
+  return style.display !== 'none' && style.visibility !== 'hidden';
+}
+
+function getSidebar() {
+  return DOM.sidebar || document.getElementById('sidebar');
+}
+
+function getHamburger() {
+  return DOM.hamburger || document.getElementById('hamburger');
+}
+
 export function closeSidebar() {
   document.body.classList.remove('sidebar-open');
+  const sidebar = getSidebar();
+  const hamburger = getHamburger();
+  if (sidebar) {
+    const focusInside = sidebar.contains(document.activeElement);
+    sidebar.setAttribute('aria-hidden', 'true');
+    sidebar.setAttribute('inert', '');
+    if (focusInside && hamburger) hamburger.focus();
+  }
+  if (hamburger) hamburger.setAttribute('aria-expanded', 'false');
 }
+
+export async function openSidebar() {
+  await renderSidebar();
+  const sidebar = getSidebar();
+  const hamburger = getHamburger();
+  document.body.classList.add('sidebar-open');
+  if (sidebar) {
+    sidebar.removeAttribute('aria-hidden');
+    sidebar.removeAttribute('inert');
+  }
+  if (hamburger) hamburger.setAttribute('aria-expanded', 'true');
+  const closeBtn = (sidebar && sidebar.querySelector('.sidebar-close')) || DOM.sidebarClose;
+  if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+}
+
+document.addEventListener('keydown', e => {
+  if (!document.body.classList.contains('sidebar-open')) return;
+
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeSidebar();
+    return;
+  }
+
+  if (e.key !== 'Tab') return;
+  const sidebar = getSidebar();
+  if (!sidebar) return;
+  const focusables = Array.from(sidebar.querySelectorAll(FOCUSABLE_SELECTOR)).filter(isVisible);
+  if (focusables.length === 0) return;
+
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey) {
+    if (active === first || !sidebar.contains(active)) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else if (active === last || !sidebar.contains(active)) {
+    e.preventDefault();
+    first.focus();
+  }
+});
 
 function getRecordSummary(record) {
   const uc = record.iniciais?.uc || '';
@@ -96,6 +171,7 @@ export async function renderSidebar(filterTerm = '') {
     actions.className = 'sidebar-item-actions';
 
     const editBtn = document.createElement('button');
+    editBtn.type = 'button';
     editBtn.className = 'sidebar-btn sidebar-btn-edit';
     editBtn.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar';
@@ -113,6 +189,7 @@ export async function renderSidebar(filterTerm = '') {
     });
 
     const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
     deleteBtn.className = 'sidebar-btn sidebar-btn-delete';
     deleteBtn.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>Excluir';

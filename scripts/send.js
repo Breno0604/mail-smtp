@@ -101,6 +101,8 @@ export async function sendEmail() {
     }
 
     setSendButtonLabel(btn, 'Enviando...');
+    btn.setAttribute('aria-busy', 'true');
+    btn.classList.add('is-loading');
 
     // Persiste a tentativa antes do fetch: um reload no meio do envio deixa
     // lastAttemptAt, e o próximo envio avisa sobre a possível duplicata.
@@ -221,6 +223,8 @@ export async function sendEmail() {
   } finally {
     isSending = false;
     btn.disabled = false;
+    btn.removeAttribute('aria-busy');
+    btn.classList.remove('is-loading');
     setSendButtonLabel(btn, 'Enviar');
   }
 }

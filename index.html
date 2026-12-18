@@ -2,7 +2,10 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <title>Formulário de Envio</title>
     <meta name="theme-color" content="#2563eb" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -31,13 +34,15 @@
       class="container bg-white rounded-[20px] shadow-sm border border-slate-200/50 w-full max-w-[640px] relative"
     >
       <div
-        class="flex justify-between items-center px-3 pt-3.5 pb-2.5 sticky top-0 z-10 bg-white border-b border-slate-200/50"
+        class="app-header flex justify-between items-center px-3 pt-3.5 pb-2.5 sticky top-0 z-10 bg-white border-b border-slate-200/50"
       >
         <button
           class="hamburger"
           id="hamburger"
+          type="button"
           aria-label="Abrir menu de registros"
           aria-expanded="false"
+          aria-controls="sidebar"
         >
           <svg
             viewBox="0 0 24 24"
@@ -57,6 +62,7 @@
         <button
           class="btn-new-form"
           id="btn-novo-form"
+          type="button"
           title="Novo formulário"
           aria-label="Criar novo formulário"
         >
@@ -197,7 +203,14 @@
             >
             <p class="upload-warning">Mínimo 2 imagens</p>
           </div>
-          <input type="file" id="file-input" accept="image/*" multiple class="hidden" />
+          <input
+            type="file"
+            id="file-input"
+            accept="image/*"
+            multiple
+            class="hidden"
+            aria-label="Selecionar imagens"
+          />
           <div
             class="preview-grid grid grid-cols-4 max-sm:grid-cols-2 gap-2 mt-4"
             id="preview-grid"
@@ -222,7 +235,7 @@
 
       <!-- Send button -->
       <div class="mx-2.5 mt-4 mb-6 text-center">
-        <button class="btn btn-success btn-lg" id="btn-enviar">
+        <button class="btn btn-success btn-lg" id="btn-enviar" type="button">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -240,11 +253,23 @@
       </div>
     </div>
 
-    <div class="sidebar" id="sidebar" role="complementary" aria-label="Registros salvos">
+    <div
+      class="sidebar"
+      id="sidebar"
+      role="complementary"
+      aria-label="Registros salvos"
+      aria-hidden="true"
+      inert
+    >
       <div class="sidebar-inner">
         <div class="sidebar-head">
           <h2 class="sidebar-title">Registros</h2>
-          <button class="sidebar-close" id="sidebar-close" aria-label="Fechar menu de registros">
+          <button
+            class="sidebar-close"
+            id="sidebar-close"
+            type="button"
+            aria-label="Fechar menu de registros"
+          >
             &times;
           </button>
         </div>
@@ -261,7 +286,7 @@
         <div class="sidebar-list" id="sidebar-list"></div>
       </div>
     </div>
-    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -271,13 +296,14 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="dup-modal-title"
+      aria-describedby="dup-modal-body"
     >
       <div class="modal">
         <p class="modal-title" id="dup-modal-title"></p>
         <p class="modal-body" id="dup-modal-body"></p>
         <div class="modal-actions">
-          <button class="btn btn-secondary" id="dup-modal-cancel">Cancelar</button>
-          <button class="btn btn-primary" id="dup-modal-confirm">Reenviar</button>
+          <button class="btn btn-secondary" id="dup-modal-cancel" type="button">Cancelar</button>
+          <button class="btn btn-primary" id="dup-modal-confirm" type="button">Reenviar</button>
         </div>
       </div>
     </div>
@@ -285,8 +311,16 @@
     <div
       class="lightbox-overlay fixed inset-0 z-[1001] flex items-center justify-center hidden"
       id="lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Visualização ampliada"
     >
-      <button class="lightbox-close" id="lightbox-close" aria-label="Fechar visualização ampliada">
+      <button
+        class="lightbox-close"
+        id="lightbox-close"
+        type="button"
+        aria-label="Fechar visualização ampliada"
+      >
         ✕
       </button>
       <img
@@ -323,13 +357,16 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
+      aria-describedby="confirm-modal-text"
     >
       <div class="modal">
         <p class="modal-title" id="confirm-modal-title"></p>
         <p class="modal-body" id="confirm-modal-text"></p>
         <div class="modal-actions">
-          <button class="btn btn-secondary" id="confirm-modal-cancel">Cancelar</button>
-          <button class="btn btn-primary" id="confirm-modal-ok">Confirmar</button>
+          <button class="btn btn-secondary" id="confirm-modal-cancel" type="button">
+            Cancelar
+          </button>
+          <button class="btn btn-primary" id="confirm-modal-ok" type="button">Confirmar</button>
         </div>
       </div>
     </div>
@@ -347,7 +384,7 @@
           O sistema foi atualizado com sucesso. Clique em OK para recarregar.
         </p>
         <div class="modal-actions">
-          <button class="btn btn-primary" id="update-modal-ok">OK</button>
+          <button class="btn btn-primary" id="update-modal-ok" type="button">OK</button>
         </div>
       </div>
     </div>
@@ -358,12 +395,13 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="anexos-modal-title"
+      aria-describedby="anexos-modal-text"
     >
       <div class="modal">
         <p class="modal-title" id="anexos-modal-title">Anexos</p>
         <p class="modal-body" id="anexos-modal-text"></p>
         <div class="modal-actions">
-          <button class="btn btn-primary" id="anexos-modal-close">Fechar</button>
+          <button class="btn btn-primary" id="anexos-modal-close" type="button">Fechar</button>
         </div>
       </div>
     </div>
@@ -374,13 +412,16 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="send-modal-title"
+      aria-describedby="send-modal-text"
     >
       <div class="modal">
         <p class="modal-title" id="send-modal-title">Envio de email</p>
         <p class="modal-body" id="send-modal-text"></p>
         <div class="modal-actions">
-          <button class="btn btn-secondary" id="send-modal-close">Fechar</button>
-          <button class="btn btn-primary hidden" id="send-modal-new">Novo registro</button>
+          <button class="btn btn-secondary" id="send-modal-close" type="button">Fechar</button>
+          <button class="btn btn-primary hidden" id="send-modal-new" type="button">
+            Novo registro
+          </button>
         </div>
       </div>
     </div>

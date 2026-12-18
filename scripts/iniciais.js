@@ -141,7 +141,10 @@ function createCoordinatesGroup(field, label) {
   input.autocomplete = 'off';
   input.className = INPUT_CLASS;
   input.placeholder = '-3.4516,-38.4576';
-  if (field.obrigatorio) input.setAttribute('data-required', '');
+  if (field.obrigatorio) {
+    input.setAttribute('data-required', '');
+    input.setAttribute('aria-required', 'true');
+  }
 
   const refreshBtn = document.createElement('button');
   refreshBtn.type = 'button';
@@ -285,7 +288,10 @@ export function renderIniciais() {
     const input = creator(field);
     input.id = field.nome;
     input.placeholder = FIELD_PLACEHOLDERS[field.nome] ?? field.label;
-    if (field.obrigatorio) input.setAttribute('data-required', '');
+    if (field.obrigatorio) {
+      input.setAttribute('data-required', '');
+      input.setAttribute('aria-required', 'true');
+    }
 
     // tipoOrdem tem getter no DOM que sempre consulta o DOM ao vivo.
     // Não é necessário (nem possível, pois DOM está congelado) reassigná-lo.

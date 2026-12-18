@@ -31,6 +31,7 @@ let resolveActive = null;
 let viewYear = 0;
 let viewMonth = 0;
 let selectedIso = null;
+let previouslyFocused = null;
 
 function formatIsoDate(year, month, day) {
   const mm = String(month + 1).padStart(2, '0');
@@ -49,6 +50,12 @@ function parseIsoDate(value) {
   return valid ? date : null;
 }
 
+function restoreFocus() {
+  const target = previouslyFocused;
+  previouslyFocused = null;
+  if (target && target.isConnected && typeof target.focus === 'function') target.focus();
+}
+
 function settle(result) {
   document.documentElement?.classList.remove(SCROLL_LOCK_CLASS);
   document.body?.classList.remove(SCROLL_LOCK_CLASS);
@@ -58,11 +65,42 @@ function settle(result) {
   activePromise = null;
   document.removeEventListener('keydown', onKeyDown);
   if (overlay) overlay.classList.add('hidden');
+  restoreFocus();
   resolve(result);
 }
 
+function focusableInModal() {
+  if (!overlay) return [];
+  return Array.from(overlay.querySelectorAll('button')).filter(
+    el => !el.disabled && el.tabIndex !== -1
+  );
+}
+
 function onKeyDown(event) {
-  if (event.key === 'Escape') settle(null);
+  if (event.key === 'Escape') {
+    settle(null);
+    return;
+  }
+  if (event.key !== 'Tab' || !overlay || overlay.classList.contains('hidden')) return;
+
+  const focusables = focusableInModal();
+  if (focusables.length === 0) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const current = document.activeElement;
+
+  if (event.shiftKey) {
+    if (current === first || !overlay.contains(current)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (current === last || !overlay.contains(current)) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function updateSelection() {
@@ -197,6 +235,7 @@ export function openDatePicker({ title = 'Data', value = '', now = new Date() } 
   overlay.classList.remove('hidden');
   document.documentElement.classList.add(SCROLL_LOCK_CLASS);
   document.body.classList.add(SCROLL_LOCK_CLASS);
+  previouslyFocused = document.activeElement;
   activePromise = new Promise(resolve => {
     resolveActive = resolve;
   });
