@@ -8,6 +8,7 @@ const {
   buildAlert,
   sendAlert,
   ALLOWED_CODES,
+  isLogOnlyCode,
 } = require('./alerting.cjs');
 
 const throttle = createThrottle();
@@ -40,15 +41,21 @@ exports.handler = async event => {
       return { statusCode: 202, body: '' };
     }
 
-    if (!throttle.allow(code)) {
-      log('info', { code: 'ALERT_THROTTLED', alertCode: code });
-      return { statusCode: 202, body: '' };
-    }
-
     const details = extractAlertDetails({
       ...(payload || {}),
       requestId: referenceIdOf(event, payload.requestId),
     });
+
+    if (isLogOnlyCode(code)) {
+      log('error', { code: 'SERVER_ALERT', alertCode: code, ...details });
+      log('info', { code: 'ALERT_EMAIL_SUPPRESSED', alertCode: code, reason: 'log_only' });
+      return { statusCode: 202, body: '' };
+    }
+
+    if (!throttle.allow(code, details)) {
+      log('info', { code: 'ALERT_THROTTLED', alertCode: code });
+      return { statusCode: 202, body: '' };
+    }
     log('error', { code: 'SERVER_ALERT', alertCode: code, ...details });
 
     await sendAlert(buildAlert({ code, origin: 'servidor', details }));

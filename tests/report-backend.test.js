@@ -105,4 +105,60 @@ describe('netlify/functions/report.cjs', () => {
       .find(entry => entry.code === 'CLIENT_ALERT');
     expect(logged.requestId).toBe('req-do-envio');
   });
+
+  it('logs legacy SEND_SLOW and suppresses its email, returning 204', async () => {
+    const res = await handler(
+      event({
+        code: 'SEND_SLOW',
+        requestId: 'req-slow-legado',
+        ms: 7000,
+        action: 'enviando o email',
+      })
+    );
+
+    expect(res.statusCode).toBe(204);
+    const entries = logSpy.mock.calls.map(call => JSON.parse(call[0]));
+    expect(entries).toContainEqual(
+      expect.objectContaining({
+        code: 'CLIENT_ALERT',
+        alertCode: 'SEND_SLOW',
+        requestId: 'req-slow-legado',
+        durMs: 7000,
+      })
+    );
+    expect(entries).toContainEqual(
+      expect.objectContaining({
+        code: 'ALERT_EMAIL_SUPPRESSED',
+        alertCode: 'SEND_SLOW',
+        reason: 'log_only',
+      })
+    );
+    expect(entries.some(entry => entry.code === 'ALERT_SENT')).toBe(false);
+    expect(entries.some(entry => entry.code === 'ALERT_FAILED')).toBe(false);
+    expect(entries.some(entry => entry.code === 'ADMIN_EMAIL_INVALID')).toBe(false);
+  });
+
+  it('suppresses repeated APP_ERROR with same signature but logs a different one', async () => {
+    const first = {
+      code: 'APP_ERROR',
+      errCode: 'InvalidStateError',
+      message: 'The database is closed',
+      requestId: 'req-app-1',
+    };
+    await handler(event(first));
+    await handler(event({ ...first, requestId: 'req-app-2' }));
+    await handler(
+      event({
+        code: 'APP_ERROR',
+        errCode: 'TypeError',
+        message: 'Cannot read properties of undefined',
+        requestId: 'req-app-3',
+      })
+    );
+
+    const appLogs = logSpy.mock.calls
+      .map(call => JSON.parse(call[0]))
+      .filter(entry => entry.code === 'CLIENT_ALERT' && entry.alertCode === 'APP_ERROR');
+    expect(appLogs.map(entry => entry.requestId)).toEqual(['req-app-1', 'req-app-3']);
+  });
 });

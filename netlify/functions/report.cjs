@@ -5,6 +5,7 @@ const {
   extractAlertDetails,
   buildAlert,
   sendAlert,
+  isLogOnlyCode,
 } = require('./alerting.cjs');
 
 const CLIENT_CODES = new Set([
@@ -23,6 +24,8 @@ const CLIENT_CODES = new Set([
   'SW_CACHE_FAILED',
   'RESTORE_ATTACHMENTS_FAILED',
   'APP_ERROR',
+  // Legado: clientes antigos em cache ainda relatam SEND_SLOW. O relato é
+  // aceito para log/telemetria, mas nunca gera e-mail (ver isLogOnlyCode).
   'SEND_SLOW',
 ]);
 
@@ -47,12 +50,19 @@ exports.handler = async event => {
       return { statusCode: 204, body: '' };
     }
 
-    if (!throttle.allow(code)) return { statusCode: 204, body: '' };
-
     const details = extractAlertDetails({
       ...(payload || {}),
       requestId: referenceIdOf(event, payload.requestId),
     });
+
+    if (isLogOnlyCode(code)) {
+      log('error', { code: 'CLIENT_ALERT', alertCode: code, ...details });
+      log('info', { code: 'ALERT_EMAIL_SUPPRESSED', alertCode: code, reason: 'log_only' });
+      return { statusCode: 204, body: '' };
+    }
+
+    if (!throttle.allow(code, details)) return { statusCode: 204, body: '' };
+
     log('error', { code: 'CLIENT_ALERT', alertCode: code, ...details });
 
     await sendAlert(buildAlert({ code, origin: 'cliente', details }));

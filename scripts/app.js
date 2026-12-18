@@ -168,6 +168,36 @@ export async function offerCleanupOldRecords() {
   showToast(`${removable.length} envio(s) removido(s).`, true);
 }
 
+const TEXT_INPUT_TYPES = new Set(['text', 'search', 'tel', 'url', 'email', 'password']);
+
+/**
+ * Somente inputs textuais e textarea aceitam uppercase em tempo real e seleção.
+ * Checkbox/radio/number/date/time/file etc. não têm seleção e não devem ser alterados.
+ */
+function isTextualField(el) {
+  if (el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && TEXT_INPUT_TYPES.has(el.type);
+}
+
+/**
+ * Converte o valor digitado para maiúsculas preservando a posição do cursor.
+ * Não toca em campos não textuais.
+ */
+function uppercaseTextValue(el) {
+  if (!isTextualField(el)) return;
+
+  const start = el.selectionStart;
+  const end = el.selectionEnd;
+  const upperValue = el.value.toUpperCase();
+  if (upperValue === el.value) return;
+
+  el.value = upperValue;
+  const supportsSelection = start !== null && end !== null;
+  if (document.activeElement === el && supportsSelection) {
+    el.setSelectionRange(start, end);
+  }
+}
+
 function initEvents() {
   DOM.btnEnviar.addEventListener('click', sendEmail);
 
@@ -232,32 +262,18 @@ function initEvents() {
   }
 
   function handleFieldChange(e) {
-    if (
-      e.target.tagName !== 'INPUT' &&
-      e.target.tagName !== 'SELECT' &&
-      e.target.tagName !== 'TEXTAREA'
-    )
+    const target = e.target;
+    if (target.tagName !== 'INPUT' && target.tagName !== 'SELECT' && target.tagName !== 'TEXTAREA')
       return;
 
-    // Converte o valor digitado para upperCase em tempo real (input/textarea)
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
-      const start = e.target.selectionStart;
-      const end = e.target.selectionEnd;
-      const upperValue = e.target.value.toUpperCase();
-      if (upperValue !== e.target.value) {
-        e.target.value = upperValue;
-        // Preserva posição do cursor para não atrapalhar digitação
-        if (document.activeElement === e.target) {
-          e.target.setSelectionRange(start, end);
-        }
-      }
-    }
+    // Converte o valor digitado para upperCase em tempo real (apenas campos textuais)
+    uppercaseTextValue(target);
 
-    updateFilledClass(e.target);
-    syncIniciaisField(e.target);
+    updateFilledClass(target);
+    syncIniciaisField(target);
     debouncedSave();
     updateLivePreview();
-    if (e.target.id === 'uc' || e.target.id === 'os') {
+    if (target.id === 'uc' || target.id === 'os') {
       checkInitialPersistence();
     }
   }

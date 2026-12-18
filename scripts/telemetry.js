@@ -17,10 +17,14 @@ export const CLIENT_CODES = new Set([
   'SW_CACHE_FAILED',
   'RESTORE_ATTACHMENTS_FAILED',
   'APP_ERROR',
-  'SEND_SLOW',
 ]);
 
 const DEDUPE_MS = 6 * 60 * 60 * 1000;
+// APP_ERROR é repetitivo (ex.: InvalidStateError): o mesmo erro no mesmo
+// aparelho só volta a alertar após 24h; erros diferentes têm assinatura
+// própria e não são bloqueados por este cooldown.
+const APP_ERROR_DEDUPE_MS = 24 * 60 * 60 * 1000;
+const APP_ERROR_SIGNATURE_MESSAGE_MAX = 120;
 const MAX_PER_SESSION = 3;
 
 let sessionCount = 0;
@@ -44,6 +48,28 @@ function cleanText(value, max) {
     .slice(0, max);
 }
 
+function normalizeForSignature(value) {
+  return cleanText(value, 200).replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function appErrorSignature(errCode, message) {
+  const normalizedMessage = normalizeForSignature(message).slice(
+    0,
+    APP_ERROR_SIGNATURE_MESSAGE_MAX
+  );
+  return `${normalizeForSignature(errCode)}|${normalizedMessage}`;
+}
+
+function dedupeFor(code, errCode, message) {
+  if (code === 'APP_ERROR') {
+    return {
+      key: `telemetry:APP_ERROR:${appErrorSignature(errCode, message)}`,
+      windowMs: APP_ERROR_DEDUPE_MS,
+    };
+  }
+  return { key: `telemetry:${code}`, windowMs: DEDUPE_MS };
+}
+
 function markSent(key, now) {
   try {
     localStorage.setItem(key, String(now));
@@ -58,10 +84,14 @@ export function logClientEvent(code, details = {}) {
     if (typeof fetch !== 'function') return;
     if (sessionCount >= MAX_PER_SESSION) return;
 
+    const action = cleanText(details?.action, 120);
+    const message = cleanText(details?.message, 200);
+    const errCode = cleanText(details?.errCode, 100);
+    const { key, windowMs } = dedupeFor(code, errCode, message);
+
     const now = Date.now();
-    const key = `telemetry:${code}`;
     const lastSent = readLastSent(key);
-    if (lastSent !== null && now - lastSent < DEDUPE_MS) return;
+    if (lastSent !== null && now - lastSent < windowMs) return;
 
     const payload = { code };
     const requestId = cleanText(details?.requestId, 100);
@@ -71,11 +101,8 @@ export function logClientEvent(code, details = {}) {
     }
     if (Number.isFinite(details?.ms)) payload.ms = details.ms;
     if (Number.isFinite(details?.bytes)) payload.bytes = details.bytes;
-    const action = cleanText(details?.action, 120);
     if (action) payload.action = action;
-    const message = cleanText(details?.message, 200);
     if (message) payload.message = message;
-    const errCode = cleanText(details?.errCode, 100);
     if (errCode) payload.errCode = errCode;
 
     const iniciais = state.iniciais || {};

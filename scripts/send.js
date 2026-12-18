@@ -13,7 +13,6 @@ import { fingerprintAttachments } from './utils.js';
 import { logClientEvent } from './telemetry.js';
 
 let isSending = false;
-const SLOW_SEND_MS = 6000;
 
 function redactAttachmentNames(message) {
   return String(message || '').replace(/"[^"]*"/g, '"anexo"');
@@ -119,7 +118,6 @@ export async function sendEmail() {
       }
     }
 
-    const sendStartedAt = Date.now();
     let res;
     try {
       res = await fetch('/api/send', {
@@ -165,10 +163,6 @@ export async function sendEmail() {
     const data = await res.json();
 
     if (res.ok && data.success) {
-      const sendElapsedMs = Date.now() - sendStartedAt;
-      if (sendElapsedMs > SLOW_SEND_MS) {
-        logClientEvent('SEND_SLOW', { ms: sendElapsedMs, action: 'enviando o email' });
-      }
       showSendModal('Email enviado com sucesso!', { offerNew: true });
       if (state.currentUUID) {
         let currentFingerprint = '';

@@ -430,7 +430,7 @@ describe('sendEmail', () => {
     });
   });
 
-  it('should log SEND_SLOW when a successful send takes over 6s', async () => {
+  it('should not log SEND_SLOW when a successful send takes over 6s', async () => {
     let now = 1000;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
     fetch.mockImplementation(() => {
@@ -445,10 +445,8 @@ describe('sendEmail', () => {
     const result = await sendEmail();
 
     expect(result).toBe(true);
-    expect(telemetryMock).toHaveBeenCalledWith('SEND_SLOW', {
-      ms: 7000,
-      action: 'enviando o email',
-    });
+    expect(telemetryMock).not.toHaveBeenCalledWith('SEND_SLOW', expect.anything());
+    expect(telemetryMock.mock.calls.filter(([code]) => code === 'SEND_SLOW')).toEqual([]);
   });
 
   it('should disable button while sending and re-enable after', async () => {
