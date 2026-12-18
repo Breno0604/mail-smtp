@@ -21,7 +21,7 @@ describe('logClientEvent', () => {
     vi.restoreAllMocks();
   });
 
-  it('exposes the expected 16 client codes', async () => {
+  it('exposes the expected 15 client codes without SEND_SLOW', async () => {
     const { CLIENT_CODES } = await import('../scripts/telemetry.js');
     expect([...CLIENT_CODES].sort()).toEqual(
       [
@@ -35,7 +35,6 @@ describe('logClientEvent', () => {
         'RESTORE_FAILED',
         'SEND_ATTEMPT_FAILED',
         'SEND_NETWORK',
-        'SEND_SLOW',
         'SEND_TIMEOUT',
         'SENT_STATUS_FAILED',
         'STARTUP_CLEANUP_FAILED',
@@ -43,6 +42,13 @@ describe('logClientEvent', () => {
         'SW_FAILED',
       ].sort()
     );
+    expect(CLIENT_CODES.has('SEND_SLOW')).toBe(false);
+  });
+
+  it('does not send SEND_SLOW through logClientEvent', () => {
+    logClientEvent('SEND_SLOW', { ms: 7000, action: 'enviando o email' });
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('does not call fetch for code outside allowlist or non-string code', () => {
@@ -147,6 +153,61 @@ describe('logClientEvent', () => {
     vi.setSystemTime(new Date('2026-01-01T06:00:00.001Z'));
     logClientEvent('SW_FAILED');
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('dedupes same APP_ERROR signature for 24h, normalized, and allows again after', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    logClientEvent('APP_ERROR', {
+      errCode: 'InvalidStateError',
+      message: 'The database is closed',
+    });
+    logClientEvent('APP_ERROR', {
+      errCode: 'invalidstateerror',
+      message: '  The   database\nis CLOSED  ',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(new Date('2026-01-01T23:59:59.000Z'));
+    logClientEvent('APP_ERROR', {
+      errCode: 'InvalidStateError',
+      message: 'The database is closed',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(new Date('2026-01-02T00:00:00.001Z'));
+    logClientEvent('APP_ERROR', {
+      errCode: 'InvalidStateError',
+      message: 'The database is closed',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows a different APP_ERROR signature within 24h but blocks the repeated one', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    logClientEvent('APP_ERROR', {
+      errCode: 'InvalidStateError',
+      message: 'The database is closed',
+    });
+    logClientEvent('APP_ERROR', {
+      errCode: 'TypeError',
+      message: 'Cannot read properties of undefined',
+    });
+    logClientEvent('APP_ERROR', {
+      errCode: 'InvalidStateError',
+      message: 'The database is closed',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const secondBody = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(secondBody).toMatchObject({
+      code: 'APP_ERROR',
+      errCode: 'TypeError',
+      message: 'Cannot read properties of undefined',
+    });
   });
 
   it('limits to 3 sends per session', () => {

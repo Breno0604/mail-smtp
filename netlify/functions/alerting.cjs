@@ -7,6 +7,10 @@ const SMTP_TIMEOUTS = { connectionTimeout: 4000, greetingTimeout: 4000, socketTi
 const ALERT_SEND_TIMEOUT_MS = 6000;
 const DISPATCH_TIMEOUT_MS = 1000;
 const CODE_COOLDOWN_MS = 30 * 60 * 1000;
+// APP_ERROR é repetitivo: a mesma assinatura só volta a gerar e-mail após
+// 12h nesta instância; assinaturas diferentes continuam alertando.
+const APP_ERROR_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+const APP_ERROR_SIGNATURE_MESSAGE_MAX = 120;
 const WINDOW_MS = 60 * 60 * 1000;
 const WINDOW_MAX = 5;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -46,6 +50,15 @@ const ALLOWED_CODES = new Set([
   'SEND_SLOW',
   'PAYLOAD_REJECTED',
 ]);
+// Códigos somente-log: reconhecidos para telemetria de clientes antigos em
+// cache, mas nunca geram e-mail. SEND_SLOW é redundante porque o servidor já
+// registra SEND_OK com durMs/smtpMs/bytes/attachments a cada envio concluído.
+// A supressão é aplicada em sendAlert e notifyServerError, além dos handlers.
+const LOG_ONLY_CODES = new Set(['SEND_SLOW']);
+
+function isLogOnlyCode(code) {
+  return LOG_ONLY_CODES.has(code);
+}
 
 function log(level, entry) {
   console.log(JSON.stringify({ level, ts: new Date().toISOString(), ...entry }));
@@ -109,22 +122,43 @@ function adminEmails() {
   }
 }
 
+function normalizeForSignature(value, max) {
+  return cleanOptional(value, max).replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function buildAlertSignature(code, details = {}) {
+  if (code !== 'APP_ERROR') return code;
+  const errCode = normalizeForSignature(details?.errCode, 100);
+  const message = normalizeForSignature(details?.message, 200).slice(
+    0,
+    APP_ERROR_SIGNATURE_MESSAGE_MAX
+  );
+  return `APP_ERROR|${errCode}|${message}`;
+}
+
+function cooldownMsFor(code) {
+  return code === 'APP_ERROR' ? APP_ERROR_COOLDOWN_MS : CODE_COOLDOWN_MS;
+}
+
 function createThrottle(now = Date.now) {
   let windowStart = null;
   let count = 0;
-  const lastByCode = new Map();
+  const lastByKey = new Map();
   return {
-    allow(code) {
+    allow(code, details = {}) {
+      // Defesa central: código somente-log nunca consome a janela nem passa.
+      if (isLogOnlyCode(code)) return false;
       const t = now();
       if (windowStart === null || t - windowStart >= WINDOW_MS) {
         windowStart = t;
         count = 0;
       }
       if (count >= WINDOW_MAX) return false;
-      const last = lastByCode.get(code);
-      if (last !== undefined && t - last < CODE_COOLDOWN_MS) return false;
+      const key = buildAlertSignature(code, details);
+      const last = lastByKey.get(key);
+      if (last !== undefined && t - last < cooldownMsFor(code)) return false;
       count += 1;
-      lastByCode.set(code, t);
+      lastByKey.set(key, t);
       return true;
     },
   };
@@ -239,6 +273,10 @@ function buildAlert({ code, origin, details = {} }) {
 }
 
 async function sendAlert(alert, deps = {}) {
+  if (isLogOnlyCode(alert?.code)) {
+    log('info', { code: 'ALERT_EMAIL_SUPPRESSED', alertCode: alert.code, reason: 'log_only' });
+    return false;
+  }
   const to = adminEmails();
   if (to.length === 0) {
     log('error', { code: 'ADMIN_EMAIL_INVALID' });
@@ -278,6 +316,14 @@ async function sendAlert(alert, deps = {}) {
 }
 
 async function notifyServerError(payload, deps = {}) {
+  if (payload && isLogOnlyCode(payload.code)) {
+    log('info', {
+      code: 'ALERT_EMAIL_SUPPRESSED',
+      alertCode: payload.code,
+      reason: 'log_only',
+    });
+    return false;
+  }
   if (!process.env.URL) return false;
   if (!payload || !ALLOWED_CODES.has(payload.code)) return false;
   let timer;
@@ -321,10 +367,15 @@ module.exports = {
   classifySmtpError,
   adminEmails,
   createThrottle,
+  buildAlertSignature,
+  isLogOnlyCode,
   extractAlertDetails,
   buildAlert,
   sendAlert,
   notifyServerError,
   ALLOWED_CODES,
+  LOG_ONLY_CODES,
+  APP_ERROR_COOLDOWN_MS,
+  CODE_COOLDOWN_MS,
   SMTP_TIMEOUTS,
 };

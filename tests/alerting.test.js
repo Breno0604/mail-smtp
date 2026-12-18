@@ -9,6 +9,8 @@ const {
   createThrottle,
   createTransport,
   extractAlertDetails,
+  isLogOnlyCode,
+  LOG_ONLY_CODES,
   notifyServerError,
   referenceIdOf,
   safeEqual,
@@ -54,6 +56,51 @@ describe('createThrottle', () => {
     expect(throttle.allow('SMTP_EAUTH')).toBe(false);
     now += 60 * 1000;
     expect(throttle.allow('SMTP_EAUTH')).toBe(true);
+  });
+
+  it('blocks same APP_ERROR signature for 12h but allows a different signature', () => {
+    let now = 1000000;
+    const throttle = createThrottle(() => now);
+    const first = { errCode: 'InvalidStateError', message: 'The database is closed' };
+    expect(throttle.allow('APP_ERROR', first)).toBe(true);
+    expect(
+      throttle.allow('APP_ERROR', {
+        errCode: 'invalidstateerror',
+        message: '  The   database\nis CLOSED ',
+      })
+    ).toBe(false);
+    expect(
+      throttle.allow('APP_ERROR', {
+        errCode: 'TypeError',
+        message: 'Cannot read properties of undefined',
+      })
+    ).toBe(true);
+    expect(
+      throttle.allow('APP_ERROR', { errCode: first.errCode, message: 'Another failure' })
+    ).toBe(true);
+
+    now += 11 * 60 * 60 * 1000 + 59 * 60 * 1000;
+    expect(throttle.allow('APP_ERROR', first)).toBe(false);
+
+    now += 60 * 1000 + 1;
+    expect(throttle.allow('APP_ERROR', first)).toBe(true);
+  });
+
+  it('groups APP_ERROR without details under the same empty signature', () => {
+    const throttle = createThrottle(() => 1000000);
+    expect(throttle.allow('APP_ERROR')).toBe(true);
+    expect(throttle.allow('APP_ERROR')).toBe(false);
+    expect(throttle.allow('APP_ERROR', { errCode: 'TypeError' })).toBe(true);
+  });
+
+  it('keeps the 30 minute cooldown for actionable codes', () => {
+    let now = 1000000;
+    const throttle = createThrottle(() => now);
+    expect(throttle.allow('SEND_NETWORK')).toBe(true);
+    now += 29 * 60 * 1000;
+    expect(throttle.allow('SEND_NETWORK')).toBe(false);
+    now += 60 * 1000 + 1;
+    expect(throttle.allow('SEND_NETWORK')).toBe(true);
   });
 
   it('blocks the 6th send within the same hour', () => {
@@ -282,6 +329,31 @@ describe('extractAlertDetails', () => {
 });
 
 describe('sendAlert', () => {
+  it('marks SEND_SLOW as log-only', () => {
+    expect([...LOG_ONLY_CODES]).toEqual(['SEND_SLOW']);
+    expect(isLogOnlyCode('SEND_SLOW')).toBe(true);
+    expect(isLogOnlyCode('APP_ERROR')).toBe(false);
+    expect(isLogOnlyCode('SMTP_EAUTH')).toBe(false);
+  });
+
+  it('refuses log-only SEND_SLOW without calling transport', async () => {
+    const transport = { sendMail: vi.fn().mockResolvedValue({}) };
+    const alert = buildAlert({
+      code: 'SEND_SLOW',
+      origin: 'cliente',
+      details: { durMs: 7000, action: 'enviando o email' },
+    });
+    await expect(sendAlert(alert, { transport })).resolves.toBe(false);
+    expect(transport.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('still sends actionable alerts with fake transport', async () => {
+    const transport = { sendMail: vi.fn().mockResolvedValue({}) };
+    const alert = buildAlert({ code: 'SEND_NETWORK', origin: 'cliente' });
+    await expect(sendAlert(alert, { transport })).resolves.toBe(true);
+    expect(transport.sendMail).toHaveBeenCalledTimes(1);
+  });
+
   it('sends with fake transport and admin email configured', async () => {
     const transport = { sendMail: vi.fn().mockResolvedValue({}) };
     const alert = buildAlert({ code: 'CONFIG', origin: 'servidor' });
@@ -365,6 +437,15 @@ describe('notifyServerError', () => {
     expect(options.method).toBe('POST');
     expect(options.headers['x-alert-key']).toBe('secret-pass');
     expect(JSON.parse(options.body).code).toBe('CONFIG');
+  });
+
+  it('returns false without fetch for log-only SEND_SLOW', async () => {
+    process.env.URL = 'https://example.com';
+    const fetchFn = vi.fn().mockResolvedValue({});
+    await expect(
+      notifyServerError({ code: 'SEND_SLOW', requestId: 'r1', durMs: 7000 }, { fetch: fetchFn })
+    ).resolves.toBe(false);
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it('returns false without fetch for code outside allowlist', async () => {
