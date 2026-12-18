@@ -11,16 +11,16 @@
 ## Stack
 
 - Frontend: vanilla HTML/CSS/JS (ES6 modules), Tailwind CSS (static), no bundler
-- Backend: two Netlify Functions (CommonJS) — `netlify/functions/send.cjs` (Node.js + nodemailer) and `netlify/functions/validate-coordinates.cjs`
-- Persistence: IndexedDB (`mail-mvp` DB, `records` store) + localStorage (UUID only)
-- Tests: Vitest + jsdom, 35 arquivos de teste em `tests/`
+- Backend: Netlify Functions (CommonJS) em `netlify/functions/`: `send.cjs` (envio de e-mail com nodemailer), `validate-coordinates.cjs` (validação de coordenadas), `report.cjs` (relatos de alertas do cliente), `alert-background.cjs` (alertas do servidor), `alerting.cjs` (throttle/envio de alertas) e `alert-messages.cjs` (textos dos alertas)
+- Persistence: IndexedDB (`mail-mvp` DB v3: stores `records` e `attachments`) + localStorage (UUID do registro aberto, rascunho pendente e marcas de deduplicação da telemetria)
+- Tests: Vitest + jsdom, 47 arquivos de teste em `tests/` (931 testes no total)
 - Deploy: merge to `main` → Netlify auto-deploys (`npm install` runs on build)
 
 ## Dev workflow
 
 - **Local server required**: ES6 modules fail on `file://`. Run `npx netlify dev` (starts dev server + function emulator at localhost)
 - **No bundler, no hot reload** — edit files then refresh browser
-- **Test commands**: `npm test` (all), `npx vitest run tests/FILE.test.js` (single)
+- **Test commands**: `npm test` (all), `npx vitest run tests/FILE.test.js` (single). No PowerShell desta máquina, use `npm.cmd`/`npx.cmd` se a política de execução bloquear os scripts `.ps1`.
 - **Email sending is mocked in tests**: `tests/send.test.js` mocks `fetch` and `tests/send-backend.test.js` calls the function handler directly with a mocked nodemailer — no real SMTP in CI.
 - **Test setup** (`tests/setup.js`) mocks canvas, crypto, URL and Image; the real DOM is built per suite by `tests/helpers/dom-fixture.js` (mirrors `index.html`).
 - **Change workflow (mandatory)**: never commit or push directly to `main`. For every change (code, docs, config): create a branch (`git switch -c <name>`), commit, push (`git push -u origin <name>`), open a PR, and merge only after CI (`lint-and-test`) passes. `main` is protected on GitHub (admins included). Netlify auto-deploys after the merge.
@@ -75,46 +75,5 @@
 - **Coordinates are manual by default**: the field sits to the right of `municipio` in the same row (`.linha-municipio-coordenadas`), is editable and starts empty on a new form; stored values are kept when opening a record. The ↻ button requests the current location, asks for confirmation only when replacing an existing value, and never overwrites the field on failure (a toast is shown).
 - **Coordinates format**: exactly `-3.12345678,-38.41567890` (negative latitude with 1 digit, negative longitude with 2, dot decimals up to 8, single comma, no spaces). `formatCoordinateInput()` (`scripts/utils.js`) inserts `-` before the first typed digit and right after the comma, collapses duplicated signs and skips deletion events so backspace/cursor keep working; the decimal dot is still typed by the user, and the format error appears only on blur or on send. Rule lives in `COORDINATES_PATTERN` (`scripts/utils.js`) + `validateCoordinates()` (`scripts/validation.js`) + the server mirror `netlify/functions/validate-coordinates.cjs`. Sent-snapshot comparisons in `persistence.js` are key-order-insensitive so field reordering never marks records as `changed`.
 - **Time fields use an in-app modal**: `hora_inicio`/`hora_fim` are read-only text inputs — clicking or pressing Enter on them opens `openTimePicker()` (`scripts/timepicker.js`), so the native time picker never appears. Empty fields start at the device's current time (rounded to 5 minutes); filled fields load their own value; the field is only updated on "Salvar" (Cancel/Esc/backdrop resolve `null` and keep the previous value).
-
-## graphify
-
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
-
-### Installation
-
-- Installed via `uv tool install "graphifyy[gemini]" --force` — CLI at `%USERPROFILE%\.local\bin\graphify.exe`
-- `%USERPROFILE%\.local\bin` must be in `$env:PATH` for the `graphify` command to be found
-- `GEMINI_API_KEY` is required for semantic extraction (set as Machine-scoped env var for Windows)
-
-### Graph state
-
-- Current graph: **685 nodes, 1,531 edges, 44 communities** (AST-only, Nov 2026). O pipeline semântico completo (`graphify .`) adiciona nós e labels extras.
-- Graph is AST-only on `graphify update .` (no API cost). Full pipeline (`graphify .`) uses Gemini for semantic labels (~$0.04/run).
-
-### Commands
-
-| Command                                   | Purpose                                             |
-| ----------------------------------------- | --------------------------------------------------- |
-| `graphify query "<question>"`             | Answer codebase questions (BFS traversal)           |
-| `graphify query "<question>" --dfs`       | Trace a specific path                               |
-| `graphify path "<conceptA>" "<conceptB>"` | Shortest path between two concepts                  |
-| `graphify explain "<concept>"`            | Explain a node in natural language                  |
-| `graphify update .`                       | Incremental re-extraction (AST-only, free)          |
-| `graphify .`                              | Full pipeline (AST + Gemini semantic, costs tokens) |
-
-### Updating the graph
-
-- **Always use the CLI** (`graphify update .`) to update the graph — never run Python scripts directly via `graphify.extract` or similar modules.
-- Running graphify Python modules directly fails on Windows because `multiprocessing` requires `freeze_support()` in the main module. The CLI handles this correctly.
-- `graphify update .` does AST-only extraction (no API cost), backs up previous semantic results, and merges automatically.
-- For full semantic update (docs/papers/images), use `/graphify --update` inside the AI assistant — the skill handles subagent dispatch for LLM extraction.
-
-### Rules
-
-- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path` and `graphify explain` for focused exploration. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- Prefix graphify commands with `$env:PATH = "$env:USERPROFILE\.local\bin;$env:PATH";` in PowerShell sessions where graphify is not found.
-- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
-- **Never run graphify Python modules directly** (e.g. `from graphify.extract import extract`). Always use the CLI (`graphify update .`, `graphify query "..."`, etc.). Direct Python invocation breaks on Windows due to multiprocessing spawn issues.
+- **Alertas operacionais** (`telemetry.js`, `send.js`, `alerting.cjs`, `report.cjs`, `alert-background.cjs`): `SEND_SLOW` é somente-log (nunca envia e-mail; o cliente novo nem o envia, e o backend só aceita o código legado para registro). `APP_ERROR` é agrupado por assinatura (`errCode` + mensagem normalizada com até 120 caracteres): cooldown de 12h no servidor (em memória, por instância) e 24h por assinatura no mesmo aparelho; erros diferentes continuam alertando. Os demais códigos mantêm cooldown de 30 min por código e limite global de 5 alertas por hora. `LOG_ONLY_CODES`/`isLogOnlyCode` são a defesa central contra e-mail de códigos somente-log.
+- **Conversão para maiúsculas** (`app.js`): `handleFieldChange` só aplica uppercase e `setSelectionRange` em `TEXTAREA` e `INPUT` de tipos textuais; checkbox, radio, number, date, time etc. não têm valor alterado nem seleção de texto.
