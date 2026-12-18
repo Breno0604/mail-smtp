@@ -33,6 +33,7 @@ import { updateFilledClass, updateAllFilledClasses } from './filled-state.js';
 import { initStickyHeaders } from './sticky-headers.js';
 import { logClientEvent } from './telemetry.js';
 import { readPendingDraft } from './pending-draft.js';
+import { lockPortraitOrientation } from './orientation.js';
 
 window.addEventListener('error', event => {
   if (event?.message || event?.error) {
@@ -314,6 +315,7 @@ function initEvents() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  lockPortraitOrientation();
   cacheDOM();
   initSidebarFilter();
 
