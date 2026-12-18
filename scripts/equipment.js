@@ -154,12 +154,16 @@ function showField(tipo, equipKey) {
   wrapper.className = 'mb-4';
   wrapper.setAttribute('data-equip', equipKey);
 
+  const inputId = `equip-${tipo}-${equipKey}`;
+
   const label = document.createElement('label');
   label.className = 'block font-semibold text-[13px] text-slate-600 mb-1'; // block label (acima do campo)
+  label.htmlFor = inputId;
   label.textContent = equip.label;
 
   const input = document.createElement('input');
   input.type = 'number';
+  input.id = inputId;
   input.setAttribute('data-tipo', tipo);
   input.setAttribute('data-equip', equipKey);
   input.className = INPUT_CLASS;

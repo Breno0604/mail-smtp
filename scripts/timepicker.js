@@ -191,28 +191,65 @@ function createUI() {
 function ensureUI() {
   // O modal some se o body for recriado (testes); recria quando desconectado.
   if (!ui || !ui.overlay.isConnected) {
-    active = null;
+    if (active) {
+      document.removeEventListener('keydown', onKeyDown);
+      active = null;
+    }
     ui = createUI();
   }
   return ui;
 }
 
+function focusableInModal(overlay) {
+  return Array.from(overlay.querySelectorAll('button, [tabindex]')).filter(
+    el => !el.disabled && el.tabIndex !== -1
+  );
+}
+
+function onKeyDown(event) {
+  if (!active) return;
+  if (event.key === 'Escape') {
+    close(null);
+    return;
+  }
+  if (event.key !== 'Tab') return;
+
+  const overlay = active.ui.overlay;
+  if (overlay.classList.contains('hidden')) return;
+  const focusables = focusableInModal(overlay);
+  if (focusables.length === 0) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const current = document.activeElement;
+
+  if (event.shiftKey) {
+    if (current === first || !overlay.contains(current)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (current === last || !overlay.contains(current)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 function close(result) {
   if (!active) return;
-  const { ui: current, resolve } = active;
+  const { ui: current, resolve, opener } = active;
   active = null;
 
+  document.removeEventListener('keydown', onKeyDown);
   current.overlay.classList.add('hidden');
   current.saveBtn.onclick = null;
   current.cancelBtn.onclick = null;
   current.overlay.onclick = null;
 
+  if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
   resolve(result);
 }
-
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && active) close(null);
-});
 
 /**
  * Abre o seletor e resolve com "HH:MM" ao salvar, ou null ao cancelar.
@@ -223,6 +260,7 @@ export function openTimePicker({ title = 'Horário', value = '', now = new Date(
   if (active) return Promise.resolve(null);
 
   const { hour, minute } = splitTime(value, now);
+  const opener = document.activeElement;
 
   current.title.textContent = title;
   // Visível antes de posicionar as rodas: com o modal escondido não há layout
@@ -232,7 +270,8 @@ export function openTimePicker({ title = 'Horário', value = '', now = new Date(
   current.minuteWheel.load(buildMinutes(minute), minute);
 
   return new Promise(resolve => {
-    active = { ui: current, resolve };
+    active = { ui: current, resolve, opener };
+    document.addEventListener('keydown', onKeyDown);
 
     current.saveBtn.onclick = () =>
       close(formatTime(current.hourWheel.value, current.minuteWheel.value));

@@ -1,6 +1,10 @@
 const DEFAULT_TOP_OFFSET = 69;
 
 function getTopOffset() {
+  const header = document.querySelector('.app-header');
+  const headerHeight = header?.getBoundingClientRect?.().height;
+  if (Number.isFinite(headerHeight) && headerHeight > 0) return headerHeight;
+
   const raw = window
     .getComputedStyle(document.documentElement)
     .getPropertyValue('--app-header-height');

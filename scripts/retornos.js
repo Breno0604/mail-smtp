@@ -56,6 +56,7 @@ export function renderRetorno() {
       input.id = field.nome;
       input.placeholder = field.label;
       input.setAttribute('data-required', '');
+      input.setAttribute('aria-required', 'true');
 
       addBlurValidation(input);
       input.addEventListener('input', () => {
