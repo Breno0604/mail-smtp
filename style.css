@@ -956,7 +956,9 @@ body {
   justify-content: center;
   flex-direction: column;
 }
-@media (orientation: landscape) and (max-height: 500px) {
+/* Só bloqueia em paisagem real; evita falso positivo quando o teclado do celular
+   reduz a altura do viewport em modo retrato (largura estreita). */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 500px) {
   .orientation-overlay {
     display: flex;
   }

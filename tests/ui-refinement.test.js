@@ -38,14 +38,22 @@ afterEach(() => {
 });
 
 describe('UI refinement — index.html estático', () => {
-  it('viewport cobre largura, notch e resize de teclado', () => {
+  it('viewport cobre largura e notch sem resize de conteúdo pelo teclado', () => {
     const doc = staticDocument();
     const meta = doc.querySelector('meta[name="viewport"]');
     expect(meta).toBeTruthy();
     const content = meta.getAttribute('content') || '';
     expect(content).toContain('width=device-width');
     expect(content).toContain('viewport-fit=cover');
-    expect(content).toContain('interactive-widget=resizes-content');
+    // resizes-content encolhe o layout com o teclado e pode virar orientation: landscape
+    expect(content).not.toContain('interactive-widget=resizes-content');
+  });
+
+  it('overlay de orientação só aparece em largura real de paisagem', () => {
+    const css = fs.readFileSync(path.join(root, 'style.css'), 'utf-8').replace(/\s+/g, ' ');
+    expect(css).toMatch(
+      /@media \(orientation: landscape\) and \(max-height: 500px\) and \(min-width: 500px\) \{ \.orientation-overlay \{/
+    );
   });
 
   it('todo controle visível tem label associado', () => {
