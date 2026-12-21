@@ -21,3 +21,4 @@
 *.ttf binary
 *.mp4 binary
 *.zip binary
+graphify-out/graph.json merge=graphify
