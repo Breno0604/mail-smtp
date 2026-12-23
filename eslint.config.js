@@ -7,6 +7,7 @@ export default [
       'tailwind.css',
       'dist/',
       'node_modules/',
+      'scripts/vendor/',
       'graphify-out/',
       'coverage/',
       '.opencode/',
