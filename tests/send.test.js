@@ -17,6 +17,9 @@ const {
   checkDuplicateMock,
   compressMock,
   getTotalAttachmentBytesMock,
+  prepareSendAttachmentsMock,
+  saveStateMock,
+  enqueuePersistenceMock,
   updateStatusMock,
   markAttemptMock,
   clearAttemptMock,
@@ -33,6 +36,9 @@ const {
   getTotalAttachmentBytesMock: vi.fn(attachments =>
     Math.ceil(attachments.reduce((n, a) => n + (a.content?.length || 0), 0) * (3 / 4))
   ),
+  prepareSendAttachmentsMock: vi.fn(() => Promise.resolve({ payload: [], replacements: [] })),
+  saveStateMock: vi.fn(() => Promise.resolve()),
+  enqueuePersistenceMock: vi.fn(task => Promise.resolve().then(task)),
   updateStatusMock: vi.fn(() => Promise.resolve()),
   markAttemptMock: vi.fn(() => Promise.resolve()),
   clearAttemptMock: vi.fn(() => Promise.resolve()),
@@ -59,6 +65,15 @@ vi.mock('../scripts/duplicate.js', () => ({
 vi.mock('../scripts/compress.js', () => ({
   compressAttachments: compressMock,
   getTotalAttachmentBytes: getTotalAttachmentBytesMock,
+}));
+
+vi.mock('../scripts/send-attachments.js', () => ({
+  prepareSendAttachments: prepareSendAttachmentsMock,
+}));
+
+vi.mock('../scripts/persistence.js', () => ({
+  saveState: saveStateMock,
+  enqueuePersistence: enqueuePersistenceMock,
 }));
 
 vi.mock('../scripts/ui.js', () => ({
@@ -117,6 +132,12 @@ describe('sendEmail', () => {
     getTotalAttachmentBytesMock.mockImplementation(attachments =>
       Math.ceil(attachments.reduce((n, a) => n + (a.content?.length || 0), 0) * (3 / 4))
     );
+    prepareSendAttachmentsMock.mockImplementation(async files => ({
+      payload: await compressMock(files),
+      replacements: [],
+    }));
+    saveStateMock.mockImplementation(() => Promise.resolve());
+    enqueuePersistenceMock.mockImplementation(task => Promise.resolve().then(task));
     markAttemptMock.mockImplementation(() => Promise.resolve());
     clearAttemptMock.mockImplementation(() => Promise.resolve());
     updateStatusMock.mockImplementation((uuid, sentData, status) =>
@@ -227,7 +248,7 @@ describe('sendEmail', () => {
     expect(collectAllDataMock).toHaveBeenCalled();
   });
 
-  it('should compress attachments before sending', async () => {
+  it('should prepare attachments before sending', async () => {
     state.attachments = [new File(['a'], 'a.jpg', { type: 'image/jpeg' })];
     fetch.mockResolvedValue({
       ok: true,
@@ -237,6 +258,128 @@ describe('sendEmail', () => {
 
     await sendEmail();
     expect(compressMock).toHaveBeenCalledWith(state.attachments);
+    expect(prepareSendAttachmentsMock).toHaveBeenCalledWith(state.attachments, {
+      maxTotalBytes: MAX_TOTAL_SIZE_BYTES,
+      onOptimizingPdf: expect.any(Function),
+    });
+  });
+
+  it('shows Otimizando PDF... during optimization callback and restores label at end', async () => {
+    let resolvePrepare;
+    let capturedOptions;
+    prepareSendAttachmentsMock.mockImplementationOnce((files, options) => {
+      capturedOptions = options;
+      options.onOptimizingPdf();
+      return new Promise(resolve => {
+        resolvePrepare = resolve;
+      });
+    });
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const promise = sendEmail();
+    await vi.waitFor(() => expect(capturedOptions).toBeTruthy());
+    expect(DOM.btnEnviar.querySelector('.btn-label').textContent).toBe('Otimizando PDF...');
+
+    resolvePrepare({ payload: [], replacements: [] });
+    await promise;
+    expect(DOM.btnEnviar.querySelector('.btn-label').textContent).toBe('Enviar');
+  });
+
+  it('shows the PDF budget error modal without marking attempt or sending', async () => {
+    const message =
+      'Não foi possível reduzir os PDFs para caber no limite total de 4 MB. Remova ou reduza: docA.pdf, docB.pdf.';
+    const error = new Error(message);
+    error.name = 'PdfBudgetError';
+    prepareSendAttachmentsMock.mockRejectedValueOnce(error);
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(showSendModalMock).toHaveBeenCalledWith(message);
+    expect(markAttemptMock).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('persists optimized PDFs after a successful send and matches the sent snapshot', async () => {
+    const originalPdf = new File(['old'], 'doc.pdf', { type: 'application/pdf' });
+    const optimizedPdf = new File(['new'], 'doc.pdf', { type: 'application/pdf' });
+    const payload = [
+      { filename: 'doc.pdf', content: 'bmV3', encoding: 'base64', contentType: 'application/pdf' },
+    ];
+    state.attachments = [originalPdf];
+    prepareSendAttachmentsMock.mockResolvedValueOnce({
+      payload,
+      replacements: [{ original: originalPdf, optimized: optimizedPdf }],
+    });
+    compressMock.mockResolvedValueOnce(payload);
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(true);
+    expect(state.attachments).toEqual([optimizedPdf]);
+    expect(updateStatusMock).toHaveBeenCalledWith(
+      'test-uuid-123',
+      expect.objectContaining({
+        snapshot: expect.objectContaining({
+          attachments: fingerprintAttachments(payload),
+        }),
+      }),
+      'sent'
+    );
+    expect(saveStateMock).toHaveBeenCalledTimes(2);
+    expect(saveStateMock.mock.invocationCallOrder[1]).toBeGreaterThan(
+      updateStatusMock.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('does not resurrect a PDF removed during send and marks status changed', async () => {
+    const originalPdf = new File(['old'], 'doc.pdf', { type: 'application/pdf' });
+    const optimizedPdf = new File(['new'], 'doc.pdf', { type: 'application/pdf' });
+    const payload = [
+      { filename: 'doc.pdf', content: 'bmV3', encoding: 'base64', contentType: 'application/pdf' },
+    ];
+    state.attachments = [originalPdf];
+    prepareSendAttachmentsMock.mockResolvedValueOnce({
+      payload,
+      replacements: [{ original: originalPdf, optimized: optimizedPdf }],
+    });
+    let resolveFetch;
+    fetch.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveFetch = resolve;
+        })
+    );
+
+    const promise = sendEmail();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    state.attachments = [];
+    resolveFetch({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+    await promise;
+
+    expect(state.attachments).toEqual([]);
+    expect(updateStatusMock).toHaveBeenCalledWith(
+      'test-uuid-123',
+      expect.objectContaining({
+        snapshot: expect.objectContaining({
+          attachments: fingerprintAttachments(payload),
+        }),
+      }),
+      'changed'
+    );
   });
 
   it('should update record status on success', async () => {
