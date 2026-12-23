@@ -34,6 +34,7 @@ import { initStickyHeaders } from './sticky-headers.js';
 import { logClientEvent } from './telemetry.js';
 import { readPendingDraft } from './pending-draft.js';
 import { lockPortraitOrientation } from './orientation.js';
+import { scheduleSendWarmup } from './send-warmup.js';
 
 window.addEventListener('error', event => {
   if (event?.message || event?.error) {
@@ -334,6 +335,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderPreviews();
   updateLivePreview();
   updateAllFilledClasses();
+  scheduleSendWarmup();
 
   // Retoma o último registro aberto em vez de começar um formulário vazio.
   await restoreLastRecord();

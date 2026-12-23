@@ -7,6 +7,11 @@ import { getAllRecords, deleteRecord, saveDraft } from '../scripts/db.js';
 import * as dbModule from '../scripts/db.js';
 import { checkInitialPersistence, restoreLastRecord } from '../scripts/app.js';
 import { renderIniciais } from '../scripts/iniciais.js';
+import { scheduleSendWarmup } from '../scripts/send-warmup.js';
+
+vi.mock('../scripts/send-warmup.js', () => ({
+  scheduleSendWarmup: vi.fn(),
+}));
 
 describe('checkInitialPersistence', () => {
   beforeEach(() => {
@@ -197,6 +202,7 @@ describe('coordenadas — sem captura automática ao iniciar', () => {
     await new Promise(r => setTimeout(r, 50));
 
     expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(scheduleSendWarmup).toHaveBeenCalled();
     delete navigator.geolocation;
   });
 

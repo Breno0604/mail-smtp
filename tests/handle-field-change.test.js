@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 
 const telemetryMock = vi.hoisted(() => vi.fn());
 vi.mock('../scripts/telemetry.js', () => ({ logClientEvent: telemetryMock }));
+vi.mock('../scripts/send-warmup.js', () => ({ scheduleSendWarmup: vi.fn() }));
 
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { state, createDefaultEquipamentos } from '../scripts/state.js';

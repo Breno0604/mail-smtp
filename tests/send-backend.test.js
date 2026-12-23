@@ -180,4 +180,15 @@ describe('netlify/functions/send.cjs', () => {
     expect(first.options.maxConnections).toBe(1);
     expect(first.options.maxMessages).toBe(100);
   });
+
+  it.skipIf(!handler)('aquece a função sem enviar email quando warm=1', async () => {
+    const res = await handler({
+      httpMethod: 'GET',
+      queryStringParameters: { warm: '1' },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.status).toBe('ok');
+    expect(body.warm).toBe(true);
+  });
 });
