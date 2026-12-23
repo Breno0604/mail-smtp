@@ -89,6 +89,7 @@ describe('service worker — estratégia de cache', () => {
         '/scripts/pdf-render.js',
         '/scripts/pdf-compress.js',
         '/scripts/send-attachments.js',
+        '/scripts/send-warmup.js',
       ])
     );
     expect(assets).not.toEqual(

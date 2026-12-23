@@ -25,10 +25,19 @@ exports.handler = async event => {
   const requestId = referenceIdOf(event);
 
   if (event.httpMethod === 'GET') {
+    const warm = event?.queryStringParameters?.warm === '1';
+    if (warm) {
+      try {
+        getSendTransport();
+      } catch {
+        // aquecimento é opcional e nunca deve falhar a resposta de saúde
+      }
+    }
     return {
       statusCode: 200,
       body: JSON.stringify({
         status: 'ok',
+        ...(warm ? { warm: true } : {}),
         timestamp: new Date().toISOString(),
       }),
     };
