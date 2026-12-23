@@ -6,6 +6,7 @@ import vm from 'node:vm';
 function loadServiceWorker({ cachedResponse = null, networkResponse } = {}) {
   const code = fs.readFileSync(path.resolve(__dirname, '../sw.js'), 'utf-8');
   let fetchHandler = null;
+  let installHandler = null;
   const fetchMock = vi.fn(async () => networkResponse);
 
   const cacheMock = {
@@ -22,6 +23,7 @@ function loadServiceWorker({ cachedResponse = null, networkResponse } = {}) {
   const selfMock = {
     addEventListener: vi.fn((type, handler) => {
       if (type === 'fetch') fetchHandler = handler;
+      if (type === 'install') installHandler = handler;
     }),
     skipWaiting: vi.fn(async () => {}),
     clients: { claim: vi.fn(async () => {}) },
@@ -38,7 +40,13 @@ function loadServiceWorker({ cachedResponse = null, networkResponse } = {}) {
   vm.createContext(context);
   vm.runInContext(code, context);
 
-  return { fetchHandler, fetchMock, cachesMock, cacheMock };
+  const runInstall = async () => {
+    let promise;
+    installHandler({ waitUntil: p => (promise = p) });
+    await promise;
+  };
+
+  return { fetchHandler, fetchMock, cachesMock, cacheMock, runInstall };
 }
 
 describe('service worker — estratégia de cache', () => {
@@ -69,5 +77,25 @@ describe('service worker — estratégia de cache', () => {
     expect(fetchMock).toHaveBeenCalledWith(request);
     expect(result).toBe(networkResponse);
     expect(cachesMock.match).not.toHaveBeenCalled();
+  });
+
+  it('pré-cacheia módulos de PDF e bibliotecas locais existentes', async () => {
+    const { runInstall, cacheMock } = loadServiceWorker();
+    await runInstall();
+    const assets = cacheMock.addAll.mock.calls[0][0];
+    expect(assets).toEqual(
+      expect.arrayContaining([
+        '/scripts/attachment-types.js',
+        '/scripts/pdf-render.js',
+        '/scripts/pdf-compress.js',
+        '/scripts/send-attachments.js',
+        '/scripts/vendor/pdfjs/pdf.min.mjs',
+        '/scripts/vendor/pdfjs/pdf.worker.min.mjs',
+        '/scripts/vendor/pdf-lib/pdf-lib.esm.min.js',
+      ])
+    );
+    for (const asset of assets.filter(a => a.startsWith('/scripts/'))) {
+      expect(fs.existsSync(path.resolve(__dirname, '..', asset.slice(1)))).toBe(true);
+    }
   });
 });
