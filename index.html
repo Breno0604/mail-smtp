@@ -176,7 +176,7 @@
           <div
             class="file-upload-area"
             id="file-upload-area"
-            aria-label="Selecionar imagens"
+            aria-label="Selecionar imagens ou PDFs"
             role="button"
             tabindex="0"
           >
@@ -194,19 +194,21 @@
                 />
               </svg>
             </span>
-            <span class="text-sm text-slate-600 font-semibold">Clique para selecionar imagens</span>
+            <span class="text-sm text-slate-600 font-semibold"
+              >Clique para selecionar imagens ou PDFs</span
+            >
             <span class="file-count block mt-1.5 text-xs font-medium" id="file-count"
               >0 / 12 (mín. 2)</span
             >
-            <p class="upload-warning">Mínimo 2 imagens</p>
+            <p class="upload-warning">Mínimo 2 anexos (imagens ou PDFs)</p>
           </div>
           <input
             type="file"
             id="file-input"
-            accept="image/*"
+            accept="image/*,application/pdf,.pdf"
             multiple
             class="hidden"
-            aria-label="Selecionar imagens"
+            aria-label="Selecionar imagens ou PDFs"
           />
           <div
             class="preview-grid grid grid-cols-4 max-sm:grid-cols-2 gap-2 mt-4"
@@ -326,6 +328,8 @@
         alt="Preview ampliado"
         class="max-w-[90vw] max-h-[90vh] rounded-[10px] shadow-2xl"
       />
+      <p class="lightbox-pdf-status hidden" id="lightbox-pdf-status" aria-live="polite"></p>
+      <div class="lightbox-pdf hidden" id="lightbox-pdf"></div>
     </div>
 
     <div class="orientation-overlay" id="orientation-overlay">

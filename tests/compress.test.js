@@ -192,7 +192,14 @@ describe('compressAttachments', () => {
     expect(result).toHaveLength(1);
     expect(result[0].filename).toBe('doc.pdf');
     expect(result[0].encoding).toBe('base64');
+    expect(result[0].contentType).toBe('application/pdf');
     expect(result[0].content).toBe('base64_doc.pdf');
+  });
+
+  it('usa application/pdf como contentType de PDF sem MIME', async () => {
+    const file = new File([new Uint8Array(16)], 'documento.pdf', { type: '' });
+    const result = await compressAttachments([file]);
+    expect(result[0].contentType).toBe('application/pdf');
   });
 
   it('should skip compression for small image file <= SKIP_SIZE', async () => {
@@ -201,6 +208,7 @@ describe('compressAttachments', () => {
     expect(result).toHaveLength(1);
     expect(result[0].filename).toBe('small.jpg');
     expect(result[0].encoding).toBe('base64');
+    expect(result[0].contentType).toBe('image/jpeg');
     expect(result[0].content).toBe('base64_small.jpg');
   });
 

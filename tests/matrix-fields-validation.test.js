@@ -369,13 +369,17 @@ describe('matrix fields/validation', () => {
     expect(document.getElementById('error-msg').textContent).toContain('big.jpg');
   });
 
-  it('T16 handleFileChange aceita só imagens e limita a 12 anexos', () => {
+  it('T16 handleFileChange aceita imagens e PDFs, rejeita outros tipos e limita a 12 anexos', () => {
     state.attachments = [];
     handleFileChange(
-      filesEvent([smallFile('foto.jpg'), new File(['texto'], 'nota.txt', { type: 'text/plain' })])
+      filesEvent([
+        smallFile('foto.jpg'),
+        new File(['pdf'], 'doc.pdf', { type: 'application/pdf' }),
+        new File(['texto'], 'nota.txt', { type: 'text/plain' }),
+      ])
     );
-    expect(state.attachments).toHaveLength(1);
-    expect(state.attachments[0].name).toBe('foto.jpg');
+    expect(state.attachments).toHaveLength(2);
+    expect(state.attachments.map(f => f.name)).toEqual(['foto.jpg', 'doc.pdf']);
     expect(document.getElementById('error-msg').textContent).toContain('ignorado');
 
     state.attachments = [];

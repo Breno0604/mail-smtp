@@ -86,10 +86,11 @@ export function createTestDOM(opts = {}) {
       <section class="sec-card" id="sec-anexos">
         <div class="sec-head"><span class="sec-num">4</span> Anexos</div>
         <div class="sec-body">
-          <div id="file-upload-area" aria-label="Selecionar imagens">
+          <div id="file-upload-area" aria-label="Selecionar imagens ou PDFs" role="button" tabindex="0">
             <span id="file-count">0 / 12</span>
+            <p class="upload-warning">Mínimo 2 anexos (imagens ou PDFs)</p>
           </div>
-          <input type="file" id="file-input" multiple>
+          <input type="file" id="file-input" accept="image/*,application/pdf,.pdf" multiple>
           <div id="preview-grid"></div>
         </div>
       </section>
@@ -128,6 +129,8 @@ export function createTestDOM(opts = {}) {
     <div class="lightbox-overlay hidden" id="lightbox">
       <button id="lightbox-close" aria-label="Fechar">✕</button>
       <img id="lightbox-img" src="" alt="Preview">
+      <p class="lightbox-pdf-status hidden" id="lightbox-pdf-status" aria-live="polite"></p>
+      <div class="lightbox-pdf hidden" id="lightbox-pdf"></div>
     </div>
 
     <div class="orientation-overlay" id="orientation-overlay">

@@ -4,6 +4,7 @@ import { updateRecordStatus, markSendAttempt, clearSendAttempt } from './db.js';
 import { showSendModal, showConfirm } from './ui.js';
 import { checkDuplicate } from './duplicate.js';
 import { compressAttachments, getTotalAttachmentBytes } from './compress.js';
+import { prepareSendAttachments } from './send-attachments.js';
 import { MAX_TOTAL_SIZE_MB, MAX_TOTAL_SIZE_BYTES } from './limits.js';
 import { validateAll, validateCoordinates } from './validation.js';
 import { collectAllData } from './collectors.js';
@@ -74,9 +75,19 @@ export async function sendEmail() {
       })
     );
 
+    const originalAttachments = state.attachments.slice();
+    let prepared;
     let attachments;
     try {
-      attachments = await compressAttachments(state.attachments);
+      prepared = await prepareSendAttachments(originalAttachments, {
+        maxTotalBytes: MAX_TOTAL_SIZE_BYTES,
+        onOptimizingPdf: () => {
+          setSendButtonLabel(btn, 'Otimizando PDF...');
+          btn.setAttribute('aria-busy', 'true');
+          btn.classList.add('is-loading');
+        },
+      });
+      attachments = prepared.payload;
     } catch (err) {
       console.error('[send] compress error:', err);
       logClientEvent('COMPRESS_FAILED', {
@@ -165,6 +176,10 @@ export async function sendEmail() {
     if (res.ok && data.success) {
       showSendModal('Email enviado com sucesso!', { offerNew: true });
       if (state.currentUUID) {
+        for (const { original, optimized } of prepared.replacements) {
+          const index = state.attachments.indexOf(original);
+          if (index !== -1) state.attachments[index] = optimized;
+        }
         let currentFingerprint = '';
         if (state.attachments.length > 0) {
           try {
@@ -196,6 +211,9 @@ export async function sendEmail() {
           if (updated) {
             state.status = updated.status;
             state._lastSeenUpdatedAt = updated.updatedAt;
+          }
+          if (prepared.replacements.length > 0) {
+            await saveState();
           }
         } catch (err) {
           console.warn('[send] Falha ao persistir status sent:', err);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v262';
+const CACHE_NAME = 'retorno-v268';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/scripts/app.js',
+  '/scripts/attachment-types.js',
   '/scripts/attachments.js',
   '/scripts/collectors.js',
   '/scripts/compress.js',
@@ -23,12 +24,15 @@ const STATIC_ASSETS = [
   '/scripts/iniciais.js',
   '/scripts/limits.js',
   '/scripts/orientation.js',
+  '/scripts/pdf-compress.js',
+  '/scripts/pdf-render.js',
   '/scripts/pending-draft.js',
   '/scripts/persistence.js',
   '/scripts/reset.js',
   '/scripts/restore.js',
   '/scripts/data/retorno-templates.js',
   '/scripts/retornos.js',
+  '/scripts/send-attachments.js',
   '/scripts/send.js',
   '/scripts/sidebar.js',
   '/scripts/state.js',
@@ -40,6 +44,9 @@ const STATIC_ASSETS = [
   '/scripts/uuid.js',
   '/scripts/utils.js',
   '/scripts/validation.js',
+  '/scripts/vendor/pdfjs/pdf.min.mjs',
+  '/scripts/vendor/pdfjs/pdf.worker.min.mjs',
+  '/scripts/vendor/pdf-lib/pdf-lib.esm.min.js',
 ];
 
 self.addEventListener('install', event => {
