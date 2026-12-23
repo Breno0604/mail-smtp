@@ -414,6 +414,16 @@ describe('createTransport', () => {
     expect(transport.options.greetingTimeout).toBe(4000);
     expect(transport.options.socketTimeout).toBe(8000);
   });
+
+  it('aceita opções extras como pool de conexões', () => {
+    process.env.SMTP_HOST = 'smtp.example.com';
+    process.env.SMTP_PORT = '465';
+    const transport = createTransport({ pool: true, maxConnections: 1, maxMessages: 100 });
+    expect(transport.options.pool).toBe(true);
+    expect(transport.options.maxConnections).toBe(1);
+    expect(transport.options.maxMessages).toBe(100);
+    expect(transport.options.connectionTimeout).toBe(4000);
+  });
 });
 
 describe('notifyServerError', () => {

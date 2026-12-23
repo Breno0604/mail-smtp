@@ -170,4 +170,14 @@ describe('netlify/functions/send.cjs', () => {
       expect(serverRejects).toBe(!isValidCoordinates(value));
     });
   });
+
+  it('reutiliza um transporte SMTP com pool entre envios', () => {
+    const { getSendTransport } = require('../netlify/functions/smtp-transport.cjs');
+    const first = getSendTransport();
+    const second = getSendTransport();
+    expect(second).toBe(first);
+    expect(first.options.pool).toBe(true);
+    expect(first.options.maxConnections).toBe(1);
+    expect(first.options.maxMessages).toBe(100);
+  });
 });
