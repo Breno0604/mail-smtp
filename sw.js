@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v268';
+const CACHE_NAME = 'retorno-v269';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -44,9 +44,6 @@ const STATIC_ASSETS = [
   '/scripts/uuid.js',
   '/scripts/utils.js',
   '/scripts/validation.js',
-  '/scripts/vendor/pdfjs/pdf.min.mjs',
-  '/scripts/vendor/pdfjs/pdf.worker.min.mjs',
-  '/scripts/vendor/pdf-lib/pdf-lib.esm.min.js',
 ];
 
 self.addEventListener('install', event => {

@@ -79,7 +79,7 @@ describe('service worker — estratégia de cache', () => {
     expect(cachesMock.match).not.toHaveBeenCalled();
   });
 
-  it('pré-cacheia módulos de PDF e bibliotecas locais existentes', async () => {
+  it('pré-cacheia os módulos novos sem baixar as bibliotecas de PDF no install', async () => {
     const { runInstall, cacheMock } = loadServiceWorker();
     await runInstall();
     const assets = cacheMock.addAll.mock.calls[0][0];
@@ -89,6 +89,10 @@ describe('service worker — estratégia de cache', () => {
         '/scripts/pdf-render.js',
         '/scripts/pdf-compress.js',
         '/scripts/send-attachments.js',
+      ])
+    );
+    expect(assets).not.toEqual(
+      expect.arrayContaining([
         '/scripts/vendor/pdfjs/pdf.min.mjs',
         '/scripts/vendor/pdfjs/pdf.worker.min.mjs',
         '/scripts/vendor/pdf-lib/pdf-lib.esm.min.js',
@@ -97,5 +101,35 @@ describe('service worker — estratégia de cache', () => {
     for (const asset of assets.filter(a => a.startsWith('/scripts/'))) {
       expect(fs.existsSync(path.resolve(__dirname, '..', asset.slice(1)))).toBe(true);
     }
+  });
+
+  it('cacheia as bibliotecas de PDF sob demanda quando são carregadas online', async () => {
+    const networkResponse = {
+      status: 200,
+      type: 'basic',
+      clone() {
+        return this;
+      },
+    };
+    const { fetchHandler, fetchMock, cacheMock } = loadServiceWorker({ networkResponse });
+
+    for (const file of [
+      '/scripts/vendor/pdfjs/pdf.min.mjs',
+      '/scripts/vendor/pdfjs/pdf.worker.min.mjs',
+      '/scripts/vendor/pdf-lib/pdf-lib.esm.min.js',
+    ]) {
+      const request = {
+        url: `https://app.example${file}`,
+        method: 'GET',
+        mode: 'no-cors',
+        destination: file.includes('worker') ? 'worker' : 'script',
+      };
+      let responsePromise;
+      fetchHandler({ request, respondWith: p => (responsePromise = p) });
+      const result = await responsePromise;
+      expect(result).toBe(networkResponse);
+      expect(fetchMock).toHaveBeenCalledWith(request);
+    }
+    await vi.waitFor(() => expect(cacheMock.put).toHaveBeenCalledTimes(3));
   });
 });
