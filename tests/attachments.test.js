@@ -12,11 +12,30 @@ import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 import { state } from '../scripts/state.js';
 
+const { renderThumbnailMock, openPdfViewerMock, viewerCloseMock } = vi.hoisted(() => ({
+  renderThumbnailMock: vi.fn(),
+  openPdfViewerMock: vi.fn(),
+  viewerCloseMock: vi.fn(() => Promise.resolve()),
+}));
+
+vi.mock('../scripts/pdf-render.js', () => ({
+  renderPdfThumbnail: renderThumbnailMock,
+  openPdfViewer: openPdfViewerMock,
+}));
+
 describe('attachments', () => {
   beforeEach(() => {
     createTestDOM();
     state.attachments = [];
     state.equipamentos = [];
+    renderThumbnailMock.mockReset();
+    renderThumbnailMock.mockResolvedValue('data:image/jpeg;base64,thumb');
+    viewerCloseMock.mockClear();
+    openPdfViewerMock.mockReset();
+    openPdfViewerMock.mockReturnValue({
+      ready: Promise.resolve(),
+      close: viewerCloseMock,
+    });
   });
 
   describe('handleUploadClick', () => {
@@ -111,11 +130,23 @@ describe('attachments', () => {
       expect(DOM.fileInput.value).toBe('');
     });
 
-    it('should reject non-image files', () => {
-      const file = createFile('test.pdf', 100, 'application/pdf');
+    it('should reject non-image and non-pdf files', () => {
+      const file = createFile('nota.txt', 100, 'text/plain');
       const event = createFileEvent([file]);
       handleFileChange(event);
       expect(state.attachments).toHaveLength(0);
+      expect(document.getElementById('error-msg').textContent).toContain(
+        'apenas imagens e PDFs são permitidos'
+      );
+    });
+
+    it('should accept PDF files counting in the same limit', () => {
+      const image = createFile('foto.jpg', 100, 'image/jpeg');
+      const pdf = createFile('doc.pdf', 100, 'application/pdf');
+      handleFileChange(createFileEvent([image, pdf]));
+      expect(state.attachments).toHaveLength(2);
+      expect(state.attachments[1].name).toBe('doc.pdf');
+      expect(DOM.fileCount.textContent).toBe('2 / 12');
     });
   });
 
@@ -191,6 +222,102 @@ describe('attachments', () => {
       const item = DOM.previewGrid.querySelector('.preview-item');
       item.click();
       expect(DOM.lightbox.classList.contains('hidden')).toBe(false);
+      expect(DOM.lightboxImg.classList.contains('hidden')).toBe(false);
+      expect(openPdfViewerMock).not.toHaveBeenCalled();
+    });
+
+    it('renders PDF preview with badge, thumbnail and fallback on failure', async () => {
+      const pdf = new File(['pdf'], 'doc.pdf', { type: 'application/pdf' });
+      state.attachments.push(pdf);
+      renderPreviews();
+
+      const item = DOM.previewGrid.querySelector('.preview-item');
+      expect(item.querySelector('.preview-badge').textContent).toBe('PDF');
+      expect(item.querySelector('.preview-pdf-fallback')).toBeTruthy();
+      expect(renderThumbnailMock).toHaveBeenCalledWith(pdf);
+
+      await vi.waitFor(() => {
+        const img = DOM.previewGrid.querySelector('.preview-pdf-image');
+        expect(img.getAttribute('src')).toBe('data:image/jpeg;base64,thumb');
+        expect(img.classList.contains('hidden')).toBe(false);
+      });
+      expect(
+        DOM.previewGrid.querySelector('.preview-pdf-fallback').classList.contains('hidden')
+      ).toBe(true);
+
+      renderThumbnailMock.mockRejectedValueOnce(new Error('corrompido'));
+      const broken = new File(['quebrado'], 'broken.pdf', { type: 'application/pdf' });
+      state.attachments = [broken];
+      renderPreviews();
+      await vi.waitFor(() => expect(renderThumbnailMock).toHaveBeenCalledWith(broken));
+      await Promise.resolve();
+      expect(DOM.previewGrid.querySelector('.preview-pdf-fallback')).toBeTruthy();
+    });
+
+    it('ignores stale PDF thumbnails after removal/re-render', async () => {
+      let resolveThumbnail;
+      renderThumbnailMock.mockReturnValueOnce(
+        new Promise(resolve => {
+          resolveThumbnail = resolve;
+        })
+      );
+      const pdf = new File(['pdf'], 'doc.pdf', { type: 'application/pdf' });
+      state.attachments.push(pdf);
+      renderPreviews();
+
+      state.attachments = [];
+      renderPreviews();
+      resolveThumbnail('data:image/jpeg;base64,atrasada');
+      await Promise.resolve();
+      expect(DOM.previewGrid.querySelector('.preview-pdf-image')).toBeNull();
+      expect(DOM.previewGrid.querySelectorAll('.preview-item')).toHaveLength(0);
+    });
+
+    it('opens PDF in viewer with loading status and cleans up on close', async () => {
+      let resolveReady;
+      openPdfViewerMock.mockReturnValueOnce({
+        ready: new Promise(resolve => {
+          resolveReady = resolve;
+        }),
+        close: viewerCloseMock,
+      });
+      const pdf = new File(['pdf'], 'doc.pdf', { type: 'application/pdf' });
+      state.attachments.push(pdf);
+      renderPreviews();
+      DOM.previewGrid.querySelector('.preview-item').click();
+
+      expect(DOM.lightbox.classList.contains('hidden')).toBe(false);
+      expect(DOM.lightboxImg.classList.contains('hidden')).toBe(true);
+      expect(DOM.lightboxPdf.classList.contains('hidden')).toBe(false);
+      expect(DOM.lightboxPdfStatus.textContent).toBe('Carregando PDF...');
+      expect(DOM.lightboxPdfStatus.classList.contains('hidden')).toBe(false);
+      expect(openPdfViewerMock).toHaveBeenCalledWith(pdf, DOM.lightboxPdf, { maxWidth: 1400 });
+
+      resolveReady();
+      await vi.waitFor(() => expect(DOM.lightboxPdfStatus.classList.contains('hidden')).toBe(true));
+
+      closeLightbox();
+      expect(viewerCloseMock).toHaveBeenCalledOnce();
+      expect(DOM.lightboxPdf.childElementCount).toBe(0);
+      expect(DOM.lightboxPdf.classList.contains('hidden')).toBe(true);
+      expect(DOM.lightboxImg.classList.contains('hidden')).toBe(false);
+      expect(DOM.lightbox.classList.contains('hidden')).toBe(true);
+    });
+
+    it('shows an error status when the PDF viewer fails', async () => {
+      openPdfViewerMock.mockReturnValueOnce({
+        ready: Promise.reject(new Error('protegido')),
+        close: viewerCloseMock,
+      });
+      const pdf = new File(['pdf'], 'protegido.pdf', { type: 'application/pdf' });
+      state.attachments.push(pdf);
+      renderPreviews();
+      DOM.previewGrid.querySelector('.preview-item').click();
+
+      await vi.waitFor(() =>
+        expect(DOM.lightboxPdfStatus.textContent).toBe('Não foi possível exibir o PDF.')
+      );
+      expect(DOM.lightboxPdfStatus.classList.contains('hidden')).toBe(false);
     });
   });
 
@@ -223,6 +350,8 @@ describe('attachments', () => {
       DOM.lightbox.classList.remove('hidden');
       closeLightbox();
       expect(DOM.lightbox.classList.contains('hidden')).toBe(true);
+      expect(DOM.lightboxPdf.classList.contains('hidden')).toBe(true);
+      expect(DOM.lightboxImg.classList.contains('hidden')).toBe(false);
     });
 
     it('should not throw if lightbox already hidden', () => {

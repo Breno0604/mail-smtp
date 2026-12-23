@@ -78,6 +78,8 @@ export function cacheDOM() {
   fresh.dupModalConfirm = document.getElementById('dup-modal-confirm');
   fresh.lightbox = document.getElementById('lightbox');
   fresh.lightboxImg = document.getElementById('lightbox-img');
+  fresh.lightboxPdf = document.getElementById('lightbox-pdf');
+  fresh.lightboxPdfStatus = document.getElementById('lightbox-pdf-status');
   fresh.lightboxClose = document.getElementById('lightbox-close');
   fresh.confirmModal = document.getElementById('confirm-modal');
   fresh.confirmModalTitle = document.getElementById('confirm-modal-title');
