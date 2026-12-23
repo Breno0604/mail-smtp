@@ -1,4 +1,5 @@
 import { MAX_SIZE, SKIP_SIZE, MAX_IMAGE_DIMENSION, toBase64, loadImage } from './utils.js';
+import { attachmentContentType } from './attachment-types.js';
 
 const JPEG_QUALITIES = [0.85, 0.8, 0.75, 0.7];
 const FALLBACK_QUALITY = 0.75;
@@ -30,6 +31,7 @@ export async function compressAttachments(files) {
       filename: compressed.name,
       content: await toBase64(compressed),
       encoding: 'base64',
+      contentType: attachmentContentType(compressed),
     });
   }
 
