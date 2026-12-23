@@ -85,7 +85,7 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(left, right);
 }
 
-function createTransport() {
+function createTransport(options = {}) {
   const port = parseInt(process.env.SMTP_PORT || '465', 10);
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST,
@@ -97,6 +97,7 @@ function createTransport() {
     },
     tls: { rejectUnauthorized: false },
     ...SMTP_TIMEOUTS,
+    ...options,
   });
 }
 

@@ -1,11 +1,11 @@
 const {
   log,
   referenceIdOf,
-  createTransport,
   classifySmtpError,
   extractAlertDetails,
   notifyServerError,
 } = require('./alerting.cjs');
+const { getSendTransport } = require('./smtp-transport.cjs');
 
 async function reportFailure({
   level,
@@ -199,7 +199,7 @@ exports.handler = async event => {
       }
     }
 
-    const transporter = createTransport();
+    const transporter = getSendTransport();
 
     const mailOptions = {
       from: SMTP_FROM,
