@@ -1,9 +1,21 @@
 const DEFAULT_THUMBNAIL_WIDTH = 360;
 const DEFAULT_VIEWER_MAX_WIDTH = 1400;
 const MAX_VIEWER_SCALE = 3;
+// Limite conservador de canvas para celulares (pixels e maior lado).
+const MAX_CANVAS_PIXELS = 12_000_000;
+const MAX_CANVAS_DIMENSION = 8192;
 
 let pdfjsPromise = null;
 const thumbnailCache = new WeakMap();
+const containerOwners = new WeakMap();
+
+function fitCanvasScale(baseViewport, desiredScale) {
+  const width = Math.max(1, baseViewport.width);
+  const height = Math.max(1, baseViewport.height);
+  const maxBySide = MAX_CANVAS_DIMENSION / Math.max(width, height);
+  const maxByArea = Math.sqrt(MAX_CANVAS_PIXELS / (width * height));
+  return Math.min(desiredScale, maxBySide, maxByArea);
+}
 
 async function loadPdfJs() {
   if (!pdfjsPromise) {
@@ -90,7 +102,7 @@ async function createThumbnail(file, maxWidth) {
     loadingTask = opened.loadingTask;
     const page = await opened.pdf.getPage(1);
     const base = page.getViewport({ scale: 1 });
-    const scale = maxWidth / base.width;
+    const scale = fitCanvasScale(base, maxWidth / base.width);
     const viewport = page.getViewport({ scale });
     const canvas = createCanvas(viewport.width, viewport.height);
     const ctx = requireContext(canvas);
@@ -114,7 +126,16 @@ export function renderPdfThumbnail(file, { maxWidth = DEFAULT_THUMBNAIL_WIDTH } 
 }
 
 export function openPdfViewer(file, container, { maxWidth = DEFAULT_VIEWER_MAX_WIDTH } = {}) {
-  if (container) container.textContent = '';
+  const containerToken = Symbol('pdfViewer');
+  if (container) {
+    containerOwners.set(container, containerToken);
+    container.textContent = '';
+  }
+  const clearOwnedContainer = () => {
+    if (container && containerOwners.get(container) === containerToken) {
+      container.textContent = '';
+    }
+  };
 
   let cancelled = false;
   let loadingTask = null;
@@ -141,7 +162,7 @@ export function openPdfViewer(file, container, { maxWidth = DEFAULT_VIEWER_MAX_W
       const task = loadingTask;
       loadingTask = null;
       await destroyLoadingTask(task);
-      if (container) container.textContent = '';
+      clearOwnedContainer();
     })();
     return closePromise;
   };
@@ -150,7 +171,7 @@ export function openPdfViewer(file, container, { maxWidth = DEFAULT_VIEWER_MAX_W
     const task = loadingTask;
     loadingTask = null;
     await destroyLoadingTask(task);
-    if (container) container.textContent = '';
+    clearOwnedContainer();
     resolveReady();
   };
 
@@ -176,7 +197,7 @@ export function openPdfViewer(file, container, { maxWidth = DEFAULT_VIEWER_MAX_W
         const page = await pdf.getPage(pageNumber);
         if (cancelled) return finishCancelled();
         const base = page.getViewport({ scale: 1 });
-        const scale = Math.min(MAX_VIEWER_SCALE, Math.max(1, maxWidth / base.width));
+        const scale = fitCanvasScale(base, Math.min(MAX_VIEWER_SCALE, maxWidth / base.width));
         const viewport = page.getViewport({ scale });
         const canvas = createCanvas(viewport.width, viewport.height);
         canvas.className = 'pdf-page-canvas';
@@ -224,7 +245,7 @@ export async function rasterizePdfPages(file, { maxWidth, quality } = {}) {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const base = page.getViewport({ scale: 1 });
-      const scale = maxWidth / base.width;
+      const scale = fitCanvasScale(base, maxWidth / base.width);
       const viewport = page.getViewport({ scale });
       const canvas = createCanvas(viewport.width, viewport.height);
       const ctx = requireContext(canvas);

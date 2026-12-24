@@ -121,6 +121,99 @@ describe('pdf-render', () => {
     expect(loadingTask.destroy).toHaveBeenCalledOnce();
   });
 
+  it('não apaga as páginas do visualizador novo quando o fechamento do anterior termina depois', async () => {
+    let finishDestroy;
+    const destroyA = vi.fn(
+      () =>
+        new Promise(resolve => {
+          finishDestroy = resolve;
+        })
+    );
+    getDocumentMock.mockReturnValueOnce({
+      promise: Promise.resolve({
+        numPages: 1,
+        getPage: vi.fn(async () => makePage()),
+      }),
+      destroy: destroyA,
+    });
+    makePdf({ pages: 1 });
+    const container = document.createElement('div');
+
+    const viewerA = openPdfViewer(makeFile('primeiro.pdf'), container);
+    await viewerA.ready;
+    const closingA = viewerA.close();
+
+    const viewerB = openPdfViewer(makeFile('segundo.pdf'), container);
+    await viewerB.ready;
+    finishDestroy();
+    await closingA;
+
+    expect(container.querySelectorAll('canvas.pdf-page-canvas')).toHaveLength(1);
+    expect(container.childElementCount).toBe(1);
+  });
+
+  it('reduz páginas mais largas que o limite do visualizador', async () => {
+    const widePage = {
+      getViewport: vi.fn(({ scale }) => ({ width: 3000 * scale, height: 2000 * scale })),
+      render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+    };
+    makePdf({ pages: 1, page: widePage });
+    const container = document.createElement('div');
+
+    const viewer = openPdfViewer(makeFile('larga.pdf'), container, { maxWidth: 1400 });
+    await viewer.ready;
+
+    const canvas = container.querySelector('canvas.pdf-page-canvas');
+    expect(canvas.width).toBe(1400);
+    expect(canvas.height).toBe(933);
+  });
+
+  it('limita o canvas do visualizador em páginas muito compridas', async () => {
+    const tallPage = {
+      getViewport: vi.fn(({ scale }) => ({ width: 600 * scale, height: 20000 * scale })),
+      render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+    };
+    makePdf({ pages: 1, page: tallPage });
+    const container = document.createElement('div');
+
+    const viewer = openPdfViewer(makeFile('comprida.pdf'), container);
+    await viewer.ready;
+
+    const canvas = container.querySelector('canvas.pdf-page-canvas');
+    expect(canvas.height).toBe(8192);
+    expect(canvas.width * canvas.height).toBeLessThanOrEqual(12_000_000);
+  });
+
+  it('limita a miniatura de página muito comprida', async () => {
+    const tallPage = {
+      getViewport: vi.fn(({ scale }) => ({ width: 600 * scale, height: 100000 * scale })),
+      render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+    };
+    makePdf({ pages: 1, page: tallPage });
+
+    await renderPdfThumbnail(makeFile('alta.pdf'));
+
+    const { viewport } = tallPage.render.mock.calls[0][0];
+    expect(viewport.height).toBe(8192);
+    expect(viewport.width * viewport.height).toBeLessThanOrEqual(12_000_000);
+  });
+
+  it('limita o canvas da rasterização em páginas muito compridas', async () => {
+    const tallPage = {
+      getViewport: vi.fn(({ scale }) => ({ width: 600 * scale, height: 20000 * scale })),
+      render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+    };
+    makePdf({ pages: 1, page: tallPage });
+
+    const pages = await rasterizePdfPages(makeFile('comprida.pdf'), {
+      maxWidth: 1240,
+      quality: 0.8,
+    });
+
+    expect(pages[0].height).toBe(8192);
+    expect(pages[0].width * pages[0].height).toBeLessThanOrEqual(12_000_000);
+  });
+
   it('cancela renderização em andamento ao fechar sem rejeitar ready', async () => {
     let rejectRender;
     const cancel = vi.fn(() => {
