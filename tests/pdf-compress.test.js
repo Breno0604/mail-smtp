@@ -86,6 +86,29 @@ describe('pdf-compress', () => {
     expect(result).toBe(file);
   });
 
+  it('rejeita resultado maior que o original mesmo cabendo no alvo e tenta o próximo degrau', async () => {
+    const file = makeFile('quase.pdf', 1000);
+    const sizes = [1001, 900, 1200, 1300];
+    const result = await optimizePdf(file, {
+      maxBytes: 1001,
+      rasterize: vi.fn(async () => []),
+      buildPdf: vi.fn(async () => bytesOf(sizes.shift())),
+    });
+    expect(result).not.toBe(file);
+    expect(result.size).toBe(900);
+  });
+
+  it('mantém o original quando todos os degraus cabem no alvo mas não são menores que ele', async () => {
+    const file = makeFile('maior.pdf', 1000);
+    const sizes = [1001, 1000, 1002, 1003];
+    const result = await optimizePdf(file, {
+      maxBytes: 1200,
+      rasterize: vi.fn(async () => []),
+      buildPdf: vi.fn(async () => bytesOf(sizes.shift())),
+    });
+    expect(result).toBe(file);
+  });
+
   it('devolve o menor resultado menor que o original quando nenhum atinge o alvo', async () => {
     const file = makeFile('grande.pdf', 10000);
     const sizes = [9000, 7000, 8000, 8500];

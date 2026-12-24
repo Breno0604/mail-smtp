@@ -47,7 +47,8 @@ export async function prepareSendAttachments(files, options = {}) {
 
     const excess = total - maxTotalBytes;
     const currentBytes = getTotalAttachmentBytes([current[index]]);
-    const targetBytes = Math.max(1, currentBytes - excess);
+    // O total em base64 arredonda até 2 bytes para cima; a folga evita estourar o limite no alvo.
+    const targetBytes = Math.max(1, currentBytes - excess - 2);
     const optimized = await optimizePdf(file, { maxBytes: targetBytes });
     if (optimized === file) continue;
 

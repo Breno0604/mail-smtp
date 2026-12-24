@@ -92,7 +92,7 @@ describe('prepareSendAttachments', () => {
 
     expect(onOptimizingPdf).toHaveBeenCalledTimes(1);
     expect(optimizePdfMock).toHaveBeenCalledTimes(1);
-    expect(optimizePdfMock).toHaveBeenCalledWith(pdfA, { maxBytes: 400 });
+    expect(optimizePdfMock).toHaveBeenCalledWith(pdfA, { maxBytes: 398 });
     expect(result.payload).toEqual([
       payloadEntry(image),
       payloadEntry(optimizedA),
@@ -114,13 +114,26 @@ describe('prepareSendAttachments', () => {
       maxTotalBytes: 1000,
     });
 
-    expect(optimizePdfMock).toHaveBeenNthCalledWith(1, pdfA, { maxBytes: 100 });
-    expect(optimizePdfMock).toHaveBeenNthCalledWith(2, pdfB, { maxBytes: 250 });
+    expect(optimizePdfMock).toHaveBeenNthCalledWith(1, pdfA, { maxBytes: 98 });
+    expect(optimizePdfMock).toHaveBeenNthCalledWith(2, pdfB, { maxBytes: 248 });
     expect(result.replacements).toEqual([
       { original: pdfA, optimized: optimizedA },
       { original: pdfB, optimized: optimizedB },
     ]);
     expect(result.payload.map(e => e.filename)).toEqual(['foto.jpg', 'docA.pdf', 'docB.pdf']);
+  });
+
+  it('reserva a folga de arredondamento do base64 para não estourar o limite no alvo', async () => {
+    const pdf = makeFile('doc.pdf', 1000, 'application/pdf');
+    optimizePdfMock.mockImplementationOnce(async (file, { maxBytes }) =>
+      makeFile(file.name, maxBytes, 'application/pdf')
+    );
+
+    const result = await prepareSendAttachments([pdf], { maxTotalBytes: 1001 });
+
+    expect(optimizePdfMock).toHaveBeenCalledWith(pdf, { maxBytes: 999 });
+    expect(result.replacements).toHaveLength(1);
+    expect(result.payload[0].content).toHaveLength(Math.ceil(999 / 3) * 4);
   });
 
   it('lança PdfBudgetError com os nomes na ordem original quando não cabe', async () => {
@@ -136,8 +149,8 @@ describe('prepareSendAttachments', () => {
       message:
         'Não foi possível reduzir os PDFs para caber no limite total de 4 MB. Remova ou reduza: docA.pdf, docB.pdf.',
     });
-    expect(optimizePdfMock).toHaveBeenNthCalledWith(1, pdfA, { maxBytes: 400 });
-    expect(optimizePdfMock).toHaveBeenNthCalledWith(2, pdfB, { maxBytes: 100 });
+    expect(optimizePdfMock).toHaveBeenNthCalledWith(1, pdfA, { maxBytes: 398 });
+    expect(optimizePdfMock).toHaveBeenNthCalledWith(2, pdfB, { maxBytes: 98 });
   });
 
   it('não tenta otimizar quando somente os não-PDFs já estouram o limite', async () => {

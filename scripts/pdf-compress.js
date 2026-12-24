@@ -38,7 +38,7 @@ async function runOptimization(file, maxBytes, rasterize, buildPdf) {
     if (bytes.byteLength < file.size && (!best || bytes.byteLength < best.byteLength)) {
       best = bytes;
     }
-    if (bytes.byteLength <= maxBytes) {
+    if (bytes.byteLength < file.size && bytes.byteLength <= maxBytes) {
       return new File([bytes], file.name, { type: 'application/pdf' });
     }
   }
