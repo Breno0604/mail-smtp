@@ -229,6 +229,7 @@ describe('equipment', () => {
 
       const conjInput = document.querySelector('#campos-instalados [data-equip="conjunto"] input');
       expect(conjInput.value).toBe('222');
+      expect(conjInput.classList.contains('is-filled')).toBe(true);
     });
   });
 

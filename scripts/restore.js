@@ -93,59 +93,68 @@ export async function applyRecord(record) {
 
   state.attachments = restoredAttachments;
 
-  // ── Render Início ───────────────────────────────────────────────────────
-  renderIniciais();
+  // Suprime a transição dos labels enquanto os valores restaurados são aplicados.
+  const root = document.documentElement;
+  root.classList.add('is-restoring');
+  try {
+    // ── Render Início ─────────────────────────────────────────────────────
+    renderIniciais();
 
-  // Re-attach tipo-ordem listener (renderIniciais recria o elemento)
-  if (DOM.tipoOrdem) {
-    DOM.tipoOrdem.addEventListener('change', handleTipoChange);
+    // Re-attach tipo-ordem listener (renderIniciais recria o elemento)
+    if (DOM.tipoOrdem) {
+      DOM.tipoOrdem.addEventListener('change', handleTipoChange);
+    }
+
+    if (record.tipoOrdem && DOM.tipoOrdem) {
+      ensureSelectOption(DOM.tipoOrdem, record.tipoOrdem);
+      DOM.tipoOrdem.value = record.tipoOrdem;
+    }
+
+    if (record.iniciais) {
+      iniciaisFields.forEach(field => {
+        const el = document.getElementById(field.nome);
+        const val = record.iniciais[field.nome];
+        if (el && val != null && val !== '') {
+          ensureSelectOption(el, val);
+          el.value = val;
+        }
+      });
+    }
+
+    // ── Render Retorno ────────────────────────────────────────────────────
+    if (record.tipoOrdem) {
+      renderRetorno();
+      setRetornoData(record.retorno);
+      collectRetorno();
+    }
+
+    // ── Render Equipamentos ───────────────────────────────────────────────
+    renderEquipamentos();
+
+    // Restore control select values and show/hide sections
+    // (State is already correct from record, just sync DOM visibility)
+    if (state.equipamentos.instaladoEquip === 'SIM') {
+      DOM.instaladoEquip.value = 'SIM';
+      DOM.secEquipInstalados.classList.remove('hidden');
+    } else {
+      DOM.instaladoEquip.value = state.equipamentos.instaladoEquip || '';
+      DOM.secEquipInstalados.classList.add('hidden');
+    }
+
+    if (state.equipamentos.retiradoEquip === 'SIM') {
+      DOM.retiradoEquip.value = 'SIM';
+      DOM.secEquipRetirados.classList.remove('hidden');
+    } else {
+      DOM.retiradoEquip.value = state.equipamentos.retiradoEquip || '';
+      DOM.secEquipRetirados.classList.add('hidden');
+    }
+
+    updateAllFilledClasses();
+  } finally {
+    // Força o cálculo dos estilos finais com a transição desligada e reativa.
+    void root.offsetHeight;
+    root.classList.remove('is-restoring');
   }
-
-  if (record.tipoOrdem && DOM.tipoOrdem) {
-    ensureSelectOption(DOM.tipoOrdem, record.tipoOrdem);
-    DOM.tipoOrdem.value = record.tipoOrdem;
-  }
-
-  if (record.iniciais) {
-    iniciaisFields.forEach(field => {
-      const el = document.getElementById(field.nome);
-      const val = record.iniciais[field.nome];
-      if (el && val != null && val !== '') {
-        ensureSelectOption(el, val);
-        el.value = val;
-      }
-    });
-  }
-
-  // ── Render Retorno ──────────────────────────────────────────────────────
-  if (record.tipoOrdem) {
-    renderRetorno();
-    setRetornoData(record.retorno);
-    collectRetorno();
-  }
-
-  // ── Render Equipamentos ─────────────────────────────────────────────────
-  renderEquipamentos();
-
-  // Restore control select values and show/hide sections
-  // (State is already correct from record, just sync DOM visibility)
-  if (state.equipamentos.instaladoEquip === 'SIM') {
-    DOM.instaladoEquip.value = 'SIM';
-    DOM.secEquipInstalados.classList.remove('hidden');
-  } else {
-    DOM.instaladoEquip.value = state.equipamentos.instaladoEquip || '';
-    DOM.secEquipInstalados.classList.add('hidden');
-  }
-
-  if (state.equipamentos.retiradoEquip === 'SIM') {
-    DOM.retiradoEquip.value = 'SIM';
-    DOM.secEquipRetirados.classList.remove('hidden');
-  } else {
-    DOM.retiradoEquip.value = state.equipamentos.retiradoEquip || '';
-    DOM.secEquipRetirados.classList.add('hidden');
-  }
-
-  updateAllFilledClasses();
 
   // ── Render Anexos ───────────────────────────────────────────────────────
   renderPreviews();

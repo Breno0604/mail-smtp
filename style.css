@@ -1365,7 +1365,7 @@ textarea::placeholder {
   color: var(--color-text-placeholder) !important;
 }
 /* Select vazio mostra o rótulo flutuante dentro do campo, não "Selecione". */
-select:not(.is-filled) {
+.sec-card select:not(.is-filled) {
   color: transparent !important;
   font-weight: 500 !important;
 }
@@ -1440,7 +1440,6 @@ input[type='date']:not(.is-filled) {
 
 /* Data, início e fim: mesma linha; data um pouco maior; conteúdo sem sobreposição */
 .sec-body .linha-data input:not([type='checkbox']) {
-  font-size: clamp(13px, 3.6vw, 16px) !important;
   padding-left: clamp(6px, 2vw, var(--space-3)) !important;
   padding-right: clamp(24px, 7vw, 32px) !important;
   background-position: right clamp(4px, 1.5vw, var(--space-2)) center;
@@ -1468,26 +1467,37 @@ input[type='date']:not(.is-filled) {
   z-index: 1;
   display: block;
   box-sizing: border-box;
-  padding: 0 6px;
+  /* Alinha o texto do label ao texto do campo mantendo a caixa fora do canto arredondado. */
+  padding: 0 6px 0 max(0px, calc(clamp(6px, 2vw, var(--space-3)) - 8px));
   margin: 0;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1;
   color: var(--color-text-placeholder);
   background-color: transparent;
   pointer-events: none;
+  text-overflow: ellipsis;
   white-space: nowrap;
   transition:
     top 0.2s ease,
     transform 0.2s ease,
     font-size 0.2s ease,
-    color 0.2s ease,
-    background-color 0.2s ease;
+    color 0.2s ease;
 }
 
-/* Data/início/fim usam fonte fluida; acompanha o centro real do input. */
-.sec-body .linha-data .floating-label {
-  top: calc(12px + clamp(9.75px, 2.7vw, 12px));
+/* Reserva espaço para ícones/sufixos à direita e para o botão de coordenadas. */
+.sec-card .date-input-wrap .floating-label,
+.sec-card .time-input + .floating-label {
+  max-width: calc(100% - 36px);
+}
+.sec-card select + .floating-label {
+  max-width: calc(100% - 44px);
+}
+.sec-card .coord-input-wrap .floating-label {
+  max-width: calc(100% - 56px);
+  padding-left: max(0px, calc(clamp(4px, 2vw, var(--space-3)) - 8px));
 }
 
 /* Textarea: em repouso o rótulo acompanha a primeira linha, perto do topo interno. */
@@ -1513,7 +1523,11 @@ input[type='date']:not(.is-filled) {
   transform: translateY(-50%);
   font-size: 0.75rem;
   color: var(--color-text-secondary);
-  background-color: var(--color-surface);
+  /* Máscara cobre a borda de 2px até a base interna (~67% dos 12px do label). */
+  background-image: linear-gradient(var(--color-surface), var(--color-surface));
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-size: 100% 67%;
 }
 
 .sec-card input:focus + .floating-label,
@@ -1528,6 +1542,11 @@ input[type='date']:not(.is-filled) {
 .sec-card select.error + .floating-label,
 .sec-card textarea.error + .floating-label {
   color: var(--color-danger-strong);
+}
+
+/* Restauração de registro: labels recebem os valores sem animar em lote. */
+.is-restoring .floating-label {
+  transition: none !important;
 }
 
 /* Preview do email em negrito (seção Revisão) */
@@ -1718,7 +1737,6 @@ h3 {
 .sec-card .coord-input-wrap input {
   padding-left: clamp(4px, 2vw, var(--space-3)) !important;
   padding-right: 40px !important;
-  font-size: clamp(12px, 3.7vw, 16px) !important;
 }
 .sec-card .coord-input-wrap input::placeholder {
   font-size: clamp(9.5px, 3vw, 14px);

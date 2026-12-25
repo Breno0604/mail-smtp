@@ -104,6 +104,7 @@ describe('restore', () => {
     it('should set iniciaisValido to true', () => {
       applyRecord(sampleRecord);
       expect(state.iniciaisValido).toBe(true);
+      expect(document.documentElement.classList.contains('is-restoring')).toBe(false);
     });
 
     it('should restore equipamentos', () => {

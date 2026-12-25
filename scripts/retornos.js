@@ -160,6 +160,7 @@ export function setRetornoData(data) {
     if (el) {
       ensureSelectOption(el, value);
       el.value = value;
+      updateFilledClass(el);
     }
   });
 

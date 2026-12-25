@@ -2,6 +2,7 @@ import { state } from './state.js';
 import { debouncedSave } from './persistence.js';
 import { INPUT_CLASS } from './styles.js';
 import { EQUIPMENT_KEYS } from './equipment-keys.js';
+import { updateFilledClass } from './filled-state.js';
 
 /**
  * Render all equipment checkboxes into the DOM
@@ -68,8 +69,9 @@ function restoreFieldStates() {
       const wrapper = document.querySelector(`#campos-${tipo} [data-equip="${key}"]`);
       if (wrapper) {
         const input = wrapper.querySelector('input');
-        if (input && state.equipamentos[tipo][key]) {
-          input.value = state.equipamentos[tipo][key];
+        if (input) {
+          input.value = state.equipamentos[tipo][key] || '';
+          updateFilledClass(input);
         }
       }
     });
@@ -176,6 +178,7 @@ function showField(tipo, equipKey) {
   // Restore value if exists
   if (state.equipamentos[tipo][equipKey]) {
     input.value = state.equipamentos[tipo][equipKey];
+    updateFilledClass(input);
   }
 }
 
