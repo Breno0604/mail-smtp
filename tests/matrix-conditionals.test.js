@@ -220,8 +220,11 @@ describe('matrix conditionals', () => {
     expect(state.retorno['situacao-cliente']).toBe('CORTADO');
     expect(state.retorno.toi).toBe('123');
     expect(document.getElementById('situacao-cliente').value).toBe('CORTADO');
+    expect(document.getElementById('situacao-cliente').classList.contains('is-filled')).toBe(true);
+    expect(document.getElementById('aplicado-toi').classList.contains('is-filled')).toBe(true);
     expectVisible('toi');
     expect(document.getElementById('toi').value).toBe('123');
+    expect(document.getElementById('toi').classList.contains('is-filled')).toBe(true);
 
     DOM.tipoOrdem.value = 'LIGACAO NOVA MEDIA TENSAO';
     handleTipoChange();
