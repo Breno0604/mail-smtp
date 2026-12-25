@@ -37,7 +37,7 @@ export function renderRetorno() {
 
     camposLinha.forEach(field => {
       const group = document.createElement('div');
-      group.className = isMultiCampo ? 'flex-1' : '';
+      group.className = isMultiCampo ? 'field-group flex-1' : 'field-group';
       group.dataset.fieldNome = field.nome;
 
       if (field.condicional) {
@@ -48,13 +48,13 @@ export function renderRetorno() {
 
       const label = document.createElement('label');
       label.setAttribute('for', field.nome);
-      label.className = 'block font-semibold text-[13px] text-slate-600 mb-1';
+      label.className = 'floating-label';
       label.textContent = field.label;
 
       const creator = INPUT_CREATORS[field.tipo] ?? INPUT_CREATORS.text;
       const input = creator(field);
       input.id = field.nome;
-      input.placeholder = field.label;
+      if (input.tagName !== 'SELECT') input.placeholder = ' ';
       input.setAttribute('data-required', '');
       input.setAttribute('aria-required', 'true');
 
@@ -75,8 +75,8 @@ export function renderRetorno() {
       const errorSpan = document.createElement('span');
       errorSpan.className = 'field-error';
 
-      group.appendChild(label);
       group.appendChild(input);
+      group.appendChild(label);
       group.appendChild(errorSpan);
       rowDiv.appendChild(group);
     });

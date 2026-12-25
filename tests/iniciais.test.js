@@ -57,12 +57,14 @@ describe('iniciais', () => {
       const wrap = data.closest('.date-input-wrap');
       expect(wrap).toBeTruthy();
       expect(wrap.children[0]).toBe(data);
-      expect(data.nextElementSibling.classList.contains('field-error')).toBe(true);
+      const label = data.nextElementSibling;
+      expect(label.classList.contains('floating-label')).toBe(true);
+      expect(label.nextElementSibling.classList.contains('field-error')).toBe(true);
       const placeholder = wrap.querySelector('.date-placeholder');
       expect(placeholder).toBeTruthy();
       expect(placeholder.textContent).toBe('dd/mm/aaaa');
       expect(placeholder.getAttribute('aria-hidden')).toBe('true');
-      expect(data.nextElementSibling.nextElementSibling).toBe(placeholder);
+      expect(label.nextElementSibling.nextElementSibling).toBe(placeholder);
     });
 
     it('should create read-only time fields that never open the native picker', () => {
@@ -197,13 +199,15 @@ describe('iniciais', () => {
       });
     });
 
-    it('should create field-error span after each required input', () => {
+    it('should place floating label right after each input and error span after it', () => {
       renderIniciais();
       const requiredFields = iniciaisFields.filter(f => f.obrigatorio);
       requiredFields.forEach(field => {
         const el = document.getElementById(field.nome);
         if (el && field.tipo !== 'coordinates') {
-          const errorSpan = el.nextElementSibling;
+          const label = el.nextElementSibling;
+          expect(label.classList.contains('floating-label')).toBe(true);
+          const errorSpan = label.nextElementSibling;
           expect(errorSpan).toBeTruthy();
           expect(errorSpan.classList.contains('field-error')).toBe(true);
         }
@@ -388,7 +392,7 @@ describe('iniciais', () => {
       expect(input.closest('.coord-input-wrap')).toBe(btn.closest('.coord-input-wrap'));
       expect(btn.parentElement).toBe(input.parentElement);
       expect(label.contains(btn)).toBe(false);
-      expect(label.parentElement.contains(btn)).toBe(false);
+      expect(label.parentElement).toBe(btn.closest('.coord-input-wrap'));
       expect(btn.getAttribute('aria-label')).toBe('Atualizar coordenadas');
       expect(btn.title).toBe('Atualizar coordenadas');
       expect(btn.querySelector('svg')).not.toBeNull();

@@ -269,7 +269,7 @@ describe('retornos', () => {
       aplicadoToi.dispatchEvent(new Event('change'));
 
       const toi = document.getElementById('toi');
-      const toiSpan = toi.nextElementSibling;
+      const toiSpan = toi.parentElement.querySelector('.field-error');
       toi.classList.add('error');
       toiSpan.textContent = 'Campo obrigatório';
       toiSpan.classList.add('show');
@@ -311,7 +311,7 @@ describe('retornos', () => {
       const descricao = document.getElementById('descricao');
       expect(descricao).toBeTruthy();
       expect(descricao.tagName).toBe('TEXTAREA');
-      expect(descricao.placeholder).toBe('Descrição do Serviço');
+      expect(descricao.placeholder).toBe(' ');
     });
 
     it('should collect all visible UC Cortada field values via collectRetorno', () => {

@@ -12,6 +12,8 @@ import { state, createDefaultEquipamentos } from '../scripts/state.js';
 import { renderIniciais } from '../scripts/iniciais.js';
 import { renderRetorno } from '../scripts/retornos.js';
 
+const errorSpanFor = el => el.parentElement.querySelector('.field-error');
+
 describe('validation', () => {
   function setupDOM() {
     createTestDOM();
@@ -219,7 +221,7 @@ describe('validation', () => {
       renderIniciais();
       validateSection(1);
       const lider = document.getElementById('lider');
-      const errorSpan = lider.nextElementSibling;
+      const errorSpan = errorSpanFor(lider);
       expect(errorSpan.classList.contains('field-error')).toBe(true);
       expect(errorSpan.classList.contains('show')).toBe(true);
       expect(errorSpan.textContent).toBe('Campo obrigatório');
@@ -229,7 +231,7 @@ describe('validation', () => {
       fillAllRequiredFields();
       validateSection(1);
       const lider = document.getElementById('lider');
-      const errorSpan = lider.nextElementSibling;
+      const errorSpan = errorSpanFor(lider);
       expect(errorSpan.classList.contains('show')).toBe(false);
     });
 
@@ -243,7 +245,7 @@ describe('validation', () => {
       document.getElementById('data').value = `${year}-${month}-${day}`;
       validateSection(1);
       const dataEl = document.getElementById('data');
-      const errorSpan = dataEl.nextElementSibling;
+      const errorSpan = errorSpanFor(dataEl);
       expect(errorSpan.textContent).toContain('futura');
     });
 
@@ -253,7 +255,7 @@ describe('validation', () => {
       document.getElementById('hora_fim').value = '10:00';
       validateSection(1);
       const horaFim = document.getElementById('hora_fim');
-      const errorSpan = horaFim.nextElementSibling;
+      const errorSpan = errorSpanFor(horaFim);
       expect(errorSpan.textContent).toContain('Hora fim');
     });
 
@@ -263,7 +265,7 @@ describe('validation', () => {
       document.getElementById('hora_fim').value = '01:00';
       validateSection(1);
       const horaFim = document.getElementById('hora_fim');
-      const errorSpan = horaFim.nextElementSibling;
+      const errorSpan = errorSpanFor(horaFim);
       expect(errorSpan.textContent).toBe('');
     });
 
@@ -286,7 +288,7 @@ describe('validation', () => {
       const result = validateSection(1);
       expect(result).toBe(false);
       const ucEl = document.getElementById('uc');
-      const errorSpan = ucEl.nextElementSibling;
+      const errorSpan = errorSpanFor(ucEl);
       expect(errorSpan.textContent).toContain('apenas números');
     });
 
@@ -307,7 +309,7 @@ describe('validation', () => {
       const result = validateSection(1);
       expect(result).toBe(false);
       const ucEl = document.getElementById('uc');
-      const errorSpan = ucEl.nextElementSibling;
+      const errorSpan = errorSpanFor(ucEl);
       expect(errorSpan.textContent).toContain('entre 5 e 10');
     });
 
@@ -328,7 +330,7 @@ describe('validation', () => {
       const result = validateSection(1);
       expect(result).toBe(false);
       const ucEl = document.getElementById('uc');
-      const errorSpan = ucEl.nextElementSibling;
+      const errorSpan = errorSpanFor(ucEl);
       expect(errorSpan.textContent).toContain('entre 5 e 10');
     });
 
@@ -388,7 +390,7 @@ describe('validation', () => {
       const result = validateSection(1);
       expect(result).toBe(false);
       const osEl = document.getElementById('os');
-      const errorSpan = osEl.nextElementSibling;
+      const errorSpan = errorSpanFor(osEl);
       expect(errorSpan.textContent).toContain('apenas números');
     });
 
@@ -409,7 +411,7 @@ describe('validation', () => {
       const result = validateSection(1);
       expect(result).toBe(false);
       const osEl = document.getElementById('os');
-      const errorSpan = osEl.nextElementSibling;
+      const errorSpan = errorSpanFor(osEl);
       expect(errorSpan.textContent).toContain('apenas números');
     });
 
@@ -430,7 +432,7 @@ describe('validation', () => {
       const result = validateSection(1);
       expect(result).toBe(false);
       const osEl = document.getElementById('os');
-      const errorSpan = osEl.nextElementSibling;
+      const errorSpan = errorSpanFor(osEl);
       expect(errorSpan.textContent).toContain('entre 5 e 10');
     });
 
@@ -451,7 +453,7 @@ describe('validation', () => {
       const result = validateSection(1);
       expect(result).toBe(false);
       const osEl = document.getElementById('os');
-      const errorSpan = osEl.nextElementSibling;
+      const errorSpan = errorSpanFor(osEl);
       expect(errorSpan.textContent).toContain('entre 5 e 10');
     });
 
@@ -823,7 +825,7 @@ describe('validation', () => {
       renderRetorno();
       validateSection(3);
       const textarea = document.getElementById('descricao');
-      const errorSpan = textarea.nextElementSibling;
+      const errorSpan = errorSpanFor(textarea);
       expect(errorSpan.classList.contains('field-error')).toBe(true);
       expect(errorSpan.classList.contains('show')).toBe(true);
       expect(errorSpan.textContent).toBe('Campo obrigatório');
@@ -837,7 +839,7 @@ describe('validation', () => {
       textarea.value = 'abcd';
       const result = validateSection(3);
       expect(result).toBe(false);
-      const errorSpan = textarea.nextElementSibling;
+      const errorSpan = errorSpanFor(textarea);
       expect(errorSpan.textContent).toContain('no mínimo 5');
     });
 
@@ -847,7 +849,7 @@ describe('validation', () => {
       textarea.value = 'x'.repeat(2001);
       const result = validateSection(3);
       expect(result).toBe(false);
-      const errorSpan = textarea.nextElementSibling;
+      const errorSpan = errorSpanFor(textarea);
       expect(errorSpan.textContent).toContain('no máximo 2000');
     });
 
@@ -875,7 +877,7 @@ describe('validation', () => {
       textarea.value = '   ';
       const result = validateSection(3);
       expect(result).toBe(false);
-      const errorSpan = textarea.nextElementSibling;
+      const errorSpan = errorSpanFor(textarea);
       expect(errorSpan.textContent).toContain('Campo obrigatório');
     });
   });
@@ -1241,11 +1243,11 @@ describe('validation', () => {
 
       const ucEl = document.getElementById('uc');
       expect(ucEl.classList.contains('error')).toBe(true);
-      expect(ucEl.nextElementSibling.textContent).toContain('apenas números');
+      expect(errorSpanFor(ucEl).textContent).toContain('apenas números');
 
       const osEl = document.getElementById('os');
       expect(osEl.classList.contains('error')).toBe(true);
-      expect(osEl.nextElementSibling.textContent).toContain('apenas números');
+      expect(errorSpanFor(osEl).textContent).toContain('apenas números');
 
       expect(DOM.errorMsg.textContent).toBe(
         'Preencha os campos destacados — 3 campo(s) pendente(s).'
