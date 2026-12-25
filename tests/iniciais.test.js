@@ -182,12 +182,11 @@ describe('iniciais', () => {
       });
     });
 
-    it('should show asterisk on required field labels', () => {
+    it('should not render asterisk in field labels', () => {
       renderIniciais();
-      const requiredFields = iniciaisFields.filter(f => f.obrigatorio);
-      requiredFields.forEach(field => {
+      iniciaisFields.forEach(field => {
         const label = document.querySelector(`label[for="${field.nome}"]`);
-        expect(label.innerHTML).toContain('*');
+        expect(label.textContent).not.toContain('*');
       });
     });
 
