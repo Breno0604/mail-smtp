@@ -221,27 +221,19 @@ function createCoordinatesGroup(field, label) {
     acusarSeInvalido();
   });
 
-  // Rótulo acima do campo; o botão de localização fica dentro do campo.
-  // Mantém `block` para o header ter a mesma altura do label dos demais campos.
-  label.classList.remove('mb-1');
-  const header = document.createElement('div');
-  header.className = 'mb-1';
-  header.appendChild(label);
-
+  // O rótulo flutuante fica logo após o input, no mesmo wrap do botão.
   // O span de erro fica fora do wrap para não deslocar o ícone (top:50% relativo ao
   // wrap); findFieldErrorSpan (ui.js) o busca dentro de .coord-wrapper.
   const inputWrap = document.createElement('div');
   inputWrap.className = 'coord-input-wrap';
   inputWrap.appendChild(input);
+  inputWrap.appendChild(label);
   inputWrap.appendChild(refreshBtn);
 
+  coordWrapper.className = 'coord-wrapper field-group';
   coordWrapper.appendChild(inputWrap);
   coordWrapper.appendChild(coordError);
-
-  const group = document.createElement('div');
-  group.appendChild(header);
-  group.appendChild(coordWrapper);
-  return group;
+  return coordWrapper;
 }
 
 // Tabela de criadores — evita if/else if encadeados em renderIniciais
@@ -273,7 +265,7 @@ export function renderIniciais() {
 
     const label = document.createElement('label');
     label.setAttribute('for', field.nome);
-    label.className = 'block font-semibold text-[13px] text-slate-600 mb-1';
+    label.className = 'floating-label';
     label.innerHTML =
       field.label + (field.obrigatorio ? ' <span class="text-red-600">*</span>' : '');
 
@@ -287,7 +279,11 @@ export function renderIniciais() {
     const creator = INPUT_CREATORS[field.tipo] ?? createTextInput;
     const input = creator(field);
     input.id = field.nome;
-    input.placeholder = FIELD_PLACEHOLDERS[field.nome] ?? field.label;
+    // Espaço em branco é o gatilho de :placeholder-shown; exemplos úteis ficam
+    // visíveis só no foco (CSS). Select não usa placeholder nativo.
+    if (input.tagName !== 'SELECT') {
+      input.placeholder = FIELD_PLACEHOLDERS[field.nome] ?? ' ';
+    }
     if (field.obrigatorio) {
       input.setAttribute('data-required', '');
       input.setAttribute('aria-required', 'true');
@@ -304,10 +300,10 @@ export function renderIniciais() {
     errorSpan.className = 'field-error';
 
     const group = document.createElement('div');
-    group.appendChild(label);
+    group.className = 'field-group';
     if (field.tipo === 'date') {
-      // Placeholder custom ("dd/mm/aaaa") sobre o input vazio; o erro fica
-      // logo após o input para preservar input.nextElementSibling.
+      // Label logo após o input (floating label); erro e placeholder custom
+      // "dd/mm/aaaa" (visível só no foco) ficam dentro do mesmo wrap.
       const dateWrap = document.createElement('div');
       dateWrap.className = 'date-input-wrap';
       const datePlaceholder = document.createElement('span');
@@ -315,11 +311,13 @@ export function renderIniciais() {
       datePlaceholder.setAttribute('aria-hidden', 'true');
       datePlaceholder.textContent = FIELD_PLACEHOLDERS[field.nome] ?? field.label;
       dateWrap.appendChild(input);
+      dateWrap.appendChild(label);
       dateWrap.appendChild(errorSpan);
       dateWrap.appendChild(datePlaceholder);
       group.appendChild(dateWrap);
     } else {
       group.appendChild(input);
+      group.appendChild(label);
       group.appendChild(errorSpan);
     }
     wrapper.appendChild(group);

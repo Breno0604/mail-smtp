@@ -1344,7 +1344,7 @@ textarea {
   padding-right: 40px !important;
   cursor: pointer;
 }
-.sec-card label,
+.sec-card label:not(.floating-label),
 .sec-card .text-slate-600 {
   color: var(--color-text) !important;
 }
@@ -1355,8 +1355,18 @@ textarea::placeholder {
   opacity: 1;
   text-transform: uppercase;
 }
-select:not(.is-filled) {
+/* Placeholder de exemplo só aparece com o campo focado. */
+.sec-card input::placeholder,
+.sec-card textarea::placeholder {
+  color: transparent !important;
+}
+.sec-card input:focus::placeholder,
+.sec-card textarea:focus::placeholder {
   color: var(--color-text-placeholder) !important;
+}
+/* Select vazio mostra o rótulo flutuante dentro do campo, não "Selecione". */
+select:not(.is-filled) {
+  color: transparent !important;
   font-weight: 500 !important;
 }
 select option {
@@ -1394,6 +1404,7 @@ input[type='date']:not(.is-filled) {
 /* Placeholder custom sobre o input de data vazio (grade: input e
    placeholder na mesma célula; erro na linha abaixo). */
 .date-input-wrap {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
@@ -1437,8 +1448,86 @@ input[type='date']:not(.is-filled) {
 .sec-card .date-input-wrap input[type='date']:not(.is-filled) {
   color: transparent !important;
 }
-.sec-card .date-input-wrap input[type='date']:not(.is-filled) ~ .date-placeholder {
+.sec-card .date-input-wrap input[type='date']:focus:not(.is-filled) ~ .date-placeholder {
   display: block;
+}
+
+/* === Floating labels (outlined / border cutout) === */
+/* O container atrás dos campos (.sec-card) tem fundo sólido (--color-surface);
+   o rótulo usa esse fundo como máscara para recortar a borda superior. */
+.sec-card .field-group {
+  position: relative;
+}
+
+.sec-card label.floating-label {
+  position: absolute;
+  /* Centro do campo padrão (48px); fixo para não deslocar quando o erro aparece. */
+  top: 24px;
+  left: 10px;
+  transform: translateY(-50%);
+  z-index: 1;
+  display: block;
+  box-sizing: border-box;
+  padding: 0 6px;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-text-placeholder);
+  background-color: transparent;
+  pointer-events: none;
+  white-space: nowrap;
+  transition:
+    top 0.2s ease,
+    transform 0.2s ease,
+    font-size 0.2s ease,
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+/* Data/início/fim usam fonte fluida; acompanha o centro real do input. */
+.sec-body .linha-data .floating-label {
+  top: calc(12px + clamp(9.75px, 2.7vw, 12px));
+}
+
+/* Textarea: em repouso o rótulo acompanha a primeira linha, perto do topo interno. */
+.sec-card textarea + .floating-label {
+  top: 16px;
+  transform: none;
+}
+
+/* Rótulo sobe para a borda superior ao focar, preencher ou receber autofill.
+   :not(:placeholder-shown) fica restrito a textos/textarea; date, number e select
+   usam a classe .is-filled para não flutuar por engano onde placeholder não existe. */
+.sec-card input:focus + .floating-label,
+.sec-card input:-webkit-autofill + .floating-label,
+.sec-card input.is-filled + .floating-label,
+.sec-card input[type='text']:not(:placeholder-shown) + .floating-label,
+.sec-card select:focus + .floating-label,
+.sec-card select.is-filled + .floating-label,
+.sec-card textarea:focus + .floating-label,
+.sec-card textarea:not(:placeholder-shown) + .floating-label,
+.sec-card textarea:-webkit-autofill + .floating-label,
+.sec-card textarea.is-filled + .floating-label {
+  top: 0;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  background-color: var(--color-surface);
+}
+
+.sec-card input:focus + .floating-label,
+.sec-card input[type='text']:focus + .floating-label,
+.sec-card select:focus + .floating-label,
+.sec-card textarea:focus + .floating-label {
+  color: var(--color-primary-hover);
+}
+
+.sec-card input.error + .floating-label,
+.sec-card input[type='text'].error + .floating-label,
+.sec-card select.error + .floating-label,
+.sec-card textarea.error + .floating-label {
+  color: var(--color-danger-strong);
 }
 
 /* Preview do email em negrito (seção Revisão) */

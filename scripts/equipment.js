@@ -151,13 +151,13 @@ function showField(tipo, equipKey) {
   if (!equip) return;
 
   const wrapper = document.createElement('div');
-  wrapper.className = 'mb-4';
+  wrapper.className = 'field-group mb-4';
   wrapper.setAttribute('data-equip', equipKey);
 
   const inputId = `equip-${tipo}-${equipKey}`;
 
   const label = document.createElement('label');
-  label.className = 'block font-semibold text-[13px] text-slate-600 mb-1'; // block label (acima do campo)
+  label.className = 'floating-label';
   label.htmlFor = inputId;
   label.textContent = equip.label;
 
@@ -167,10 +167,10 @@ function showField(tipo, equipKey) {
   input.setAttribute('data-tipo', tipo);
   input.setAttribute('data-equip', equipKey);
   input.className = INPUT_CLASS;
-  input.placeholder = equip.label;
+  input.placeholder = ' ';
 
-  wrapper.appendChild(label);
   wrapper.appendChild(input);
+  wrapper.appendChild(label);
   insertFieldInFixedOrder(container, wrapper, equipKey);
 
   // Restore value if exists
