@@ -88,33 +88,11 @@ describe('handleFieldChange — campos não textuais não sofrem uppercase/sele�
     for (const record of await getAllRecords()) await deleteRecord(record.uuid);
   });
 
-  it('checkbox de equipamento focado não lança erro, mantém value "on" e não gera APP_ERROR', () => {
+  it('campos não textuais (checkbox de equipamento, radio, number, date, time) não lançam erro nem mutam value', () => {
     const checkbox = document.querySelector('#checkboxes-instalados input[type="checkbox"]');
     expect(checkbox).toBeTruthy();
     expect(checkbox.value).toBe('on');
 
-    const selectionSpy = spySelectionRangeThrowingForNonTextual();
-    const windowErrors = [];
-    const onWindowError = event => windowErrors.push(event.error || event.message);
-    window.addEventListener('error', onWindowError);
-
-    try {
-      checkbox.focus();
-      expect(document.activeElement).toBe(checkbox);
-      checkbox.checked = true;
-
-      expect(() => dispatchInputAndChange(checkbox)).not.toThrow();
-    } finally {
-      window.removeEventListener('error', onWindowError);
-    }
-
-    expect(checkbox.value).toBe('on');
-    expect(selectionSpy).not.toHaveBeenCalled();
-    expect(windowErrors).toEqual([]);
-    expect(telemetryMock.mock.calls.filter(([code]) => code === 'APP_ERROR')).toEqual([]);
-  });
-
-  it('checkbox, radio, number, date e time não mutam value nem chamam setSelectionRange', () => {
     const controls = [
       createInput('checkbox', 'on'),
       createInput('radio', 'on'),
@@ -128,6 +106,11 @@ describe('handleFieldChange — campos não textuais não sofrem uppercase/sele�
     window.addEventListener('error', onWindowError);
 
     try {
+      checkbox.focus();
+      expect(document.activeElement).toBe(checkbox);
+      checkbox.checked = true;
+      expect(() => dispatchInputAndChange(checkbox)).not.toThrow();
+
       for (const control of controls) {
         control.focus();
         expect(() => dispatchInputAndChange(control)).not.toThrow();
@@ -136,6 +119,7 @@ describe('handleFieldChange — campos não textuais não sofrem uppercase/sele�
       window.removeEventListener('error', onWindowError);
     }
 
+    expect(checkbox.value).toBe('on');
     expect(controls.map(control => control.value)).toEqual([
       'on',
       'on',
