@@ -395,6 +395,23 @@ export async function fetchDados() {
 
 ---
 
+## Setor 4 — Anexos (regras atuais)
+
+Ao mexer em `index.html`, `style.css`, `scripts/attachments.js`, `scripts/ui.js` ou `scripts/reset.js`:
+
+- **Limites:** `ATTACHMENTS_MIN = 2` e `ATTACHMENTS_MAX = 12` em `scripts/limits.js`. Contador `N/12` em `#file-count`.
+- **Cabeçalho compacto em uma linha** (`#anexos-header`): badge da seção, título, botão `i` (24px), contador (28px de altura, mínimo 52px de largura) e clipe de upload (28px). O título pode truncar com reticências (`min-w-0`); as ações nunca encolhem (`shrink-0 whitespace-nowrap`).
+- **Área de toque:** botões visualmente menores mantêm alvo de 44px via `::after` com `inset` negativo — não aumentar o círculo visual.
+- **Popover do `i`:** `#anexos-info-popover` é fixo (`position: fixed`), posicionado por `positionAnexosInfoPopover()` com margem de 8px da viewport (abre abaixo do cabeçalho; acima ou ajustado se não couber). Fecha no botão, clique fora e Esc; reposiciona em resize/scroll. `aria-expanded` acompanha o estado.
+- **Estado vazio:** `#anexos-empty` é um parágrafo curto e centralizado (12px, peso 500, `max-width: 400px`, `text-wrap: balance`), não uma caixa pontilhada. Some quando há anexo.
+- **Máximo (12/12):** `.file-upload-btn` fica `disabled`, `#anexos-limit-warning` aparece e `handleUploadClick()` também bloqueia; remover um anexo reabilita.
+- **Validação de mínimo:** `showAnexosModal()` (`ui.js`) mantém o modal de aviso e adiciona `is-warning` em `#file-count`; `updateFileCount()` remove o destaque ao atingir 2 anexos.
+- **Reset:** `resetAttachmentUi()` fecha o popover, limpa `fileInput` e remove `is-warning`/`is-full`; é chamado por `resetForm()`.
+- **CSS estático:** o deploy copia `tailwind.css` pronto (não roda build de CSS). Se usar uma classe utilitária do Tailwind que ainda não existe em `tailwind.css`, rode `npm run build:css` ou adicione a regra manualmente.
+- **Testes:** `tests/anexos-ui.test.js` cobre estrutura, popover, posicionamento mobile, limite, validação e reset. O HTML de `tests/helpers/dom-fixture.js` precisa refletir mudanças no `index.html`.
+
+---
+
 ## Situações a evitar
 
 - ❌ Criar módulo sem adicionar ao `STATIC_ASSETS` no `sw.js` — o service worker não vai cachear
