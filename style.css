@@ -1527,11 +1527,11 @@ input[type='date']:not(.is-filled) {
   transform: translateY(-50%);
   font-size: 0.75rem;
   color: var(--color-text-secondary);
-  /* Máscara cobre a borda de 2px até a base interna (~67% dos 12px do label). */
+  /* Máscara cobre a borda de 2px + anel interno de foco de 1px, com folga. */
   background-image: linear-gradient(var(--color-surface), var(--color-surface));
   background-repeat: no-repeat;
   background-position: left top;
-  background-size: 100% 67%;
+  background-size: 100% calc(50% + 4px);
 }
 
 .sec-card input:focus + .floating-label,
