@@ -78,7 +78,7 @@ describe('netlify/functions/history-sheet.cjs', () => {
       '-',
       'SIM',
       'RIE0D84',
-      '2026-12-26',
+      '26/12/2026',
       '08:00',
       '09:00',
       'VISTORIA DA UC',
@@ -100,6 +100,12 @@ describe('netlify/functions/history-sheet.cjs', () => {
   it('trata campos ausentes e revisão vazia como "-"', () => {
     const row = buildHistoryRow({}, '  \n ');
     expect(row).toEqual(Array(13).fill('-'));
+  });
+
+  it('converte a data do formulário para dd/mm/yyyy e preserva valor fora do padrão', () => {
+    expect(buildHistoryRow({ data: '2026-12-25' }, '')[8]).toBe('25/12/2026');
+    expect(buildHistoryRow({ data: '25/12/2026' }, '')[8]).toBe('25/12/2026');
+    expect(buildHistoryRow({ data: '' }, '')[8]).toBe('-');
   });
 
   it('envia token e linha ao webhook configurado com timeout curto', async () => {

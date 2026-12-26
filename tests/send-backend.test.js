@@ -237,7 +237,7 @@ describe('netlify/functions/send.cjs', () => {
           '67890',
           'SIM',
           'RIE0D84',
-          '2026-12-26',
+          '26/12/2026',
           '08:00',
           '09:00',
           'VISTORIA DA UC',
