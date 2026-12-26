@@ -907,17 +907,19 @@ describe('validation', () => {
       expect(result).toBe(false);
     });
 
-    it('should show modal when more than 12 attachments', () => {
+    it('should show specific excess text in the modal when there are more than 12 attachments', () => {
       state.attachments = [];
-      for (let i = 0; i < 13; i++) {
+      for (let i = 0; i < 14; i++) {
         state.attachments.push(new File(['x'], `f-${i}.jpg`, { type: 'image/jpeg' }));
       }
       validateSection(4);
       const modal = document.getElementById('anexos-modal');
       expect(modal.classList.contains('hidden')).toBe(false);
       const modalText = document.getElementById('anexos-modal-text');
-      expect(modalText.textContent).toContain('mínimo 2');
-      expect(modalText.textContent).toContain('máximo 12');
+      expect(modalText.textContent).toBe(
+        'Limite de 12 anexos excedido. Remova 2 anexos para enviar.'
+      );
+      expect(document.getElementById('error-msg').style.display).toBe('none');
     });
 
     it('should return false when an attachment exceeds 8 MB', () => {

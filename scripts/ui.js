@@ -155,8 +155,10 @@ export function showConfirm(message, confirmLabel = 'Confirmar', options = {}) {
   );
 }
 
-export function showAnexosModal() {
-  DOM.anexosModalText.textContent = `O formulário deve conter no mínimo ${ATTACHMENTS_MIN} e no máximo ${ATTACHMENTS_MAX} anexos.`;
+export function showAnexosModal(
+  message = `O formulário deve conter no mínimo ${ATTACHMENTS_MIN} e no máximo ${ATTACHMENTS_MAX} anexos.`
+) {
+  DOM.anexosModalText.textContent = message;
   DOM.anexosModal.classList.remove('hidden');
   if (DOM.fileCount) DOM.fileCount.classList.add('is-warning');
 

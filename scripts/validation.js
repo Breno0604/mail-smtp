@@ -7,6 +7,7 @@ import { parseCoordinates, isCoordinatesInRange } from './utils.js';
 import {
   ATTACHMENTS_MIN,
   ATTACHMENTS_MAX,
+  getAttachmentExcessMessage,
   MAX_FILE_SIZE_MB,
   MAX_FILE_SIZE_BYTES,
 } from './limits.js';
@@ -340,8 +341,13 @@ function validateSection3() {
 }
 
 function validateSection4() {
-  if (state.attachments.length < ATTACHMENTS_MIN || state.attachments.length > ATTACHMENTS_MAX) {
+  const count = state.attachments.length;
+  if (count < ATTACHMENTS_MIN) {
     showAnexosModal();
+    return false;
+  }
+  if (count > ATTACHMENTS_MAX) {
+    showAnexosModal(getAttachmentExcessMessage(count));
     return false;
   }
   const oversized = state.attachments.filter(f => f.size > MAX_FILE_SIZE_BYTES);

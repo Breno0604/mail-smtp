@@ -32,8 +32,9 @@ Para textos, estados vazios, popover e cabeçalho do Setor 4, use `ui-text-guide
 ### 1. Entrada e estado
 
 - `scripts/attachments.js`:
-  - `handleUploadClick()` bloqueia quando `state.attachments.length >= ATTACHMENTS_MAX`.
-  - `handleFileChange(e)` aceita somente `isSupportedAttachment(file)` (`attachment-types.js`: imagem por MIME `image/*` ou PDF por MIME/extensão `.pdf`), avisa `${rejectedCount} arquivo(s) ignorado(s) — apenas imagens e PDFs são permitidos.`, limita ao máximo restante ignorando excedentes, adiciona os `File` crus em `state.attachments`, chama `renderPreviews()`, `updateFileCount()`, zera `DOM.fileInput.value` e persiste com `saveState()`.
+  - `handleUploadClick()` bloqueia quando `state.attachments.length > ATTACHMENTS_MAX` (em 12/12 ainda permite adicionar para o usuário ver o excesso).
+  - `handleFileChange(e)` aceita somente `isSupportedAttachment(file)` (`attachment-types.js`: imagem por MIME `image/*` ou PDF por MIME/extensão `.pdf`), avisa `${rejectedCount} arquivo(s) ignorado(s) — apenas imagens e PDFs são permitidos.`, adiciona todos os aceitos em `state.attachments` (sem cortar no limite; o excesso vira miniaturas + aviso no Setor 4, sem banner no topo), chama `renderPreviews()`, `updateFileCount()`, zera `DOM.fileInput.value` e persiste com `saveState()`.
+  - `updateFileCount()` mostra `N/12`; acima de 12 exibe `#anexos-limit-warning` com `getAttachmentExcessMessage` (`limits.js`) e desabilita o clipe; a validação de envio (`validateSection4`) bloqueia com modal específico de excesso.
   - `removeFile(index)` remove do array, re-renderiza, atualiza contagem e salva.
 - `renderPreviews()`:
   - Revoga todas as `ObjectURL` anteriores antes de recriar a grade (`previewObjectUrls`); guarda as novas URLs para revogação futura.
@@ -76,7 +77,7 @@ Para textos, estados vazios, popover e cabeçalho do Setor 4, use `ui-text-guide
 - [ ] Atualizar textos fixos do Setor 4 (`index.html`, `showAnexosModal`) conforme `ui-text-guide`
 - [ ] Atualizar `attachment-types.js` e o `accept` do `#file-input` se novos tipos forem aceitos
 - [ ] Atualizar validação em `scripts/validation.js` e testes `tests/validation.test.js`, `tests/attachments.test.js`, `tests/anexos-ui.test.js`, `tests/send-backend.test.js`
-- [ ] Confirmar que o contador, bloqueio em 12/12 e reset continuam coerentes (`updateFileCount`, `resetAttachmentUi`)
+- [ ] Confirmar que contador, estado de excesso (miniaturas de todos, aviso para remover, clipe bloqueado acima de 12) e reset continuam coerentes (`updateFileCount`, `resetAttachmentUi`)
 
 ## Checklist — alterar compressão/PDF
 

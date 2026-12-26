@@ -281,7 +281,7 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 | Arquivo                  | Busca por                                 | Mensagem                                                                                                                                    |
 | ------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `scripts/attachments.js` | `'arquivo(s) ignorado(s)'`                | `${rejectedCount} arquivo(s) ignorado(s)...`                                                                                                |
-| `scripts/attachments.js` | `'Máximo de 12 anexos'`                   | `Máximo de 12 anexos...`                                                                                                                    |
+| `scripts/limits.js`      | `'Limite de 12 anexos excedido'`          | `getAttachmentExcessMessage(count)` — usada no aviso inline e no modal                                                                      |
 | `scripts/persistence.js` | `'Verifique o espaço livre do navegador'` | `Não foi possível salvar. Verifique o espaço livre do navegador.`                                                                           |
 | `scripts/persistence.js` | `'Espaço insuficiente'`                   | `Espaço insuficiente: os anexos novos não foram salvos, mas os anexos anteriores e os dados do formulário foram preservados.`               |
 | `scripts/utils.js`       | `'Não foi possível obter a localização'`  | Mensagens específicas de GPS (permissão negada, sinal indisponível, tempo esgotado, sem GPS ou formato inválido `-3.12345678,-38.41567890`) |
@@ -355,7 +355,7 @@ const doSend = await showConfirm(
 DOM.anexosModalText.textContent = `O formulário deve conter no mínimo ${ATTACHMENTS_MIN} e no máximo ${ATTACHMENTS_MAX} anexos.`;
 ```
 
-Abre `#anexos-modal`, destaca o contador (`is-warning`) e rola até o Setor 4. Texto exibido: "O formulário deve conter no mínimo 2 e no máximo 12 anexos." (limites vêm de `scripts/limits.js`).
+Abre `#anexos-modal`, destaca o contador (`is-warning`) e rola até o Setor 4. Sem argumento, exibe o texto padrão de mínimo/máximo ("O formulário deve conter no mínimo 2 e no máximo 12 anexos."); acima de 12, `validateSection4()` passa `getAttachmentExcessMessage(count)` ("Limite de 12 anexos excedido. Remova N anexo(s) para enviar."). Limites vêm de `scripts/limits.js`.
 
 ### Botões dos modais
 
@@ -535,14 +535,14 @@ export const TELEMEDICAO_TEMPLATE = [
 
 Além do estado vazio listado acima, os textos hardcoded do Setor 4 ficam em `index.html` (os números não usam `ATTACHMENTS_MIN`/`ATTACHMENTS_MAX` daqui; se mudar os limites em `scripts/limits.js`, atualize estes textos — o contador é recalculado em JS):
 
-| Texto                                                                 | Elemento                                                    |
-| --------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `Informações sobre anexos`                                            | `aria-label`/`title` do botão `i` e `aria-label` do popover |
-| `Mínimo 2 anexos (imagens ou PDFs)` / `Máximo de 12 arquivos`         | `#anexos-info-popover`                                      |
-| `Adicionar anexos (imagens ou PDFs)` / `Adicionar anexos`             | `aria-label`/`title` do botão de clipe                      |
-| `Limite de 12 anexos atingido. Remova um anexo para adicionar outro.` | `#anexos-limit-warning` (aparece em 12/12)                  |
-| `0/12`                                                                | `#file-count` (atualizado por `updateFileCount()`)          |
-| `O formulário deve conter no mínimo 2 e no máximo 12 anexos.`         | modal gerado por `showAnexosModal()` (`ui.js`)              |
+| Texto                                                                                                            | Elemento                                                    |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `Informações sobre anexos`                                                                                       | `aria-label`/`title` do botão `i` e `aria-label` do popover |
+| `Mínimo 2 anexos (imagens ou PDFs)` / `Máximo de 12 arquivos`                                                    | `#anexos-info-popover`                                      |
+| `Adicionar anexos (imagens ou PDFs)` / `Adicionar anexos`                                                        | `aria-label`/`title` do botão de clipe                      |
+| `Limite de 12 anexos excedido. Remova N anexo(s) para enviar.`                                                   | `#anexos-limit-warning` (dinâmico, aparece só acima de 12)  |
+| `0/12`                                                                                                           | `#file-count` (atualizado por `updateFileCount()`)          |
+| `O formulário deve conter no mínimo 2 e no máximo 12 anexos.` (mínimo) ou `getAttachmentExcessMessage` (excesso) | modal gerado por `showAnexosModal()` (`ui.js`)              |
 
 ---
 

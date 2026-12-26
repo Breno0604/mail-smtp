@@ -111,7 +111,7 @@ export function createTestDOM(opts = {}) {
         </div>
         <div class="sec-body">
           <p class="anexos-empty" id="anexos-empty">Nenhum anexo adicionado. Use o clipe para adicionar imagens ou PDFs.</p>
-          <p class="anexos-limit-warning hidden" id="anexos-limit-warning" role="status">Limite de 12 anexos atingido. Remova um anexo para adicionar outro.</p>
+          <p class="anexos-limit-warning hidden" id="anexos-limit-warning" role="status">Limite de 12 anexos excedido. Remova os anexos excedentes para enviar.</p>
           <input type="file" id="file-input" accept="image/*,application/pdf,.pdf" multiple class="hidden" aria-label="Selecionar imagens ou PDFs">
           <div id="preview-grid"></div>
         </div>
