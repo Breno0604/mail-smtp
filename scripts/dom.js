@@ -13,6 +13,14 @@ export function cacheDOM() {
   fresh.hamburger = document.getElementById('hamburger');
   fresh.btnNovoForm = document.getElementById('btn-novo-form');
 
+  // Login / acesso
+  fresh.loginScreen = document.getElementById('login-screen');
+  fresh.loginForm = document.getElementById('login-form');
+  fresh.loginMatricula = document.getElementById('login-matricula');
+  fresh.loginSubmit = document.getElementById('login-submit');
+  fresh.loginError = document.getElementById('login-error');
+  fresh.appContainer = document.getElementById('app-container');
+
   // Sections
   fresh.secInicio = document.getElementById('sec-inicio');
   fresh.secRetorno = document.getElementById('sec-retorno');
@@ -74,6 +82,8 @@ export function cacheDOM() {
   fresh.sidebarClose = document.getElementById('sidebar-close');
   fresh.sidebarList = document.getElementById('sidebar-list');
   fresh.sidebarFilter = document.getElementById('sidebar-filter');
+  fresh.sidebarTecnico = document.getElementById('sidebar-tecnico');
+  fresh.btnSair = document.getElementById('btn-sair');
 
   // Modals
   fresh.dupModal = document.getElementById('dup-modal');

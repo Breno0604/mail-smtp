@@ -39,3 +39,8 @@
   from = "/api/tecnicos"
   to = "/.netlify/functions/tecnicos"
   status = 200
+
+[[redirects]]
+  from = "/api/auth"
+  to = "/.netlify/functions/auth"
+  status = 200

@@ -2,17 +2,26 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { handler, parseTecnicos, hashTecnicos } = require('../netlify/functions/tecnicos.cjs');
+const {
+  handler,
+  parseTecnicos,
+  hashTecnicos,
+  mergeTecnicos,
+} = require('../netlify/functions/tecnicos.cjs');
 
 const originalEnv = process.env.TECNICOS;
+const originalMatriculasEnv = process.env.TECNICOS_MATRICULAS;
 
 beforeEach(() => {
   delete process.env.TECNICOS;
+  delete process.env.TECNICOS_MATRICULAS;
 });
 
 afterEach(() => {
   if (originalEnv === undefined) delete process.env.TECNICOS;
   else process.env.TECNICOS = originalEnv;
+  if (originalMatriculasEnv === undefined) delete process.env.TECNICOS_MATRICULAS;
+  else process.env.TECNICOS_MATRICULAS = originalMatriculasEnv;
 });
 
 describe('netlify/functions/tecnicos.cjs', () => {
@@ -46,5 +55,22 @@ describe('netlify/functions/tecnicos.cjs', () => {
   it('normaliza entradas separadas por vírgula', () => {
     expect(parseTecnicos('A, B ,, a, C')).toEqual(['A', 'B', 'C']);
     expect(parseTecnicos(undefined)).toEqual([]);
+  });
+
+  it('inclui os nomes cadastrados no login sem duplicar e sem expor matrículas', async () => {
+    process.env.TECNICOS = 'BRUNO, Ana';
+    process.env.TECNICOS_MATRICULAS =
+      'Ana Souza=001234\nCarla Dias=98765\ninválido=12\nSemNumero=abc';
+    const res = await handler({ httpMethod: 'GET' });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.tecnicos).toEqual(['BRUNO', 'Ana', 'Ana Souza', 'Carla Dias']);
+    expect(res.body).not.toContain('001234');
+    expect(res.body).not.toContain('98765');
+    expect(body.hash).toBe(hashTecnicos(body.tecnicos));
+  });
+
+  it('mantém a grafia do cadastro de login quando o nome já existe em TECNICOS', () => {
+    expect(mergeTecnicos(['ANA', 'BRUNO'], ['Ana'])).toEqual(['Ana', 'BRUNO']);
   });
 });

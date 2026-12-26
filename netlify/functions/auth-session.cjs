@@ -1,0 +1,200 @@
+// Sessão de login por matrícula (técnicos) e identificação do acesso admin.
+// Funções puras para facilitar testes e reaproveitamento (ex.: migração Cloudflare).
+const crypto = require('node:crypto');
+const { headerOf } = require('./alerting.cjs');
+
+const LOGIN_COOKIE = 'mail_sessao';
+const SESSION_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
+const MATRICULA_RE = /^\d{4,6}$/;
+const SESSION_VERSION = 'v1';
+const SESSION_KEY_PURPOSE = 'mail-mvp-session-v1';
+
+function digest(value) {
+  return crypto.createHash('sha256').update(String(value ?? ''), 'utf8').digest();
+}
+
+function safeEqualText(a, b) {
+  return crypto.timingSafeEqual(digest(a), digest(b));
+}
+
+/**
+ * Lê TECNICOS_MATRICULAS: uma linha "Nome=matricula" por técnico.
+ * Linhas inválidas e nomes/matrículas duplicados são descartados (o primeiro vale).
+ */
+function parseLoginConfig(raw) {
+  const accounts = [];
+  const seenNames = new Set();
+  const seenMatriculas = new Set();
+  if (typeof raw !== 'string') return accounts;
+
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const separator = trimmed.indexOf('=');
+    if (separator <= 0) continue;
+    const nome = trimmed.slice(0, separator).trim();
+    const matricula = trimmed.slice(separator + 1).trim();
+    if (!nome || !MATRICULA_RE.test(matricula)) continue;
+    const nameKey = nome.toUpperCase();
+    if (seenNames.has(nameKey) || seenMatriculas.has(matricula)) continue;
+    seenNames.add(nameKey);
+    seenMatriculas.add(matricula);
+    accounts.push({ nome, matricula });
+  }
+  return accounts;
+}
+
+function findAccountByMatricula(accounts, matricula) {
+  if (typeof matricula !== 'string' || !MATRICULA_RE.test(matricula)) return null;
+  let found = null;
+  for (const account of accounts || []) {
+    if (safeEqualText(account.matricula, matricula)) found = account;
+  }
+  return found;
+}
+
+function signPayload(payloadPart, matricula) {
+  const key = crypto
+    .createHmac('sha256', SESSION_KEY_PURPOSE)
+    .update(String(matricula))
+    .digest();
+  return crypto.createHmac('sha256', key).update(payloadPart).digest('base64url');
+}
+
+function createSessionToken(account, now = Date.now()) {
+  const expiresAt = Math.floor(now / 1000) + SESSION_MAX_AGE_SECONDS;
+  const payload = { n: account.nome, e: expiresAt };
+  const payloadPart = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const signature = signPayload(payloadPart, account.matricula);
+  return `${SESSION_VERSION}.${payloadPart}.${signature}`;
+}
+
+function verifySessionToken(token, accounts, now = Date.now()) {
+  if (typeof token !== 'string' || !token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== SESSION_VERSION) return null;
+  const [, payloadPart, signature] = parts;
+
+  let payload;
+  try {
+    payload = JSON.parse(Buffer.from(payloadPart, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+  if (!payload || typeof payload.n !== 'string' || typeof payload.e !== 'number') return null;
+  if (payload.e <= Math.floor(now / 1000)) return null;
+
+  const account = (accounts || []).find(item => item.nome === payload.n);
+  if (!account) return null;
+  const expected = signPayload(payloadPart, account.matricula);
+  return safeEqualText(expected, signature) ? account : null;
+}
+
+function getSessionToken(event) {
+  const raw = headerOf(event, 'cookie');
+  if (!raw) return '';
+  for (const part of raw.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator === -1) continue;
+    if (part.slice(0, separator).trim() === LOGIN_COOKIE) {
+      return part.slice(separator + 1).trim();
+    }
+  }
+  return '';
+}
+
+function getSessionAccount(event, { accounts, now = Date.now() } = {}) {
+  const list = accounts || parseLoginConfig(process.env.TECNICOS_MATRICULAS);
+  const token = getSessionToken(event);
+  if (!token) return null;
+  return verifySessionToken(token, list, now);
+}
+
+function isAdminMatricula(matricula) {
+  const admin = (
+    process.env.MATRICULA_ADMIN ||
+    process.env.matricula_admin ||
+    ''
+  ).trim();
+  if (!admin || typeof matricula !== 'string' || !matricula) return false;
+  return safeEqualText(matricula, admin);
+}
+
+function isAdminAccount(account) {
+  return Boolean(account && isAdminMatricula(account.matricula));
+}
+
+function buildSessionCookie(token) {
+  return `${LOGIN_COOKIE}=${token}; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function buildClearCookie() {
+  return `${LOGIN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+}
+
+/**
+ * Limite de tentativas por origem na memória da instância (parcial em serverless).
+ * Após `maxFailures` erros dentro de `windowMs`, bloqueia a origem por `blockMs`.
+ */
+function createLoginThrottle({
+  now = Date.now,
+  maxFailures = 5,
+  windowMs = 60 * 1000,
+  blockMs = 60 * 1000,
+} = {}) {
+  const attempts = new Map();
+
+  return {
+    isBlocked(key) {
+      const entry = attempts.get(key);
+      if (!entry) return false;
+      const t = now();
+      if (entry.blockedUntil > t) return true;
+      if (entry.blockedUntil && entry.blockedUntil <= t) {
+        attempts.delete(key);
+        return false;
+      }
+      if (t - entry.firstAt >= windowMs) {
+        attempts.delete(key);
+      }
+      return false;
+    },
+    registerFailure(key) {
+      const t = now();
+      let entry = attempts.get(key);
+      if (!entry || t - entry.firstAt >= windowMs) {
+        entry = { count: 0, firstAt: t, blockedUntil: 0 };
+      }
+      entry.count += 1;
+      if (entry.count >= maxFailures) {
+        entry.blockedUntil = t + blockMs;
+        entry.count = 0;
+        entry.firstAt = t;
+      }
+      attempts.set(key, entry);
+    },
+    registerSuccess(key) {
+      attempts.delete(key);
+    },
+    reset() {
+      attempts.clear();
+    },
+  };
+}
+
+module.exports = {
+  LOGIN_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
+  MATRICULA_RE,
+  parseLoginConfig,
+  findAccountByMatricula,
+  createSessionToken,
+  verifySessionToken,
+  getSessionToken,
+  getSessionAccount,
+  isAdminMatricula,
+  isAdminAccount,
+  buildSessionCookie,
+  buildClearCookie,
+  createLoginThrottle,
+};

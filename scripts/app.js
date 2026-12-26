@@ -36,6 +36,7 @@ import { readPendingDraft } from './pending-draft.js';
 import { lockPortraitOrientation } from './orientation.js';
 import { scheduleSendWarmup } from './send-warmup.js';
 import { initTecnicos } from './tecnicos.js';
+import { initLoginGate } from './login.js';
 
 window.addEventListener('error', event => {
   if (event?.message || event?.error) {
@@ -313,6 +314,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   lockPortraitOrientation();
   cacheDOM();
   initSidebarFilter();
+  initLoginGate();
 
   // Solicita armazenamento persistente (protege contra limpeza automática do
   // navegador) sem bloquear a abertura: rejeição/erro é ignorado.

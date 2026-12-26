@@ -13,6 +13,7 @@ import { composeEmail } from './email.js';
 import { saveState, enqueuePersistence } from './persistence.js';
 import { fingerprintAttachments } from './utils.js';
 import { logClientEvent } from './telemetry.js';
+import { expireSession } from './auth.js';
 
 let isSending = false;
 
@@ -173,6 +174,15 @@ export async function sendEmail() {
     }
 
     const data = await res.json();
+
+    if (res.status === 401) {
+      // Sessão inválida: o servidor recusou antes de tentar enviar. Mantém o
+      // formulário preenchido e volta para a tela de entrada.
+      if (state.currentUUID)
+        enqueuePersistence(() => clearSendAttempt(state.currentUUID)).catch(() => {});
+      expireSession();
+      return false;
+    }
 
     if (res.ok && data.success) {
       showSendModal('Email enviado com sucesso!', { offerNew: true });

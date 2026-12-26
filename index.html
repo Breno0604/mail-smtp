@@ -27,8 +27,36 @@
   <body
     class="font-sans bg-gradient-to-br from-slate-100 to-blue-50 flex justify-center items-start min-h-screen p-0"
   >
+    <main class="login-screen" id="login-screen">
+      <div class="login-card">
+        <h1 class="login-title">Retorno de Ordens</h1>
+        <p class="login-subtitle">Informe sua matrícula para entrar.</p>
+        <form id="login-form" class="login-form" novalidate>
+          <div class="login-field">
+            <label for="login-matricula" class="login-label">Matrícula</label>
+            <input
+              id="login-matricula"
+              class="login-input"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              maxlength="6"
+              autocomplete="off"
+              aria-describedby="login-error"
+            />
+          </div>
+          <p class="login-error" id="login-error" role="alert" aria-live="assertive" hidden></p>
+          <button class="btn btn-primary btn-lg login-submit" id="login-submit" type="button">
+            Entrar
+          </button>
+        </form>
+      </div>
+    </main>
+
     <div
       class="container bg-white rounded-[20px] shadow-sm border border-slate-200/50 w-full max-w-[640px] relative"
+      id="app-container"
+      hidden
     >
       <div
         class="app-header flex justify-between items-center px-3 pt-3.5 pb-2.5 sticky top-0 z-10 bg-white border-b border-slate-200/50"
@@ -305,6 +333,13 @@
           class="w-full mb-3 font-sans outline-none"
         />
         <div class="sidebar-list" id="sidebar-list"></div>
+        <div class="sidebar-account">
+          <div class="sidebar-account-info">
+            <span class="sidebar-account-label">Acesso</span>
+            <span class="sidebar-account-name" id="sidebar-tecnico"></span>
+          </div>
+          <button class="sidebar-logout" id="btn-sair" type="button">Sair</button>
+        </div>
       </div>
     </div>
     <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>

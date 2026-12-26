@@ -102,7 +102,13 @@ function updateSelectOptions(select, nomes) {
     option.textContent = nome;
     select.appendChild(option);
   });
-  select.value = previous && nomes.includes(previous) ? previous : '';
+  const previousKey = String(previous || '')
+    .trim()
+    .toUpperCase();
+  const preserved = previousKey
+    ? nomes.find(nome => String(nome).trim().toUpperCase() === previousKey)
+    : '';
+  select.value = preserved || '';
   updateFilledClass(select);
 }
 

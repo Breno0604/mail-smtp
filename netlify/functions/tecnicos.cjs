@@ -1,3 +1,5 @@
+const { parseLoginConfig } = require('./auth-session.cjs');
+
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store',
@@ -28,8 +30,32 @@ function hashTecnicos(nomes) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
+// Junta TECNICOS com os nomes que têm login; o nome do cadastro de login vira
+// a grafia canônica para o campo Líder encontrar a opção.
+function mergeTecnicos(nomes, loginNomes = []) {
+  const loginCanonical = new Map();
+  for (const nome of loginNomes) {
+    const trimmed = String(nome || '').trim();
+    const key = trimmed.toUpperCase();
+    if (key && !loginCanonical.has(key)) loginCanonical.set(key, trimmed);
+  }
+  const seen = new Set();
+  const result = [];
+  const add = nome => {
+    const trimmed = String(nome || '').trim();
+    const key = trimmed.toUpperCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    result.push(loginCanonical.get(key) || trimmed);
+  };
+  for (const nome of nomes || []) add(nome);
+  for (const nome of loginNomes || []) add(nome);
+  return result;
+}
+
 exports.parseTecnicos = parseTecnicos;
 exports.hashTecnicos = hashTecnicos;
+exports.mergeTecnicos = mergeTecnicos;
 
 exports.handler = async event => {
   const method = event?.httpMethod;
@@ -41,7 +67,8 @@ exports.handler = async event => {
     };
   }
 
-  const tecnicos = parseTecnicos(process.env.TECNICOS);
+  const nomesLogin = parseLoginConfig(process.env.TECNICOS_MATRICULAS).map(conta => conta.nome);
+  const tecnicos = mergeTecnicos(parseTecnicos(process.env.TECNICOS), nomesLogin);
   const hash = hashTecnicos(tecnicos);
   const body = {
     tecnicos,

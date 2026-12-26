@@ -9,21 +9,40 @@ import { isValidCoordinates } from '../scripts/utils.js';
 const require = createRequire(import.meta.url);
 const { findCoordinatesError } = require('../netlify/functions/validate-coordinates.cjs');
 
-beforeAll(() => {
-  process.env.SMTP_FROM = 'from@example.com';
-  process.env.SMTP_TO = 'to@example.com';
-  process.env.SMTP_HOST = 'smtp.example.com';
-  process.env.SMTP_PORT = '465';
-  process.env.SMTP_USER = 'user';
-  process.env.SMTP_PASS = 'pass';
-  delete process.env.URL;
-  process.env.email_admin = '';
-});
+process.env.SMTP_FROM = 'from@example.com';
+process.env.SMTP_TO = 'to@example.com';
+process.env.SMTP_HOST = 'smtp.example.com';
+process.env.SMTP_PORT = '465';
+process.env.SMTP_USER = 'user';
+process.env.SMTP_PASS = 'pass';
+process.env.TECNICOS_MATRICULAS = 'Ana Souza=123456\nAdmin Teste=654321';
+delete process.env.MATRICULA_ADMIN;
+delete process.env.URL;
+process.env.email_admin = '';
 
 const { handler } = await import('../netlify/functions/send.cjs');
+const {
+  parseLoginConfig,
+  findAccountByMatricula,
+  createSessionToken,
+  LOGIN_COOKIE,
+} = require('../netlify/functions/auth-session.cjs');
 
-const invoke = body =>
-  handler({ httpMethod: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) });
+function cookieFor(matricula) {
+  const accounts = parseLoginConfig(process.env.TECNICOS_MATRICULAS);
+  const account = findAccountByMatricula(accounts, matricula);
+  return `${LOGIN_COOKIE}=${createSessionToken(account)}`;
+}
+
+const regularCookie = cookieFor('123456');
+const adminCookie = cookieFor('654321');
+
+const invoke = (body, headers = {}) =>
+  handler({
+    httpMethod: 'POST',
+    headers: { cookie: regularCookie, ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
 
 describe('netlify/functions/send.cjs', () => {
   it('returns 200 with status ok on GET', async () => {
@@ -35,6 +54,17 @@ describe('netlify/functions/send.cjs', () => {
   it('returns 405 for disallowed method', async () => {
     const res = await handler({ httpMethod: 'PUT' });
     expect(res.statusCode).toBe(405);
+  });
+
+  it('recusa o envio sem sessão válida antes de ler o corpo', async () => {
+    const res = await invoke({ subject: 's', text: 't' }, { cookie: '' });
+    expect(res.statusCode).toBe(401);
+    expect(JSON.parse(res.body).code).toBe('AUTH_REQUIRED');
+  });
+
+  it('aceita cookie adulterado apenas como não autorizado', async () => {
+    const res = await invoke({ subject: 's', text: 't' }, { cookie: `${LOGIN_COOKIE}=v1.abc.def` });
+    expect(res.statusCode).toBe(401);
   });
 
   it('returns 400 when subject is missing', async () => {
@@ -151,10 +181,55 @@ describe('netlify/functions/send.cjs', () => {
       expect(res.statusCode).toBe(200);
       expect(JSON.parse(res.body)).toEqual({ success: true });
       expect(sendMailSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ subject: 'assunto teste', text: 'corpo teste' })
+        expect.objectContaining({
+          from: 'from@example.com',
+          to: ['to@example.com'],
+          subject: 'assunto teste',
+          text: 'corpo teste',
+        })
       );
     } finally {
       sendMailSpy.mockRestore();
+    }
+  });
+
+  it('envia para email_admin quando a sessão é da matrícula admin', async () => {
+    process.env.MATRICULA_ADMIN = '654321';
+    process.env.email_admin = 'admin@example.com';
+    const { getSendTransport } = require('../netlify/functions/smtp-transport.cjs');
+    const transport = getSendTransport();
+    const sendMailSpy = vi.spyOn(transport, 'sendMail').mockResolvedValue({ messageId: 'ok' });
+    try {
+      const res = await invoke(
+        { subject: 'teste admin', text: 'corpo teste' },
+        { cookie: adminCookie }
+      );
+      expect(res.statusCode).toBe(200);
+      expect(sendMailSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          from: 'from@example.com',
+          to: ['admin@example.com'],
+        })
+      );
+    } finally {
+      sendMailSpy.mockRestore();
+      delete process.env.MATRICULA_ADMIN;
+      process.env.email_admin = '';
+    }
+  });
+
+  it('recusa o envio admin quando email_admin não está configurado', async () => {
+    process.env.MATRICULA_ADMIN = '654321';
+    process.env.email_admin = '';
+    try {
+      const res = await invoke(
+        { subject: 'teste admin', text: 'corpo teste' },
+        { cookie: adminCookie }
+      );
+      expect(res.statusCode).toBe(500);
+      expect(JSON.parse(res.body).error).toMatch(/email_admin/);
+    } finally {
+      delete process.env.MATRICULA_ADMIN;
     }
   });
 
