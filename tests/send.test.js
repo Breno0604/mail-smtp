@@ -534,6 +534,23 @@ describe('sendEmail', () => {
     expect(telemetryMock).not.toHaveBeenCalled();
   });
 
+  it('em 401 trata como sessão expirada, limpa a tentativa e não mostra modal de envio', async () => {
+    localStorage.setItem('auth_tecnico', 'Ana Souza');
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 401,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ error: 'Sessão expirada.', code: 'AUTH_REQUIRED' }),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(localStorage.getItem('auth_tecnico')).toBeNull();
+    expect(showSendModalMock).not.toHaveBeenCalled();
+  });
+
   it('should NOT clear the send attempt on ambiguous server SMTP error', async () => {
     fetch.mockResolvedValue({
       ok: false,

@@ -29,7 +29,22 @@ export function createTestDOM(opts = {}) {
     : '';
 
   document.body.innerHTML = `
-    <div class="container bg-white rounded-[20px] shadow-sm border border-slate-200/50 w-full max-w-[640px] relative">
+    <main class="login-screen" id="login-screen">
+      <div class="login-card">
+        <h1 class="login-title">Retorno de Ordens</h1>
+        <p class="login-subtitle">Informe sua matrícula para entrar.</p>
+        <form id="login-form" novalidate>
+          <div class="login-field">
+            <label for="login-matricula">Matrícula</label>
+            <input id="login-matricula" type="text" inputmode="numeric" maxlength="6" autocomplete="off" />
+          </div>
+          <p class="login-error" id="login-error" role="alert" aria-live="assertive" hidden></p>
+          <button class="btn btn-primary btn-lg login-submit" id="login-submit" type="button">Entrar</button>
+        </form>
+      </div>
+    </main>
+
+    <div class="container bg-white rounded-[20px] shadow-sm border border-slate-200/50 w-full max-w-[640px] relative" id="app-container" hidden>
 
       <div class="flex justify-between items-center px-5 pt-3.5 pb-2.5">
         <button class="hamburger" id="hamburger" aria-label="Abrir menu de registros">☰</button>
@@ -146,6 +161,13 @@ export function createTestDOM(opts = {}) {
         <label for="sidebar-filter" class="sr-only">Buscar</label>
         <input type="search" id="sidebar-filter" placeholder="Buscar...">
         <div id="sidebar-list"></div>
+        <div class="sidebar-account">
+          <div class="sidebar-account-info">
+            <span class="sidebar-account-label">Acesso</span>
+            <span class="sidebar-account-name" id="sidebar-tecnico"></span>
+          </div>
+          <button class="sidebar-logout" id="btn-sair" type="button">Sair</button>
+        </div>
       </div>
     </div>
     <div id="sidebar-overlay"></div>

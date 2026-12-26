@@ -1,7 +1,7 @@
 import { DOM } from './dom.js';
 import { state, clearCurrentUUID, createDefaultEquipamentos } from './state.js';
 import { cancelDebouncedSave } from './persistence.js';
-import { renderIniciais } from './iniciais.js';
+import { renderIniciais, preencherLiderComTecnico } from './iniciais.js';
 import { handleTipoChange } from './retornos.js';
 import { renderEquipamentos } from './equipment.js';
 import { resetAttachmentUi } from './attachments.js';
@@ -26,6 +26,7 @@ export function resetForm() {
 
   // Clear all sections
   renderIniciais();
+  preencherLiderComTecnico();
   // Sync state from DOM after render (populates state.iniciais with all field keys, empty values)
   collectIniciais();
 

@@ -11,6 +11,7 @@ import {
 import { openTimePicker } from './timepicker.js';
 import { openDatePicker } from './datepicker.js';
 import { INPUT_CLASS, SELECT_CLASS } from './styles.js';
+import { getTecnicoAutenticado } from './auth.js';
 
 const linhaConfig = {
   1: 'linha-lider-parceiro grid grid-cols-2 gap-3 mb-4',
@@ -300,6 +301,33 @@ export const INPUT_CREATORS = {
 };
 
 // ── funções exportadas ────────────────────────────────────────────────────────
+
+// Preenche o Líder com o técnico logado apenas se o campo ainda estiver vazio.
+// O campo continua editável; nome fora da lista é adicionado (vem do servidor).
+export function preencherLiderComTecnico(
+  nome = getTecnicoAutenticado(),
+  { emitirEvento = false } = {}
+) {
+  const nomeLimpo = typeof nome === 'string' ? nome.trim() : '';
+  const select = document.getElementById('lider');
+  if (!select || !nomeLimpo || select.value) return false;
+
+  const alvo = nomeLimpo.toUpperCase();
+  let option = Array.from(select.options).find(
+    opt => opt.value && opt.value.trim().toUpperCase() === alvo
+  );
+  if (!option) {
+    option = document.createElement('option');
+    option.value = nomeLimpo;
+    option.textContent = nomeLimpo;
+    select.appendChild(option);
+  }
+  select.value = option.value;
+  if (emitirEvento) {
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  return true;
+}
 
 export function renderIniciais() {
   DOM.iniciaisCampos.innerHTML = '';

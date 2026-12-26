@@ -4,8 +4,10 @@ const {
   classifySmtpError,
   extractAlertDetails,
   notifyServerError,
+  adminEmails,
 } = require('./alerting.cjs');
 const { getSendTransport } = require('./smtp-transport.cjs');
+const { getSessionAccount, isAdminAccount } = require('./auth-session.cjs');
 
 async function reportFailure({
   level,
@@ -45,6 +47,19 @@ exports.handler = async event => {
 
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, body: JSON.stringify({ error: 'Method not allowed' }) };
+  }
+
+  const sessionAccount = getSessionAccount(event);
+  if (!sessionAccount) {
+    log('warn', { code: 'AUTH_REQUIRED', requestId });
+    return {
+      statusCode: 401,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        error: 'Sessão expirada. Entre novamente com a matrícula.',
+        code: 'AUTH_REQUIRED',
+      }),
+    };
   }
 
   const { findCoordinatesError } = require('./validate-coordinates.cjs');
@@ -137,13 +152,19 @@ exports.handler = async event => {
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const toList = (process.env.SMTP_TO || '')
-      .split(',')
-      .map(e => e.trim())
-      .filter(e => e.length > 0);
+    // Acesso de teste identificado por MATRICULA_ADMIN envia para email_admin.
+    const adminSession = isAdminAccount(sessionAccount);
+    const toList = adminSession
+      ? adminEmails()
+      : (process.env.SMTP_TO || '')
+          .split(',')
+          .map(e => e.trim())
+          .filter(e => e.length > 0);
 
     if (toList.length === 0) {
-      const message = 'SMTP_TO não configurado.';
+      const message = adminSession
+        ? 'email_admin inválido ou não configurado.'
+        : 'SMTP_TO não configurado.';
       await reportFailure({
         level: 'error',
         logCode: 'CONFIG',
@@ -152,24 +173,26 @@ exports.handler = async event => {
         recordDetails,
         fields: { message },
       });
-      return { statusCode: 500, body: JSON.stringify({ error: 'SMTP_TO não configurado.' }) };
+      return { statusCode: 500, body: JSON.stringify({ error: message }) };
     }
 
-    const invalid = toList.filter(e => !emailRegex.test(e));
-    if (invalid.length > 0) {
-      const message = 'SMTP_TO contém endereço inválido.';
-      await reportFailure({
-        level: 'error',
-        logCode: 'CONFIG',
-        alertCode: 'CONFIG',
-        requestId,
-        recordDetails,
-        fields: { message },
-      });
-      return {
-        statusCode: 500,
-        body: JSON.stringify({ error: 'Configuração do servidor de email inválida.' }),
-      };
+    if (!adminSession) {
+      const invalid = toList.filter(e => !emailRegex.test(e));
+      if (invalid.length > 0) {
+        const message = 'SMTP_TO contém endereço inválido.';
+        await reportFailure({
+          level: 'error',
+          logCode: 'CONFIG',
+          alertCode: 'CONFIG',
+          requestId,
+          recordDetails,
+          fields: { message },
+        });
+        return {
+          statusCode: 500,
+          body: JSON.stringify({ error: 'Configuração do servidor de email inválida.' }),
+        };
+      }
     }
 
     if (attachments && attachments.length > 12) {

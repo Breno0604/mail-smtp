@@ -1,6 +1,7 @@
 node_modules
 .netlify/
 .superpowers/
+.env
 
 deno.lock
 test-results/
