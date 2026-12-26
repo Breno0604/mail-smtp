@@ -22,7 +22,6 @@ import {
   handleUploadClick,
   handleFileChange,
   closeLightbox,
-  updateFileCount,
   renderPreviews,
 } from './attachments.js';
 import { resetForm } from './reset.js';
@@ -35,6 +34,7 @@ import { logClientEvent } from './telemetry.js';
 import { readPendingDraft } from './pending-draft.js';
 import { lockPortraitOrientation } from './orientation.js';
 import { scheduleSendWarmup } from './send-warmup.js';
+import { initTecnicos } from './tecnicos.js';
 
 window.addEventListener('error', event => {
   if (event?.message || event?.error) {
@@ -68,11 +68,6 @@ export async function checkInitialPersistence() {
   }
 }
 
-/**
- * Retoma o último registro aberto (UUID salvo no localStorage).
- * Sem isso, recarregar a página perdia o vínculo com o rascunho e o autosave
- * passava a criar registros duplicados.
- */
 function mergePendingDraft(record) {
   const draft = readPendingDraft();
   if (!draft || draft.uuid !== record.uuid) return record;
@@ -94,6 +89,10 @@ function mergePendingDraft(record) {
   };
 }
 
+/**
+ * Retoma um registro salvo pelo UUID em state.currentUUID.
+ * Mantido para restauração explícita; a abertura padrão inicia em registro novo.
+ */
 export async function restoreLastRecord() {
   const uuid = state.currentUUID;
   if (!uuid) return;
@@ -331,14 +330,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderIniciais();
   renderEquipamentos();
   initEvents();
-  updateFileCount();
+
+  // Abre sempre em um novo registro; o histórico fica no menu de registros.
+  resetForm();
   renderPreviews();
-  updateLivePreview();
   updateAllFilledClasses();
   scheduleSendWarmup();
-
-  // Retoma o último registro aberto em vez de começar um formulário vazio.
-  await restoreLastRecord();
+  initTecnicos();
   initStickyHeaders();
 
   offerCleanupOldRecords().catch(err => {
