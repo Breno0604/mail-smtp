@@ -2306,3 +2306,39 @@ body.date-picker-open {
     animation: none !important;
   }
 }
+
+/* === Melhorias de UX Mobile === */
+button,
+[role='button'],
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+body.sidebar-open {
+  overflow: hidden;
+}
+
+.app-header {
+  padding-top: max(14px, env(safe-area-inset-top));
+}
+
+.sidebar-account {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+input,
+select,
+textarea {
+  scroll-margin-top: calc(var(--app-header-height) + 24px);
+}
+
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

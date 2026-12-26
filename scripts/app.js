@@ -216,9 +216,13 @@ function initEvents() {
   DOM.btnEnviar.addEventListener('click', sendEmail);
 
   DOM.btnNovoForm.addEventListener('click', async () => {
+    const hadValidRecord = state.iniciaisValido;
     await saveState();
     resetForm();
     updateAllFilledClasses();
+    if (hadValidRecord) {
+      showToast('Registro anterior salvo. Novo formulário aberto.', true);
+    }
   });
 
   DOM.tipoOrdem.addEventListener('change', handleTipoChange);

@@ -42,6 +42,7 @@
               pattern="[0-9]*"
               maxlength="6"
               autocomplete="off"
+              enterkeyhint="done"
               aria-describedby="login-error"
             />
           </div>
@@ -163,7 +164,10 @@
             <!-- EQUIPAMENTOS INSTALADOS section (logo abaixo do select) -->
             <div id="sec-equip-instalados" class="equip-section hidden mb-6">
               <h4 class="text-sm font-bold text-slate-800 mb-3">EQUIPAMENTOS INSTALADOS</h4>
-              <div class="grid grid-cols-3 gap-3 mb-4" id="checkboxes-instalados"></div>
+              <div
+                class="grid grid-cols-3 max-sm:grid-cols-2 gap-3 mb-4"
+                id="checkboxes-instalados"
+              ></div>
               <div id="campos-instalados"></div>
             </div>
 
@@ -184,7 +188,10 @@
             <!-- EQUIPAMENTOS RETIRADOS section (logo abaixo do select) -->
             <div id="sec-equip-retirados" class="equip-section hidden mb-6">
               <h4 class="text-sm font-bold text-slate-800 mb-3">EQUIPAMENTOS RETIRADOS</h4>
-              <div class="grid grid-cols-3 gap-3 mb-4" id="checkboxes-retirados"></div>
+              <div
+                class="grid grid-cols-3 max-sm:grid-cols-2 gap-3 mb-4"
+                id="checkboxes-retirados"
+              ></div>
               <div id="campos-retirados"></div>
             </div>
           </div>
@@ -435,10 +442,11 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="update-modal-title"
+      aria-describedby="update-modal-body"
     >
       <div class="modal">
         <p class="modal-title" id="update-modal-title">Sistema atualizado</p>
-        <p class="modal-body">
+        <p class="modal-body" id="update-modal-body">
           O sistema foi atualizado com sucesso. Clique em OK para recarregar.
         </p>
         <div class="modal-actions">
