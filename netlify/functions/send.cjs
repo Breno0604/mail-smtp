@@ -10,6 +10,10 @@ const { getSendTransport } = require('./smtp-transport.cjs');
 const { getSessionAccount, isAdminAccount } = require('./auth-session.cjs');
 const { appendHistoryRow } = require('./history-sheet.cjs');
 
+// O Netlify encerra funções síncronas em 10s; a folga mantém a resposta de
+// sucesso dentro do limite mesmo se o Google travar.
+const HISTORY_SHEET_START_LIMIT_MS = 7000;
+
 async function reportFailure({
   level,
   logCode,
@@ -259,7 +263,9 @@ exports.handler = async event => {
     });
 
     // Só chega aqui depois do envio confirmado pelo SMTP; a função nunca lança.
-    await appendHistoryRow({ iniciais: body.iniciais, review: text, requestId });
+    if (Date.now() - startedAt < HISTORY_SHEET_START_LIMIT_MS) {
+      await appendHistoryRow({ iniciais: body.iniciais, review: text, requestId });
+    }
 
     const responseBody = JSON.stringify({ success: true });
     return {

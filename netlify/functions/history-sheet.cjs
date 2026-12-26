@@ -1,6 +1,7 @@
 const { log } = require('./alerting.cjs');
 
-const HISTORY_SHEET_TIMEOUT_MS = 5000;
+const HISTORY_SHEET_TIMEOUT_MS = 2000;
+const KNOWN_SCRIPT_REASONS = new Set(['unauthorized', 'invalid row', 'error']);
 
 const HISTORY_FIELDS = [
   { key: 'lider', label: 'Líder' },
@@ -56,8 +57,14 @@ async function appendHistoryRow({ iniciais, review, requestId } = {}) {
       body: JSON.stringify({ token, row: buildHistoryRow(iniciais, review) }),
       signal: AbortSignal.timeout(HISTORY_SHEET_TIMEOUT_MS),
     });
-    if (!response.ok) {
-      log('warn', { code: 'HISTORY_SHEET_FAILED', requestId, status: response.status });
+    const result = (await response.text()).trim();
+    if (!response.ok || result !== 'ok') {
+      log('warn', {
+        code: 'HISTORY_SHEET_FAILED',
+        requestId,
+        status: response.status,
+        ...(KNOWN_SCRIPT_REASONS.has(result) ? { reason: result } : {}),
+      });
       return false;
     }
     return true;
@@ -69,7 +76,6 @@ async function appendHistoryRow({ iniciais, review, requestId } = {}) {
 
 module.exports = {
   HISTORY_HEADERS,
-  HISTORY_FIELDS,
   HISTORY_SHEET_TIMEOUT_MS,
   buildHistoryRow,
   appendHistoryRow,

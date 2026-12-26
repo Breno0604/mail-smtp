@@ -37,6 +37,7 @@ function doGet() {
 }
 
 function doPost(e) {
+  const lock = LockService.getScriptLock();
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!TOKEN || body.token !== TOKEN) {
@@ -46,12 +47,15 @@ function doPost(e) {
     if (row.length !== HEADERS.length) {
       return ContentService.createTextOutput('invalid row');
     }
+    lock.waitLock(5000);
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
     if (sheet.getLastRow() === 0) sheet.appendRow(HEADERS);
     sheet.appendRow(row.map(v => (v == null ? '-' : String(v))));
     return ContentService.createTextOutput('ok');
   } catch (err) {
     return ContentService.createTextOutput('error');
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
   }
 }
 ```
@@ -89,3 +93,5 @@ Se a conta corporativa bloquear a opção “Qualquer pessoa”, será necessár
 ## Atualizar o script depois
 
 Alterar o texto no editor não atualiza o link publicado. Use **Implantar → Gerenciar implantações → editar → Nova versão → Implantar**, mantendo o mesmo link.
+
+Se um campo do Setor 1 for adicionado, renomeado ou reordenado, a lista de colunas do histórico no sistema, o `HEADERS` deste script e os testes precisam ser atualizados juntos.
