@@ -1180,14 +1180,14 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 1.5px solid var(--color-primary);
+  border: 1.5px solid var(--color-primary-border-strong);
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--color-primary);
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 700;
   line-height: 1;
   text-transform: none;
@@ -1202,7 +1202,7 @@ body {
 .anexos-info-btn::after {
   content: '';
   position: absolute;
-  inset: -8px;
+  inset: -10px;
 }
 .anexos-info-btn:hover,
 .anexos-info-btn[aria-expanded='true'] {
@@ -1225,15 +1225,16 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 46px;
-  padding: 3px var(--space-2);
-  border: 1px solid var(--color-primary-border-strong);
+  height: 28px;
+  min-width: 52px;
+  padding: 0 var(--space-2);
+  border: 1.5px solid var(--color-primary-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text-secondary);
   font-size: 0.75rem;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .anexos-count.is-full {
@@ -1252,8 +1253,8 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1.5px solid var(--color-primary-border-strong);
   border-radius: 50%;
@@ -1271,12 +1272,12 @@ body {
 .file-upload-btn::after {
   content: '';
   position: absolute;
-  inset: -6px;
+  inset: -8px;
 }
 .file-upload-btn svg {
   display: block;
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+  width: var(--icon-md);
+  height: var(--icon-md);
   flex-shrink: 0;
 }
 .file-upload-btn:hover:not(:disabled) {
@@ -1316,13 +1317,15 @@ body {
   font-weight: 700;
 }
 .anexos-empty {
-  margin: 0;
-  padding: var(--space-2) 0;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: var(--space-1) var(--space-3);
   text-align: center;
+  text-wrap: balance;
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.4;
 }
 .anexos-limit-warning {
   margin: 0 0 var(--space-2);
