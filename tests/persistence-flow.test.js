@@ -430,14 +430,12 @@ describe('persistence flow: real-world scenarios', () => {
       document.getElementById('uc').value = '11111';
       document.getElementById('os').value = '22222';
       state.iniciaisValido = true;
+      state._createdAt = '2024-01-01T00:00:00.000Z';
       await saveState();
       const uuid = state.currentUUID;
 
       const firstRecord = await getRecord(uuid);
       const originalCreatedAt = firstRecord.createdAt;
-
-      // Wait a bit to ensure timestamps would differ
-      await new Promise(r => setTimeout(r, 50));
 
       // Edit and save multiple times
       document.getElementById('lider').value = 'ANDRE DE SOUSA CARVALHO';

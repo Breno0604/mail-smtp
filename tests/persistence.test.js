@@ -124,8 +124,6 @@ describe('persistence — early return guards', () => {
     const firstRecords = await getAllRecords();
     const createdAt = firstRecords[0].createdAt;
 
-    await new Promise(r => setTimeout(r, 50));
-
     // Update a field
     document.getElementById('lider').value = 'ANDRE DE SOUSA CARVALHO';
     await saveState();
@@ -175,28 +173,29 @@ describe('persistence — debouncedSave', () => {
     localStorage.clear();
   });
 
-  it('should debounce: fire once after 1s, reset on rapid calls', async () => {
+  it('should debounce: save once after 1s even with rapid calls', async () => {
     document.getElementById('uc').value = '11111';
     document.getElementById('os').value = '22222';
     state.iniciaisValido = true;
 
-    // Timer shouldn't have fired yet immediately
-    let records = await getAllRecords();
-    expect(records).toHaveLength(0);
+    vi.useFakeTimers();
+    try {
+      debouncedSave();
+      debouncedSave();
+      debouncedSave();
 
-    // Call debouncedSave — will fire after 1s
-    debouncedSave();
+      await vi.advanceTimersByTimeAsync(999);
+      expect(state.currentUUID).toBe('');
 
-    // Wait just under 1s — should NOT have saved
-    await new Promise(r => setTimeout(r, 800));
-    records = await getAllRecords();
-    expect(records).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+    } finally {
+      vi.useRealTimers();
+    }
 
-    // Wait remaining time — now should have saved
-    await new Promise(r => setTimeout(r, 300));
-    expect(state.currentUUID).toBeTruthy();
-    records = await getAllRecords();
-    expect(records).toHaveLength(1);
+    await vi.waitFor(async () => {
+      expect(state.currentUUID).toBeTruthy();
+      expect(await getAllRecords()).toHaveLength(1);
+    });
   });
 });
 

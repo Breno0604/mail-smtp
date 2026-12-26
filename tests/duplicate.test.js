@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { checkDuplicate } from '../scripts/duplicate.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
@@ -19,6 +19,9 @@ describe('duplicate', () => {
     state.currentUUID = '';
     await clearDB();
   });
+
+  const waitForModal = () =>
+    vi.waitFor(() => expect(DOM.dupModal.classList.contains('hidden')).toBe(false));
 
   describe('checkDuplicate', () => {
     it('should resolve true when no currentUUID', async () => {
@@ -66,8 +69,7 @@ describe('duplicate', () => {
       });
 
       const promise = checkDuplicate();
-      // Wait briefly for the promise microtask
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await waitForModal();
 
       // Modal should be visible
       expect(DOM.dupModal.classList.contains('hidden')).toBe(false);
@@ -98,7 +100,7 @@ describe('duplicate', () => {
       });
 
       const promise = checkDuplicate();
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await waitForModal();
 
       expect(DOM.dupModal.classList.contains('hidden')).toBe(false);
       DOM.dupModalCancel.click();
@@ -120,7 +122,7 @@ describe('duplicate', () => {
       });
 
       const promise = checkDuplicate();
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await waitForModal();
 
       expect(DOM.dupModal.classList.contains('hidden')).toBe(false);
       expect(DOM.dupModalTitle.textContent).toBe('Envio não confirmado');
@@ -146,7 +148,7 @@ describe('duplicate', () => {
       });
 
       const promise = checkDuplicate();
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await waitForModal();
 
       expect(DOM.dupModalTitle.textContent).toBe('Envio não confirmado');
       DOM.dupModalCancel.click();
@@ -172,7 +174,7 @@ describe('duplicate', () => {
       });
 
       const promise = checkDuplicate();
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await waitForModal();
 
       expect(DOM.dupModalTitle.textContent).toBe('Registro já enviado');
 
@@ -198,7 +200,7 @@ describe('duplicate', () => {
       });
 
       const promise = checkDuplicate();
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await waitForModal();
 
       expect(DOM.dupModalTitle.textContent).toBe('Registro já enviado');
       expect(DOM.dupModalBody.querySelector('img')).toBeNull();
@@ -223,7 +225,7 @@ describe('duplicate', () => {
       });
 
       const promise = checkDuplicate();
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await waitForModal();
 
       expect(DOM.dupModalTitle.textContent).toBe('Envio não confirmado');
       expect(DOM.dupModalBody.querySelector('img')).toBeNull();
@@ -252,7 +254,7 @@ describe('duplicate', () => {
       });
 
       const promise = checkDuplicate();
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await waitForModal();
 
       DOM.dupModalConfirm.click();
       await promise;
@@ -277,7 +279,7 @@ describe('duplicate', () => {
       });
 
       const promise = checkDuplicate();
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await waitForModal();
 
       DOM.dupModalCancel.click();
       await promise;

@@ -178,12 +178,15 @@ describe('G5: generateUUID fallback path', () => {
   it('should generate valid UUID using fallback when crypto.randomUUID is undefined', () => {
     const originalRandomUUID = crypto.randomUUID;
     crypto.randomUUID = undefined;
-
-    const uuid = generateUUID();
-    expect(uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    expect(uuid.length).toBe(36);
-
-    crypto.randomUUID = originalRandomUUID;
+    try {
+      const uuid = generateUUID();
+      expect(uuid).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      );
+      expect(uuid.length).toBe(36);
+    } finally {
+      crypto.randomUUID = originalRandomUUID;
+    }
   });
 });
 

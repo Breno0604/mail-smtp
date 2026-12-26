@@ -146,14 +146,13 @@ describe('utils', () => {
 
   describe('formatDate', () => {
     it('should format a valid ISO date string', () => {
-      const result = formatDate('2024-03-15T14:30:00');
-      // Date parsing may be timezone-dependent; just check structure
-      expect(result).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+      const local = new Date(2024, 2, 15, 14, 30);
+      expect(formatDate(local.toISOString())).toBe('15/03/2024 14:30');
     });
 
     it('should format midnight correctly', () => {
-      const result = formatDate('2024-01-01T00:00:00');
-      expect(result).toMatch(/^\d{2}\/\d{2}\/\d{4} 00:00$/);
+      const local = new Date(2024, 0, 1, 0, 0);
+      expect(formatDate(local.toISOString())).toBe('01/01/2024 00:00');
     });
 
     it('should return empty string for null', () => {
@@ -169,16 +168,12 @@ describe('utils', () => {
     });
 
     it('should pad single-digit months and days', () => {
-      const result = formatDate('2024-03-05T06:07:00');
-      expect(result).toMatch(/^05\/03\/2024 06:07$/);
+      const local = new Date(2024, 2, 5, 6, 7);
+      expect(formatDate(local.toISOString())).toBe('05/03/2024 06:07');
     });
 
-    it('should handle date-only strings', () => {
-      const result = formatDate('2024-12-25');
-      // Timezone-dependent, just check structure and that date is present
-      expect(result).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
-      // Verify the date parts parse correctly
-      expect(result).toContain('/12/2024');
+    it('should format date-only strings without timezone shift when dateOnly is true', () => {
+      expect(formatDate('2024-12-25', { dateOnly: true })).toBe('25/12/2024');
     });
   });
 
