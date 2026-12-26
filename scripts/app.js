@@ -165,10 +165,21 @@ export async function offerCleanupOldRecords() {
   );
   if (!confirmed) return;
 
+  let removed = 0;
   for (const record of removable) {
-    await deleteRecord(record.uuid);
+    try {
+      await deleteRecord(record.uuid);
+      removed += 1;
+    } catch (err) {
+      console.error('offerCleanupOldRecords delete error:', err);
+    }
   }
-  showToast(`${removable.length} envio(s) removido(s).`, true);
+  if (removed > 0) {
+    showToast(`${removed} envio(s) removido(s).`, true);
+  }
+  if (removed < removable.length) {
+    showToast(`Não foi possível remover ${removable.length - removed} envio(s) antigo(s).`, false);
+  }
 }
 
 const TEXT_INPUT_TYPES = new Set(['text', 'search', 'tel', 'url', 'email', 'password']);
@@ -362,20 +373,32 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Keep focused input visible when Android virtual keyboard opens
+  let scrollRafId = null;
+  let scrollTimerId = null;
   window.visualViewport?.addEventListener('resize', () => {
     const focused = document.activeElement;
     if (!focused || focused === document.body) return;
     const tag = focused.tagName;
     if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') return;
+    if (scrollRafId !== null && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(scrollRafId);
+      scrollRafId = null;
+    }
+    if (scrollTimerId !== null) {
+      clearTimeout(scrollTimerId);
+      scrollTimerId = null;
+    }
     const scrollToField = () => {
+      scrollRafId = null;
+      scrollTimerId = null;
       if (document.activeElement !== focused) return;
       if (typeof focused.scrollIntoView !== 'function') return;
       focused.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
     if (typeof window.requestAnimationFrame === 'function') {
-      window.requestAnimationFrame(scrollToField);
+      scrollRafId = window.requestAnimationFrame(scrollToField);
     } else {
-      setTimeout(scrollToField, 100);
+      scrollTimerId = setTimeout(scrollToField, 100);
     }
   });
 });

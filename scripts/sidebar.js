@@ -235,7 +235,12 @@ async function loadRecord(record) {
 }
 
 export function initSidebarFilter() {
+  let filterTimer = null;
   DOM.sidebarFilter.addEventListener('input', () => {
-    renderSidebar(DOM.sidebarFilter.value);
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      filterTimer = null;
+      renderSidebar(DOM.sidebarFilter.value);
+    }, 150);
   });
 }
