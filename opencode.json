@@ -3,7 +3,6 @@
   "default_agent": "orquestrador",
   "model": "opencode/big-pickle",
   "small_model": "opencode/deepseek-v4-flash-free",
-  "plugin": ["superpowers@git+https://github.com/obra/superpowers.git"],
   "skills": {
     "paths": [".opencode/skills"]
   },
@@ -11,7 +10,7 @@
     "servers": {
       "graphify-local": {
         "type": "local",
-        "command": ["graphify-mcp", "C:\\Projetos\\mail-smtp\\graphify-out\\graph.json"],
+        "command": ["graphify-mcp", "C:\\web-projects\\mail\\graphify-out\\graph.json"],
         "protocol": "legacy"
       }
     }
