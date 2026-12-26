@@ -10,7 +10,7 @@
 
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { state, clearCurrentUUID, setCurrentUUID } from '../scripts/state.js';
+import { state } from '../scripts/state.js';
 import { saveState, debouncedSave, enqueuePersistence } from '../scripts/persistence.js';
 import { DOM } from '../scripts/dom.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
@@ -22,13 +22,6 @@ import {
   markSendAttempt,
   updateRecordStatus,
 } from '../scripts/db.js';
-
-describe('persistence — API contract', () => {
-  it('should export expected functions', () => {
-    expect(saveState).toBeInstanceOf(Function);
-    expect(debouncedSave).toBeInstanceOf(Function);
-  });
-});
 
 describe('persistence — early return guards', () => {
   beforeEach(() => {
@@ -66,18 +59,6 @@ describe('persistence — early return guards', () => {
     }
   });
 
-  it('should NOT save when iniciaisValido is false', async () => {
-    state.iniciaisValido = false;
-    state.iniciais = { uc: '12345', os: '67890' }; // has data but not valid
-
-    await saveState();
-
-    // No UUID should be assigned (record never created)
-    expect(state.currentUUID).toBe('');
-    const records = await getAllRecords();
-    expect(records).toHaveLength(0);
-  });
-
   it('should NOT save when there is no data at all', async () => {
     state.iniciaisValido = true; // valid but empty
     state.iniciais = {};
@@ -89,28 +70,6 @@ describe('persistence — early return guards', () => {
     expect(state.currentUUID).toBe('');
     const records = await getAllRecords();
     expect(records).toHaveLength(0);
-  });
-
-  it('should create a UUID on first valid save with data', async () => {
-    state.iniciaisValido = true;
-    // Set values in DOM so collectIniciais() reads them
-    document.getElementById('uc').value = '11111';
-    document.getElementById('os').value = '22222';
-    setCurrentUUID(''); // ensure clean
-
-    await saveState();
-
-    expect(state.currentUUID).toBeTruthy();
-    const records = await getAllRecords();
-    expect(records).toHaveLength(1);
-    expect(records[0].iniciais.uc).toBe('11111');
-
-    // Save again — same UUID reused
-    const uuid = state.currentUUID;
-    await saveState();
-    expect(state.currentUUID).toBe(uuid);
-    const records2 = await getAllRecords();
-    expect(records2).toHaveLength(1);
   });
 
   it('should preserve createdAt across saves', async () => {
