@@ -11,9 +11,11 @@ const vendorFiles = [
 ];
 
 describe('pdf vendor files', () => {
-  it.each(vendorFiles)('%s existe e não está vazio', file => {
-    const fullPath = path.resolve(__dirname, '..', file);
-    expect(fs.existsSync(fullPath)).toBe(true);
-    expect(fs.statSync(fullPath).size).toBeGreaterThan(0);
+  it('todos os arquivos vendorizados existem e não estão vazios', () => {
+    vendorFiles.forEach(file => {
+      const fullPath = path.resolve(__dirname, '..', file);
+      expect(fs.existsSync(fullPath), file).toBe(true);
+      expect(fs.statSync(fullPath).size, file).toBeGreaterThan(0);
+    });
   });
 });

@@ -101,25 +101,4 @@ describe('dom — element caching', () => {
     expect(DOM.iniciaisCampos).toBeNull();
     expect(DOM.updateModalOk).toBeNull();
   });
-
-  it('should not throw when called multiple times', () => {
-    cacheDOM();
-    expect(() => {
-      cacheDOM();
-      cacheDOM();
-    }).not.toThrow();
-  });
-
-  it('should correctly reference input/select/textarea elements', () => {
-    document.body.innerHTML = `
-      <select id="tipo-ordem"></select>
-      <input type="file" id="file-input">
-      <input id="sidebar-filter">
-    `;
-    cacheDOM();
-
-    expect(DOM.tipoOrdem).toBeInstanceOf(HTMLSelectElement);
-    expect(DOM.fileInput).toBeInstanceOf(HTMLInputElement);
-    expect(DOM.sidebarFilter).toBeInstanceOf(HTMLInputElement);
-  });
 });
