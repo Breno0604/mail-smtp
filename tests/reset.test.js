@@ -63,7 +63,7 @@ describe('reset', () => {
       expect(DOM.camposInstalados.innerHTML).toBe('');
       expect(DOM.camposRetirados.innerHTML).toBe('');
       expect(DOM.previewGrid.innerHTML).toBe('');
-      expect(DOM.fileCount.textContent).toBe('0 / 12');
+      expect(DOM.fileCount.textContent).toBe('0/12');
       expect(DOM.errorMsg.style.display).toBe('none');
     });
 

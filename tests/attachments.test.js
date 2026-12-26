@@ -79,7 +79,7 @@ describe('attachments', () => {
       const file = createFile('test.jpg');
       const event = createFileEvent([file]);
       handleFileChange(event);
-      expect(DOM.fileCount.textContent).toBe('1 / 12');
+      expect(DOM.fileCount.textContent).toBe('1/12');
     });
 
     it('should limit to 12 files and warn when files exceed remaining slots', () => {
@@ -108,7 +108,7 @@ describe('attachments', () => {
       handleFileChange(createFileEvent([image, pdf]));
       expect(state.attachments).toHaveLength(2);
       expect(state.attachments[1].name).toBe('doc.pdf');
-      expect(DOM.fileCount.textContent).toBe('2 / 12');
+      expect(DOM.fileCount.textContent).toBe('2/12');
     });
   });
 
@@ -133,9 +133,9 @@ describe('attachments', () => {
       const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' });
       state.attachments.push(file);
       updateFileCount();
-      expect(DOM.fileCount.textContent).toBe('1 / 12');
+      expect(DOM.fileCount.textContent).toBe('1/12');
       removeFile(0);
-      expect(DOM.fileCount.textContent).toBe('0 / 12');
+      expect(DOM.fileCount.textContent).toBe('0/12');
     });
   });
 
@@ -290,12 +290,12 @@ describe('attachments', () => {
         new File(['b'], 'b.jpg', { type: 'image/jpeg' })
       );
       updateFileCount();
-      expect(DOM.fileCount.textContent).toBe('2 / 12');
+      expect(DOM.fileCount.textContent).toBe('2/12');
     });
 
     it('should show 0 / 12 when no files', () => {
       updateFileCount();
-      expect(DOM.fileCount.textContent).toBe('0 / 12');
+      expect(DOM.fileCount.textContent).toBe('0/12');
     });
 
     it('should show max count when at limit', () => {
@@ -303,7 +303,7 @@ describe('attachments', () => {
         state.attachments.push(new File(['x'], `f-${i}.jpg`, { type: 'image/jpeg' }));
       }
       updateFileCount();
-      expect(DOM.fileCount.textContent).toBe('12 / 12');
+      expect(DOM.fileCount.textContent).toBe('12/12');
     });
   });
 

@@ -84,16 +84,49 @@ export function createTestDOM(opts = {}) {
 
       <!-- Section 4: Anexos -->
       <section class="sec-card" id="sec-anexos">
-        <div class="sec-head"><span class="sec-num">4</span> Anexos</div>
-        <div class="sec-body">
-          <div id="file-upload-area" aria-label="Selecionar imagens ou PDFs" role="button" tabindex="0">
-            <span id="file-count">0 / 12</span>
-            <p class="upload-warning">Mínimo 2 anexos (imagens ou PDFs)</p>
+        <div class="sec-head sec-head-anexos" id="anexos-header">
+          <div class="anexos-head-title min-w-0">
+            <span class="sec-num">4</span>
+            <span class="anexos-title min-w-0">Anexos</span>
+            <button
+              type="button"
+              class="anexos-info-btn"
+              id="anexos-info-btn"
+              aria-label="Informações sobre anexos"
+              title="Informações sobre anexos"
+              aria-expanded="false"
+              aria-controls="anexos-info-popover"
+            ><span aria-hidden="true">i</span></button>
           </div>
-          <input type="file" id="file-input" accept="image/*,application/pdf,.pdf" multiple>
+          <div class="anexos-head-actions shrink-0 whitespace-nowrap">
+            <span class="file-count anexos-count" id="file-count">0/12</span>
+            <button
+              type="button"
+              class="file-upload-btn"
+              id="file-upload-btn"
+              aria-label="Adicionar anexos (imagens ou PDFs)"
+              title="Adicionar anexos"
+            ><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+          </div>
+        </div>
+        <div class="sec-body">
+          <p class="anexos-empty" id="anexos-empty">Nenhum anexo adicionado. Use o clipe no cabeçalho para adicionar imagens ou PDFs.</p>
+          <p class="anexos-limit-warning hidden" id="anexos-limit-warning" role="status">Limite de 12 anexos atingido. Remova um anexo para adicionar outro.</p>
+          <input type="file" id="file-input" accept="image/*,application/pdf,.pdf" multiple class="hidden" aria-label="Selecionar imagens ou PDFs">
           <div id="preview-grid"></div>
         </div>
       </section>
+
+      <div
+        class="anexos-info-popover hidden"
+        id="anexos-info-popover"
+        role="dialog"
+        aria-label="Informações sobre anexos"
+        aria-describedby="anexos-info-min"
+      >
+        <p id="anexos-info-min">Mínimo 2 anexos (imagens ou PDFs)</p>
+        <p>Máximo de 12 arquivos</p>
+      </div>
 
       <!-- Section 5: Revisão -->
       <section class="sec-card" id="sec-revisao">

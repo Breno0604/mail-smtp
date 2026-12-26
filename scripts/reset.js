@@ -4,7 +4,7 @@ import { cancelDebouncedSave } from './persistence.js';
 import { renderIniciais } from './iniciais.js';
 import { handleTipoChange } from './retornos.js';
 import { renderEquipamentos } from './equipment.js';
-import { updateFileCount } from './attachments.js';
+import { resetAttachmentUi } from './attachments.js';
 import { hideError } from './ui.js';
 import { updateLivePreview } from './email.js';
 import { collectIniciais } from './collectors.js';
@@ -50,7 +50,7 @@ export function resetForm() {
 
   DOM.previewGrid.innerHTML = '';
 
-  updateFileCount();
+  resetAttachmentUi();
   hideError();
   clearCurrentUUID();
   updateLivePreview();
