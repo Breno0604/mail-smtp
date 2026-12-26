@@ -67,6 +67,9 @@ async function handleLogin(event) {
 
   if (!account) {
     loginThrottle.registerFailure(key);
+    if (accounts.length === 0) {
+      log('error', { code: 'AUTH_CONFIG_INVALID', requestId });
+    }
     log('warn', { code: 'AUTH_FAILED', requestId });
     await wait(FAILURE_DELAY_MS);
     return json(401, { error: 'Matrícula inválida.' });

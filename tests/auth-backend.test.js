@@ -110,6 +110,18 @@ describe('netlify/functions/auth.cjs', () => {
     expect(res.headers['Set-Cookie']).toContain('Max-Age=0');
   });
 
+  it('aceita a variável em uma linha só separada por ponto e vírgula', async () => {
+    const anterior = process.env.TECNICOS_MATRICULAS;
+    process.env.TECNICOS_MATRICULAS = 'Ana Souza=001234; Bruno Lima=654321';
+    try {
+      const res = await call('POST', { body: { matricula: '001234' } });
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ tecnico: 'Ana Souza' });
+    } finally {
+      process.env.TECNICOS_MATRICULAS = anterior;
+    }
+  });
+
   it('rejeita método não permitido', async () => {
     const res = await call('PUT');
     expect(res.statusCode).toBe(405);
