@@ -19,6 +19,7 @@ Todas ficam em `.opencode/skills/<nome>/SKILL.md`:
 - **alerting-observability-guide**: criar/alterar código de erro ou evento, telemetria, alertas, cooldowns, mensagens de alerta ou logs estruturados.
 - **ui-design-system-mobile-guide**: criar/ajustar componente visual, CSS/layout, responsividade, área de toque, popover, cabeçalho fixo, modo retrato ou classe Tailwind estática.
 - **attachments-pdf-pipeline-guide**: alterar upload/tipos aceitos, compressão de imagem/PDF, pré-visualização/lightbox, limites de anexo ou preparo de anexos para envio.
+- **skill-auditor**: auditar, corrigir e sincronizar as demais skills após mudanças arquiteturais relevantes, criação/remoção de skill, conflito entre skill e código ou padrão recorrente de erro da IA.
 - **pipeline-orquestrador**: atuando como orquestrador delegando tarefas independentes/paralelas para subagentes.
 - **pipeline-subagente**: executando uma task delegada pelo orquestrador (autodescoberta de contexto do projeto).
 
