@@ -200,6 +200,10 @@ exports.handler = async event => {
       }
     }
 
+    if (attachments !== undefined && !Array.isArray(attachments)) {
+      return { statusCode: 400, body: JSON.stringify({ error: "Campo 'attachments' inválido." }) };
+    }
+
     if (attachments && attachments.length > 12) {
       const message = 'Mais de 12 anexos no envio.';
       await reportFailure({
@@ -215,6 +219,9 @@ exports.handler = async event => {
 
     if (attachments) {
       for (const att of attachments) {
+        if (!att || typeof att.filename !== 'string' || typeof att.content !== 'string') {
+          return { statusCode: 400, body: JSON.stringify({ error: 'Anexo inválido.' }) };
+        }
         // ── Segurança: sanitiza nome do arquivo ─────────────────
         att.filename = att.filename.replace(/[^a-zA-Z0-9._-]/g, '_');
 

@@ -340,7 +340,7 @@ async function notifyServerError(payload, deps = {}) {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-alert-key': process.env.SMTP_PASS || '',
+          'x-alert-key': process.env.ALERT_KEY || process.env.SMTP_PASS || '',
         },
         body: JSON.stringify({
           code: payload.code,

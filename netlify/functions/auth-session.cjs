@@ -55,8 +55,9 @@ function findAccountByMatricula(accounts, matricula) {
 }
 
 function signPayload(payloadPart, matricula) {
+  const secret = process.env.SESSION_SECRET || SESSION_KEY_PURPOSE;
   const key = crypto
-    .createHmac('sha256', SESSION_KEY_PURPOSE)
+    .createHmac('sha256', secret)
     .update(String(matricula))
     .digest();
   return crypto.createHmac('sha256', key).update(payloadPart).digest('base64url');
@@ -142,8 +143,23 @@ function createLoginThrottle({
   maxFailures = 5,
   windowMs = 60 * 1000,
   blockMs = 60 * 1000,
+  maxEntries = 5000,
 } = {}) {
   const attempts = new Map();
+
+  function pruneExpired(t) {
+    for (const [k, entry] of attempts) {
+      if (entry.blockedUntil && entry.blockedUntil <= t) {
+        attempts.delete(k);
+      } else if (!entry.blockedUntil && t - entry.firstAt >= windowMs) {
+        attempts.delete(k);
+      }
+    }
+    if (attempts.size >= maxEntries) {
+      const oldestKey = attempts.keys().next().value;
+      if (oldestKey !== undefined) attempts.delete(oldestKey);
+    }
+  }
 
   return {
     isBlocked(key) {
@@ -162,6 +178,9 @@ function createLoginThrottle({
     },
     registerFailure(key) {
       const t = now();
+      if (!attempts.has(key) && attempts.size >= maxEntries) {
+        pruneExpired(t);
+      }
       let entry = attempts.get(key);
       if (!entry || t - entry.firstAt >= windowMs) {
         entry = { count: 0, firstAt: t, blockedUntil: 0 };
