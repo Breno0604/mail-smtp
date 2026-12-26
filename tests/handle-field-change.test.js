@@ -67,7 +67,7 @@ describe('handleFieldChange — campos não textuais não sofrem uppercase/sele�
     resetState();
     createTestDOM();
     document.dispatchEvent(new Event('DOMContentLoaded'));
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await Promise.resolve();
     cancelDebouncedSave();
     for (const record of await getAllRecords()) await deleteRecord(record.uuid);
     localStorage.clear();

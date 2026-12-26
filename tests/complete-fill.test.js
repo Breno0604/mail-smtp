@@ -692,9 +692,6 @@ describe('advanced persistence scenarios', () => {
     const first = await getRecord(uuid);
     const originalCreatedAt = first.createdAt;
 
-    // Wait to ensure different timestamp
-    await new Promise(r => setTimeout(r, 50));
-
     // Multiple saves
     document.getElementById('lider').value = 'ANDRE DE SOUSA CARVALHO';
     await saveState();

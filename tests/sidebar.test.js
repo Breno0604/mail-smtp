@@ -308,7 +308,7 @@ describe('sidebar', () => {
       deleteBtn.click();
       await flushPromises();
       DOM.confirmModalOk.onclick();
-      await new Promise(r => setTimeout(r, 30));
+      await flushPromises();
 
       // A exclusão está na fila atrás do save lento: o registro ainda existe.
       expect((await getAllRecords()).length).toBe(1);

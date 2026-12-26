@@ -198,12 +198,13 @@ describe('coordenadas — sem captura automática ao iniciar', () => {
       value: { getCurrentPosition },
     });
 
-    document.dispatchEvent(new Event('DOMContentLoaded'));
-    await new Promise(r => setTimeout(r, 50));
-
-    expect(getCurrentPosition).not.toHaveBeenCalled();
-    expect(scheduleSendWarmup).toHaveBeenCalled();
-    delete navigator.geolocation;
+    try {
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+      await vi.waitFor(() => expect(scheduleSendWarmup).toHaveBeenCalled());
+      expect(getCurrentPosition).not.toHaveBeenCalled();
+    } finally {
+      delete navigator.geolocation;
+    }
   });
 
   it('inicializa mesmo se navigator.storage.persist() rejeitar', async () => {
@@ -225,11 +226,10 @@ describe('coordenadas — sem captura automática ao iniciar', () => {
 
     try {
       document.dispatchEvent(new Event('DOMContentLoaded'));
-      await new Promise(r => setTimeout(r, 50));
+      await vi.waitFor(() => expect(document.getElementById('tipo-ordem')).toBeTruthy());
 
       // O formulário foi renderizado/inicializado apesar da rejeição.
       expect(document.getElementById('uc')).toBeTruthy();
-      expect(document.getElementById('tipo-ordem')).toBeTruthy();
     } finally {
       if (storageDescriptor) {
         Object.defineProperty(navigator, 'storage', storageDescriptor);
@@ -259,8 +259,7 @@ describe('coordenadas — sem captura automática ao iniciar', () => {
 
     try {
       document.dispatchEvent(new Event('DOMContentLoaded'));
-      await new Promise(r => setTimeout(r, 50));
-      expect(lock).toHaveBeenCalledWith('portrait');
+      await vi.waitFor(() => expect(lock).toHaveBeenCalledWith('portrait'));
     } finally {
       if (orientationDescriptor) {
         Object.defineProperty(window.screen, 'orientation', orientationDescriptor);
