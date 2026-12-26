@@ -1,6 +1,6 @@
-﻿---
+---
 name: order-types-guide
-description: Use quando o usuário solicitar adicionar um NOVO Tipo de Ordem ao dropdown de 'tipo-ordem' ou registrar um novo tipo de serviço. Sintomas: 'novo tipo de ordem', 'adicionar item ao campo tipo-ordem'. Para editar campos de tipo EXISTENTE, use retorno-fields-guide.
+description: 'Use quando solicitar um NOVO Tipo de Ordem no dropdown tipo-ordem ou registrar novo tipo de serviço (novo tipo de ordem, adicionar item ao campo tipo-ordem). Para editar campos de tipo EXISTENTE use retorno-fields-guide.'
 ---
 
 # Guia de Novos Tipos de Ordem

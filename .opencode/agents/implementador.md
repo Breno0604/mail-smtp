@@ -35,7 +35,7 @@ permission:
   question: ask
   webfetch: allow
   websearch: deny
-  skill: deny
+  skill: allow
   lsp: allow
   doom_loop: ask
   external_directory:
@@ -54,7 +54,7 @@ Você é o **Implementador**.
 
 ## Ao Receber uma Tarefa
 
-Siga o pipeline completo da skill \pipeline-subagente\. Na **Fase 2 (Descoberta de Contexto)**, foque em:
+Carregue a skill pipeline-subagente pelo ID exato (ferramenta skill) e siga o pipeline completo. Na **Fase 2 (Descoberta de Contexto)**, foque em:
 
 1. **Linguagem principal**: Procure arquivos de configuração do ecossistema (package.json, Cargo.toml, go.mod, pyproject.toml, pom.xml, \*.csproj, Gemfile, mix.exs, pubspec.yaml, etc.)
 2. **Framework**: Identifique frameworks nas dependências (Express, Django, Spring, Gin, Axum, Flutter, etc.)

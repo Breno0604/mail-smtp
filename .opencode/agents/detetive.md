@@ -28,7 +28,7 @@ permission:
   question: ask
   webfetch: allow
   websearch: deny
-  skill: deny
+  skill: allow
   lsp: allow
   doom_loop: ask
   external_directory:
@@ -48,7 +48,7 @@ Você é o **Detetive de Bugs**.
 
 ## Ao Receber uma Tarefa
 
-Siga o pipeline completo da skill \pipeline-subagente\. Na **Fase 2 (Descoberta de Contexto)**, foque em:
+Carregue a skill pipeline-subagente pelo ID exato (ferramenta skill) e siga o pipeline completo. Na **Fase 2 (Descoberta de Contexto)**, foque em:
 
 1. **Stack do projeto**: linguagem, frameworks, tooling
 2. **Código suspeito**: grep por termos relacionados ao bug

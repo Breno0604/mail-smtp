@@ -1,27 +1,20 @@
 # Mail MVP — AGENTS.md
 
-## Always-on skills
+## Skills
 
-- **clean-code-principles** (`.opencode/skills/clean-code-principles/`): planning, modularity, dependencies and clean code — load **always** before any code change
+As skills ficam em `.opencode/skills/<id>/SKILL.md` e são descobertas automaticamente pelo OpenCode; o catálogo e os gatilhos de cada uma estão no próprio `SKILL.md` (`description`). Este bloco define só precedência e combinação:
 
-## Conditional skills
+- Carregue `clean-code-principles` antes de qualquer alteração de código.
+- Feature nova: `feature-development-guide` + skill da área (`pwa-offline-release-guide`, `persistence-data-integrity-guide`, `alerting-observability-guide`, `ui-design-system-mobile-guide`, `attachments-pdf-pipeline-guide`).
+- Bug/regressão/teste falhando: `debugging-guide` + skill da área quando envolver cache/offline, schema/quota, PDF/anexos ou alertas/telemetria.
+- Texto visível: `ui-text-guide`; layout/CSS/toque: `ui-design-system-mobile-guide`.
+- Tipo de Ordem novo: `order-types-guide`; campos de tipo existente: `retorno-fields-guide`.
+- E-mail principal do formulário: `email-composition-guide`; alertas/logs: `alerting-observability-guide`.
+- Auditoria/sincronização de skills: `skill-auditor`.
+- Delegação: `pipeline-orquestrador` no orquestrador e `pipeline-subagente` no subagente — skills internas, ocultas do anúncio automático; carregue pelo ID exato quando estiver nesse papel.
+- Para forçar uma skill específica no pedido, use `@skill-id`.
 
-Todas ficam em `.opencode/skills/<nome>/SKILL.md`:
-
-- **retorno-fields-guide**: load **before** any task involving adding, modifying, or creating retorno fields for Tipos de Ordem. Triggered by mentions of "campos de retorno", "novos campos", "Tipo de Ordem", or references to `dados_projeto/tipos_ordem_template.xlsx` (planilha parcial e desatualizada — o código é a fonte de verdade).
-- **order-types-guide**: adicionar um NOVO Tipo de Ordem ao dropdown de `tipo-ordem`/registrar novo tipo de serviço ("novo tipo de ordem").
-- **debugging-guide**: usuário reporta bug, comportamento inesperado, regressão ou teste falhando.
-- **feature-development-guide**: feature nova (seção, componente, validação, store IndexedDB, event listener, API) que não se encaixa nas skills específicas.
-- **ui-text-guide**: mudar texto visível na UI (labels, placeholders, mensagens, modais, botões, títulos, estados vazios).
-- **email-composition-guide**: alterar assunto, corpo, template, placeholder, variante ou formatação do e-mail enviado.
-- **pwa-offline-release-guide**: adicionar/remover script, CSS, ícone ou arquivo público; alterar `sw.js`, cache offline, manifest, `netlify.toml`/`prepare-publish.cjs` ou preparar release.
-- **persistence-data-integrity-guide**: alterar schema/state, `db.js`, `persistence.js`, `restore.js`, `reset.js`, rascunho, quota, limpeza de registros ou snapshot/status de envio.
-- **alerting-observability-guide**: criar/alterar código de erro ou evento, telemetria, alertas, cooldowns, mensagens de alerta ou logs estruturados.
-- **ui-design-system-mobile-guide**: criar/ajustar componente visual, CSS/layout, responsividade, área de toque, popover, cabeçalho fixo, modo retrato ou classe Tailwind estática.
-- **attachments-pdf-pipeline-guide**: alterar upload/tipos aceitos, compressão de imagem/PDF, pré-visualização/lightbox, limites de anexo ou preparo de anexos para envio.
-- **skill-auditor**: auditar, corrigir e sincronizar as demais skills após mudanças arquiteturais relevantes, criação/remoção de skill, conflito entre skill e código ou padrão recorrente de erro da IA.
-- **pipeline-orquestrador**: atuando como orquestrador delegando tarefas independentes/paralelas para subagentes.
-- **pipeline-subagente**: executando uma task delegada pelo orquestrador (autodescoberta de contexto do projeto).
+IDs disponíveis: `alerting-observability-guide`, `attachments-pdf-pipeline-guide`, `clean-code-principles`, `debugging-guide`, `email-composition-guide`, `feature-development-guide`, `order-types-guide`, `persistence-data-integrity-guide`, `pipeline-orquestrador`, `pipeline-subagente`, `pwa-offline-release-guide`, `retorno-fields-guide`, `skill-auditor`, `ui-design-system-mobile-guide`, `ui-text-guide`.
 
 ## Stack
 

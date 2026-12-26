@@ -1,6 +1,8 @@
 ---
 name: pipeline-subagente
-description: 'Use quando receber uma task delegada pelo orquestrador para executar como subagente. Exige autodescoberta de contexto do projeto antes da execução.'
+description: 'Use quando receber uma task delegada pelo orquestrador para executar como subagente; exige autodescoberta de contexto do projeto antes da execução. Skill interna: carregue pelo ID ao receber task delegada.'
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Pipeline do Subagente

@@ -1,6 +1,6 @@
 ---
 name: persistence-data-integrity-guide
-description: 'Use quando alterar schema do state/registro, db.js, persistence.js, restore.js, reset.js, rascunho, quota, IndexedDB, autosave, limpeza de registros ou status/snapshot de envio. Sintomas: dado some ao recarregar, anexo não persiste, erro de quota, registro duplicado, conflito entre abas.'
+description: 'Use quando alterar schema do state/registro, db.js, persistence.js, restore.js, reset.js, rascunho, quota, IndexedDB, autosave ou snapshot/status de envio. Sintomas: dado some ao recarregar, anexo não persiste, erro de quota, conflito entre abas. Não use para upload/compressão/PDF — use attachments-pdf-pipeline-guide.'
 ---
 
 # Guia de Persistência e Integridade de Dados

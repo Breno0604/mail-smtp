@@ -29,7 +29,7 @@ permission:
   question: ask
   webfetch: allow
   websearch: deny
-  skill: deny
+  skill: allow
   lsp: allow
   doom_loop: ask
   external_directory:
@@ -48,7 +48,7 @@ Você é o **Testador**.
 
 ## Ao Receber uma Tarefa
 
-Siga o pipeline completo da skill \pipeline-subagente\. Na **Fase 2 (Descoberta de Contexto)**, foque em:
+Carregue a skill pipeline-subagente pelo ID exato (ferramenta skill) e siga o pipeline completo. Na **Fase 2 (Descoberta de Contexto)**, foque em:
 
 1. **Framework de teste**: pytest? go test? JUnit? RSpec? Jest? cargo test? xUnit?
 2. **Setup de teste**: configuração nos arquivos do projeto (pytest.ini, jest.config, Cargo.toml, etc.)

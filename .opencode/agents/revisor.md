@@ -22,7 +22,7 @@ permission:
   question: ask
   webfetch: allow
   websearch: deny
-  skill: deny
+  skill: allow
   lsp: allow
   doom_loop: ask
   external_directory:
@@ -57,7 +57,7 @@ aplique os seguintes critérios:
 
 ## Ao Receber uma Tarefa
 
-Siga o pipeline completo da skill \pipeline-subagente\. Na **Fase 2 (Descoberta de Contexto)**, foque em:
+Carregue a skill pipeline-subagente pelo ID exato (ferramenta skill) e siga o pipeline completo. Na **Fase 2 (Descoberta de Contexto)**, foque em:
 
 1. **Stack do projeto**: Linguagem, frameworks, versões
 2. **Linters/tools**: ESLint? golangci-lint? clippy? pylint? rubocop? checkstyle?

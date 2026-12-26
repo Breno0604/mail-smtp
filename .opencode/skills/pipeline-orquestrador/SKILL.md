@@ -1,6 +1,8 @@
 ---
 name: pipeline-orquestrador
-description: 'Use quando estiver atuando como orquestrador delegando tarefas independentes/paralelas para subagentes, sem estado compartilhado. NÃO use para tarefas que você mesmo vai executar.'
+description: 'Use quando atuar como orquestrador delegando tarefas independentes/paralelas a subagentes; NÃO use para tarefas que você mesmo vai executar. Skill interna: carregue pelo ID quando estiver no papel de orquestrador.'
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Pipeline do Orquestrador

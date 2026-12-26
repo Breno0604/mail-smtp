@@ -1,6 +1,6 @@
-﻿---
+---
 name: email-composition-guide
-description: Use quando o usuário pedir para alterar assunto, corpo, template, placeholder, variante, ou formatação do email enviado. Sintomas: 'mudar o assunto do email', 'alterar template', 'adicionar campo no email'.
+description: 'Use quando alterar assunto, corpo, template, placeholder, variante ou formatação do e-mail principal do formulário (mudar o assunto, alterar template, adicionar campo no email). Não use para alertas/logs do sistema — use alerting-observability-guide.'
 ---
 
 # Guia de Composição de Email

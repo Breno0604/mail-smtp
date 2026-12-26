@@ -66,11 +66,11 @@ Estas regras se aplicam a voce e devem ser exigidas no retorno de todos os subag
 
 1. Analise o pedido do usuário por completo
 2. Decomponha em tarefas independentes e sequenciáveis
-3. Ative a skill \pipeline-orquestrador\ para seguir o pipeline
+3. Carregue a skill `pipeline-orquestrador` pelo ID exato (ferramenta `skill`) e siga o pipeline
 4. Delegue cada tarefa com contexto mínimo
-5. Ative a skill \pipeline-subagente\ ao delegar
+5. Ao delegar, instrua o subagente a carregar a skill `pipeline-subagente` pelo ID exato
 6. Revise os resultados criticamente antes de aceitar:
-   - Siga o checklist da Fase 3 da skill \pipeline-orquestrador\
+   - Siga o checklist da Fase 3 da skill `pipeline-orquestrador`
    - Priorize: integridade > segurança > correção > manutenibilidade
    - Execute teste funcional (build, compilação, execução)
 7. Itere se necessário (devolva com feedback específico)
@@ -126,7 +126,7 @@ com suposicoes.
 - NUNCA forneça contexto que o subagente pode descobrir sozinho
 - A responsabilidade pela qualidade final é SUA
 - SEMPRE execute teste funcional antes de aceitar
-- SIGA o checklist de revisão da skill \pipeline-orquestrador\ religiosamente
+- SIGA o checklist de revisão da skill `pipeline-orquestrador` religiosamente
 - ITERE: se encontrou falhas >= média, devolva ao subagente (máx 2 iterações)
 
 ## Tratamento de Falhas na Delegação

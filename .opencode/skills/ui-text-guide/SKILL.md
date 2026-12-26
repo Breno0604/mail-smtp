@@ -1,6 +1,6 @@
-﻿---
+---
 name: ui-text-guide
-description: Use quando o usuário pedir para mudar texto visível na UI — labels, placeholders, mensagens de erro, modais, botões, títulos, estados vazios. Sintomas: 'mudar o texto de...', 'alterar o label...', 'trocar a mensagem...'. Para template de email, prefira email-composition-guide.
+description: 'Use quando pedir para mudar texto visível na UI: labels, placeholders, mensagens de erro, modais, botões, títulos, estados vazios. Sintomas: mudar o texto de..., alterar o label..., trocar a mensagem. Não use para layout/CSS — use ui-design-system-mobile-guide; para template de email use email-composition-guide.'
 ---
 
 # Guia de Alteração de Textos da UI

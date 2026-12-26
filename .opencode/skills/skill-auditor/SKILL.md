@@ -1,6 +1,6 @@
 ---
 name: skill-auditor
-description: 'Use quando houver mudança arquitetural relevante, criação/remoção de skill, skill desatualizada, conflito entre skill e código, padrão recorrente de erro da IA ou pedido de auditoria/sincronização das skills do projeto. Sintomas: agente seguiu instrução antiga, mesma correção repetida, skill cita arquivo/função inexistente, contagem divergente, skill fora do AGENTS.md.'
+description: 'Use quando houver mudança arquitetural relevante, criação/remoção de skill, skill desatualizada, conflito entre skill e código, padrão recorrente de erro da IA ou pedido de auditoria/sincronização das skills. Sintomas: agente seguiu instrução antiga, mesma correção repetida, contagem divergente. Não use para bug funcional do app — use debugging-guide.'
 ---
 
 # Auditoria e Sincronização de Skills
@@ -29,7 +29,7 @@ description: 'Use quando houver mudança arquitetural relevante, criação/remo�
 ### 1. Inventariar
 
 - Listar todas as pastas em `.opencode/skills/` e ler os `SKILL.md` existentes (incluindo esta skill)
-- Ler `AGENTS.md` (Always-on skills, Conditional skills, Stack, Key conventions)
+- Ler `AGENTS.md` (Skills/roteamento, Stack, Dev workflow, Key conventions)
 - Ler o histórico em `.opencode/skills/skill-auditor/AUDIT-LOG.md` para saber o que já foi auditado
 - Ver mudanças recentes: `git log --oneline -20 -- .opencode/skills scripts tests netlify` e arquivos tocados desde a última entrada do log
 
@@ -56,8 +56,8 @@ Use o tipo de gatilho para focar a busca:
 - **Caminhos:** todo `scripts/...`, `tests/...`, `netlify/...` citado existe?
 - **Símbolos/IDs/textos:** funções, constantes, IDs DOM e mensagens citadas existem com o nome exato?
 - **Contagens:** números (tipos de ordem, campos, templates, testes, limites) batem com o código?
-- **Frontmatter:** `name` igual ao nome da pasta, `description` presente e com gatilhos/sintomas claros
-- **Registro no `AGENTS.md`:** toda pasta em `.opencode/skills/` aparece na lista de skills do `AGENTS.md`? Skill removida saiu da lista?
+- **Frontmatter:** `name` igual ao nome da pasta, `description` presente com gatilhos/sintomas/exclusão (`Não use para ... — use ...`) e arquivo em UTF-8 sem BOM
+- **Registro no `AGENTS.md`:** toda pasta em `.opencode/skills/` aparece no índice mínimo de IDs/roteamento do `AGENTS.md`? Skill removida saiu do índice? O catálogo detalhado fica nas descrições, não duplicado no AGENTS
 - **Conflitos e redundâncias:** duas skills mandam coisas diferentes para o mesmo ponto? Regra repetida em vez de referenciada?
 - **Lacunas de guardrail:** falta aviso de perda de dados, segurança, limite de sistema, pré-requisito de deploy ou erro silencioso em área crítica?
 - **Escopo:** a skill continua dona só do que promete, sem virar manual genérico?
@@ -74,13 +74,14 @@ Use o tipo de gatilho para focar a busca:
 - Um assunto por skill dona; nas demais, apenas referência curta
 - Use os nomes/strings exatos do código; não use "etc." para esconder arquivos que precisam mudar
 - Preserve seções e regras existentes que continuam válidas; não reformate o arquivo inteiro sem necessidade
-- Ao adicionar skill: criar `.opencode/skills/<nome>/SKILL.md`, adicionar na lista do `AGENTS.md` e registrar no `AUDIT-LOG.md`
+- Ao adicionar skill: criar `.opencode/skills/<nome>/SKILL.md`, adicionar ao índice mínimo de IDs/roteamento do `AGENTS.md` e registrar no `AUDIT-LOG.md`
 - Ao remover/renomear skill: atualizar `AGENTS.md`, referências em outras skills e remover/ajustar a pasta
 - Se um erro recorrente da IA vier de falta de contexto, torne a instrução objetiva (gatilho + regra + onde verificar) em vez de texto genérico
 
 ### 6. Validar
 
 - `npx prettier --check ".opencode/skills/*/SKILL.md" AGENTS.md` (ou `prettier --write` nos alterados)
+- Conferir que cada `SKILL.md` alterado é UTF-8 sem BOM (o arquivo começa em `---`, sem bytes `EF BB BF`)
 - Refazer a busca de referências antigas/removidas e confirmar que não sobrou nenhuma
 - Conferir `git diff --stat`: o diff deve ser proporcional ao problema
 - Se a contagem de testes em `AGENTS.md` ficou desatualizada, atualizar (a suíte roda no pre-push)

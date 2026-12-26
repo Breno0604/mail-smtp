@@ -1,6 +1,6 @@
 ---
 name: alerting-observability-guide
-description: 'Use quando criar ou alterar código de erro/evento, telemetria, alertas, cooldown, e-mails de alerta ou logs estruturados. Gatilhos: telemetry.js, alerting.cjs, alert-messages.cjs, report.cjs, alert-background.cjs, reportFailure, SEND_SLOW, APP_ERROR, novo logCode/alertCode.'
+description: 'Use quando criar ou alterar código de erro/evento, telemetria, alertas, cooldown, mensagens de alerta ou logs estruturados (telemetry.js, alerting.cjs, report.cjs, alert-background.cjs, SEND_SLOW, APP_ERROR). Não use para o e-mail principal do formulário — use email-composition-guide.'
 ---
 
 # Guia de Alertas e Observabilidade

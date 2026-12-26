@@ -1,6 +1,6 @@
-﻿---
+---
 name: debugging-guide
-description: Use quando o usuário reportar bug, comportamento inesperado, regressão, ou teste falhando. Sintomas: 'algo não está funcionando', 'quebra ao fazer X', 'antes funcionava e agora não', 'algum teste quebrou'.
+description: 'Use quando houver bug, comportamento inesperado, regressão ou teste falhando (algo não funciona, quebra ao fazer X, antes funcionava e agora não). Não use para cache/offline — use pwa-offline-release-guide; schema/quota use persistence-data-integrity-guide; PDF/anexos use attachments-pdf-pipeline-guide; alertas use alerting-observability-guide.'
 ---
 
 # Guia de Debugging

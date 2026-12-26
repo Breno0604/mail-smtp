@@ -1,6 +1,6 @@
 ---
 name: retorno-fields-guide
-description: Use quando o usuário solicitar adicionar, modificar, ou criar campos de retorno em um Tipo de Ordem EXISTENTE. Sintomas: 'campos de retorno', 'novos campos', menção à planilha dados_projeto/tipos_ordem_template.xlsx. Para NOVO tipo de ordem, use order-types-guide.
+description: 'Use quando adicionar, modificar ou criar campos de retorno de um Tipo de Ordem EXISTENTE (campos de retorno, novos campos, planilha dados_projeto/tipos_ordem_template.xlsx). Para NOVO tipo de ordem use order-types-guide.'
 ---
 
 # Guia de Campos de Retorno
