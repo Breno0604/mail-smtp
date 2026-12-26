@@ -21,7 +21,7 @@ IDs disponíveis: `alerting-observability-guide`, `attachments-pdf-pipeline-guid
 - Frontend: vanilla HTML/CSS/JS (ES6 modules), Tailwind CSS (static), no bundler
 - Backend: Netlify Functions (CommonJS) em `netlify/functions/`: `send.cjs` (envio de e-mail com nodemailer), `validate-coordinates.cjs` (validação de coordenadas), `report.cjs` (relatos de alertas do cliente), `alert-background.cjs` (alertas do servidor), `alerting.cjs` (throttle/envio de alertas) e `alert-messages.cjs` (textos dos alertas)
 - Persistence: IndexedDB (`mail-mvp` DB v3: stores `records` e `attachments`) + localStorage (UUID do registro aberto, rascunho pendente e marcas de deduplicação da telemetria)
-- Tests: Vitest + jsdom, 58 arquivos de teste em `tests/` (878 testes no total)
+- Tests: Vitest + jsdom, 60 arquivos de teste em `tests/` (895 testes no total)
 - Deploy: merge to `main` → Netlify auto-deploys (`npm install` runs on build)
 
 ## Dev workflow
@@ -74,7 +74,8 @@ IDs disponíveis: `alerting-observability-guide`, `attachments-pdf-pipeline-guid
 
 - **No JS navigation between sections**: All 5 sections are flat in HTML (sec-inicio, sec-retorno, sec-equipamentos, sec-anexos, sec-revisao). No prev/next buttons. Old docs listing `animator.js` and `sectionManager.js` are stale — those files don't exist.
 - **IndexedDB schema** (`scripts/db.js`): DB `mail-mvp` v3, two stores — `records` (keyPath: uuid) and `attachments` (keyPath: id, index on uuid). Attachments stored separately since v3. Migration from v2 is transparent in `restore.js`.
-- **Attachments persist on every `saveState()`**: `saveState()` always serializes `state.attachments` and saves them atomically via `saveRecordAtomic()` (`persistence.js`). There is no dirty-tracking flag — changing `state.attachments` followed by `saveState()` (or `debouncedSave()`) is sufficient for persistence. No `markAttachmentsDirty()` call needed.
+- **Attachments persist on every `saveState()`**: `saveState()` always serializes `state.attachments` and saves them atomically via `saveRecordAtomic()` (`persistence.js`). There is no dirty-tracking flag - changing `state.attachments` followed by `saveState()` (or `debouncedSave()`) is sufficient for persistence. No `markAttachmentsDirty()` call needed.
+- **Silent attachment processing** (`scripts/attachment-processing.js`): images are compressed when chosen, and images/PDFs are silently reduced in the background when the total exceeds 4 MB (one file at a time, yielding to the UI, no spinner/toast/label changes). `send.js` awaits `waitForAttachmentProcessing()` before validating. Limits: 2-12 valid, interface hard cap 24, raw file cap 30 MB, 8 MB per file after compression, 4 MB total after reductions; warnings appear only in `#anexos-limit-warning` / `showAnexosModal` (never the top banner) and only after the queue settles. Duplicate files are ignored silently using the original-file signature (`attachment-identity.js`, persisted as `source`).
 - **saveState guards**: Won't save until UC+OS fields filled (`state.iniciaisValido` flag). Won't save with no data at all.
 - **Collectors pattern** (`scripts/collectors.js`): Always use collectors.js to read form data into state (`collectIniciais()`, `collectRetorno()`, `collectEquipamentos()`). Never read DOM directly for data extraction. These are called automatically by `saveState()` and `updateLivePreview()`.
 - **Conditional field system** (`retornos.js`): Fields can depend on other fields. Supports string values, arrays, and negation. Parent fields must appear before children in the array (cascading order).

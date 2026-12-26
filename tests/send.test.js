@@ -14,6 +14,7 @@ const {
   showConfirmMock,
   validateAllMock,
   validateCoordinatesMock,
+  waitForAttachmentProcessingMock,
   checkDuplicateMock,
   compressMock,
   getTotalAttachmentBytesMock,
@@ -31,6 +32,7 @@ const {
   showConfirmMock: vi.fn(() => Promise.resolve(true)),
   validateAllMock: vi.fn(() => true),
   validateCoordinatesMock: vi.fn(() => true),
+  waitForAttachmentProcessingMock: vi.fn(() => Promise.resolve()),
   checkDuplicateMock: vi.fn(() => Promise.resolve(true)),
   compressMock: vi.fn(() => Promise.resolve([])),
   getTotalAttachmentBytesMock: vi.fn(attachments =>
@@ -56,6 +58,10 @@ const {
 vi.mock('../scripts/validation.js', () => ({
   validateAll: validateAllMock,
   validateCoordinates: validateCoordinatesMock,
+}));
+
+vi.mock('../scripts/attachment-processing.js', () => ({
+  waitForAttachmentProcessing: waitForAttachmentProcessingMock,
 }));
 
 vi.mock('../scripts/duplicate.js', () => ({
@@ -127,6 +133,7 @@ describe('sendEmail', () => {
     vi.clearAllMocks();
     validateAllMock.mockImplementation(() => true);
     validateCoordinatesMock.mockImplementation(() => true);
+    waitForAttachmentProcessingMock.mockImplementation(() => Promise.resolve());
     checkDuplicateMock.mockImplementation(() => Promise.resolve(true));
     compressMock.mockImplementation(() => Promise.resolve([]));
     getTotalAttachmentBytesMock.mockImplementation(attachments =>
@@ -246,6 +253,29 @@ describe('sendEmail', () => {
     expect(callBody.text).toContain('UC: 12345');
     expect(composeEmailMock).toHaveBeenCalled();
     expect(collectAllDataMock).toHaveBeenCalled();
+  });
+
+  it('aguarda o processamento silencioso dos anexos antes de validar o envio', async () => {
+    let resolveProcessing;
+    waitForAttachmentProcessingMock.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveProcessing = resolve;
+      })
+    );
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const sending = sendEmail();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(validateAllMock).not.toHaveBeenCalled();
+
+    resolveProcessing();
+    await sending;
+    expect(validateAllMock).toHaveBeenCalledOnce();
   });
 
   it('should prepare attachments before sending', async () => {

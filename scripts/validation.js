@@ -7,9 +7,12 @@ import { parseCoordinates, isCoordinatesInRange } from './utils.js';
 import {
   ATTACHMENTS_MIN,
   ATTACHMENTS_MAX,
-  getAttachmentExcessMessage,
-  MAX_FILE_SIZE_MB,
   MAX_FILE_SIZE_BYTES,
+  MAX_TOTAL_SIZE_BYTES,
+  getAttachmentsTotalBytes,
+  getAttachmentExcessMessage,
+  getAttachmentFileSizeMessage,
+  getAttachmentTotalExcessMessage,
 } from './limits.js';
 
 // ── helpers locais ────────────────────────────────────────────────────────────
@@ -352,9 +355,12 @@ function validateSection4() {
   }
   const oversized = state.attachments.filter(f => f.size > MAX_FILE_SIZE_BYTES);
   if (oversized.length > 0) {
-    showError(
-      `Anexo(s) excedem ${MAX_FILE_SIZE_MB} MB: ` + oversized.map(f => f.name).join(', ') + '.'
-    );
+    showAnexosModal(getAttachmentFileSizeMessage(oversized.map(f => f.name)));
+    return false;
+  }
+  const totalBytes = getAttachmentsTotalBytes(state.attachments);
+  if (totalBytes > MAX_TOTAL_SIZE_BYTES) {
+    showAnexosModal(getAttachmentTotalExcessMessage(totalBytes));
     return false;
   }
   return true;

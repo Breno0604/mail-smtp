@@ -2,13 +2,33 @@ import { DOM } from './dom.js';
 import { state } from './state.js';
 import { saveState } from './persistence.js';
 import { showError } from './ui.js';
-import { ATTACHMENTS_MIN, ATTACHMENTS_MAX, getAttachmentExcessMessage } from './limits.js';
+import {
+  ATTACHMENTS_MIN,
+  ATTACHMENTS_MAX,
+  ATTACHMENTS_HARD_MAX,
+  MAX_FILE_SIZE_BYTES,
+  MAX_TOTAL_SIZE_BYTES,
+  MAX_RAW_FILE_SIZE_BYTES,
+  getAttachmentsTotalBytes,
+  getAttachmentExcessMessage,
+  getAttachmentHardMaxMessage,
+  getAttachmentRawOversizeMessage,
+  getAttachmentFileSizeMessage,
+  getAttachmentTotalExcessMessage,
+} from './limits.js';
 import { isPdfFile, isSupportedAttachment } from './attachment-types.js';
 import { renderPdfThumbnail, openPdfViewer } from './pdf-render.js';
+import { enqueueAttachmentProcessing } from './attachment-processing.js';
+import { getSourceSignature, isSameSourceSignature } from './attachment-identity.js';
 
 // Array para rastrear Object URLs criadas para previews
 let previewObjectUrls = [];
 let previewRenderId = 0;
+
+// Avisos transitórios da última seleção (teto de 24 e arquivo bruto > 30 MB).
+let selectionNotices = [];
+// Processamento silencioso pendente: adia avisos de tamanho até a fila terminar.
+let pendingProcessing = 0;
 
 // Elemento que abriu o lightbox, para devolver o foco ao fechar
 let lightboxOpener = null;
@@ -18,6 +38,28 @@ let activePdfViewer = null;
 function revokePreviewUrls() {
   previewObjectUrls.forEach(url => URL.revokeObjectURL(url));
   previewObjectUrls = [];
+}
+
+function isDuplicateFile(file, existing) {
+  return isSameSourceSignature(file, getSourceSignature(existing));
+}
+
+function queueAttachmentProcessing() {
+  enqueueAttachmentProcessing()
+    .then(changed => {
+      if (!changed) return;
+      renderPreviews();
+      saveState();
+    })
+    .finally(() => {
+      pendingProcessing = Math.max(0, pendingProcessing - 1);
+      updateFileCount();
+    });
+}
+
+export function processAttachmentsInBackground() {
+  pendingProcessing += 1;
+  queueAttachmentProcessing();
 }
 
 export function handleUploadClick() {
@@ -35,8 +77,35 @@ export function handleFileChange(e) {
     showError(`${rejectedCount} arquivo(s) ignorado(s) — apenas imagens e PDFs são permitidos.`);
   }
 
+  const rawOversized = acceptedFiles.filter(f => f.size > MAX_RAW_FILE_SIZE_BYTES);
+  const withinRaw = acceptedFiles.filter(f => f.size <= MAX_RAW_FILE_SIZE_BYTES);
+
+  // Duplicados são ignorados silenciosamente (inclusive dentro da mesma seleção).
+  const uniqueFiles = [];
+  for (const file of withinRaw) {
+    const duplicated =
+      state.attachments.some(existing => isDuplicateFile(file, existing)) ||
+      uniqueFiles.some(existing => isDuplicateFile(file, existing));
+    if (duplicated) continue;
+    uniqueFiles.push(file);
+  }
+
+  const remainingSlots = Math.max(0, ATTACHMENTS_HARD_MAX - state.attachments.length);
+  const toAdd = uniqueFiles.slice(0, remainingSlots);
+  const ignoredByCap = uniqueFiles.length - toAdd.length;
+
+  selectionNotices = [];
+  if (rawOversized.length > 0) {
+    selectionNotices.push(getAttachmentRawOversizeMessage(rawOversized.map(f => f.name)));
+  }
+  if (ignoredByCap > 0) {
+    selectionNotices.push(getAttachmentHardMaxMessage(ignoredByCap));
+  }
+
   // Excedentes entram junto para o usuário ver todas as miniaturas e remover o que sobra.
-  acceptedFiles.forEach(file => state.attachments.push(file));
+  toAdd.forEach(file => state.attachments.push(file));
+
+  if (toAdd.length > 0) processAttachmentsInBackground();
 
   renderPreviews();
   updateFileCount();
@@ -46,6 +115,7 @@ export function handleFileChange(e) {
 
 export function removeFile(index) {
   state.attachments.splice(index, 1);
+  selectionNotices = [];
   renderPreviews();
   updateFileCount();
   saveState();
@@ -191,10 +261,18 @@ export function renderPreviews() {
 export function updateFileCount() {
   const count = state.attachments.length;
   const overMax = count > ATTACHMENTS_MAX;
+  const settled = pendingProcessing === 0;
+  const oversized = settled
+    ? state.attachments.filter(file => file.size > MAX_FILE_SIZE_BYTES)
+    : [];
+  const totalBytes = getAttachmentsTotalBytes(state.attachments);
+  const totalExceeded = settled && totalBytes > MAX_TOTAL_SIZE_BYTES;
 
   if (DOM.fileCount) {
     DOM.fileCount.textContent = `${count}/${ATTACHMENTS_MAX}`;
-    if (count >= ATTACHMENTS_MIN && !overMax) DOM.fileCount.classList.remove('is-warning');
+    if (count >= ATTACHMENTS_MIN && !overMax && !totalExceeded && oversized.length === 0) {
+      DOM.fileCount.classList.remove('is-warning');
+    }
     DOM.fileCount.classList.toggle('is-full', count >= ATTACHMENTS_MAX);
   }
   if (DOM.fileUploadBtn) {
@@ -204,13 +282,20 @@ export function updateFileCount() {
     DOM.anexosEmpty.classList.toggle('hidden', count > 0);
   }
   if (DOM.anexosLimitWarning) {
-    DOM.anexosLimitWarning.classList.toggle('hidden', !overMax);
-    if (overMax) DOM.anexosLimitWarning.textContent = getAttachmentExcessMessage(count);
+    const messages = selectionNotices.slice();
+    if (overMax) messages.push(getAttachmentExcessMessage(count));
+    if (oversized.length > 0) {
+      messages.push(getAttachmentFileSizeMessage(oversized.map(file => file.name)));
+    }
+    if (totalExceeded) messages.push(getAttachmentTotalExcessMessage(totalBytes));
+    DOM.anexosLimitWarning.classList.toggle('hidden', messages.length === 0);
+    if (messages.length > 0) DOM.anexosLimitWarning.textContent = messages.join(' ');
   }
 }
 
 export function resetAttachmentUi() {
   closeAnexosInfoPopover();
+  selectionNotices = [];
   if (DOM.fileInput) DOM.fileInput.value = '';
   if (DOM.fileCount) DOM.fileCount.classList.remove('is-warning', 'is-full');
   updateFileCount();

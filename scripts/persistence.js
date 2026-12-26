@@ -7,6 +7,7 @@ import { collectIniciais, collectRetorno, collectEquipamentos } from './collecto
 import { iniciaisFields, getAllRetornoFieldNames } from './fields.js';
 import { showToast } from './ui.js';
 import { compressImageFile } from './compress.js';
+import { getSourceSignature } from './attachment-identity.js';
 import { logClientEvent } from './telemetry.js';
 import { savePendingDraft, clearPendingDraft } from './pending-draft.js';
 
@@ -450,6 +451,13 @@ async function serializeAttachments(files) {
           name: storedFile.name,
           type: storedFile.type,
           data: await toBase64(storedFile),
+          lastModified:
+            Number.isFinite(file.lastModified) && file.lastModified > 0
+              ? file.lastModified
+              : storedFile.lastModified > 0
+                ? storedFile.lastModified
+                : 0,
+          source: getSourceSignature(file),
         }))();
         serializedAttachmentCache.set(storedFile, cached);
         cached.catch(() => {

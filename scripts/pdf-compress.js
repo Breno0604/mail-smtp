@@ -9,6 +9,15 @@ export const PDF_COMPRESSION_TIERS = [
 
 const optimizationCache = new WeakMap();
 
+function makeOptimizedFile(bytes, file) {
+  const lastModified = Number.isFinite(file.lastModified) ? file.lastModified : undefined;
+  const options =
+    lastModified === undefined
+      ? { type: 'application/pdf' }
+      : { type: 'application/pdf', lastModified };
+  return new File([bytes], file.name, options);
+}
+
 export async function buildPdfFromJpegs(pages) {
   const { PDFDocument } = await import('./vendor/pdf-lib/pdf-lib.esm.min.js');
   const pdfDoc = await PDFDocument.create();
@@ -39,11 +48,11 @@ async function runOptimization(file, maxBytes, rasterize, buildPdf) {
       best = bytes;
     }
     if (bytes.byteLength < file.size && bytes.byteLength <= maxBytes) {
-      return new File([bytes], file.name, { type: 'application/pdf' });
+      return makeOptimizedFile(bytes, file);
     }
   }
 
-  if (best) return new File([best], file.name, { type: 'application/pdf' });
+  if (best) return makeOptimizedFile(best, file);
   return file;
 }
 
