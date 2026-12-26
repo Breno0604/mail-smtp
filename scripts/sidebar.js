@@ -99,7 +99,7 @@ function getRecordSummary(record) {
 
 export async function renderSidebar(filterTerm = '') {
   const list = DOM.sidebarList;
-  list.innerHTML = '';
+  list.innerHTML = '<div class="sidebar-empty">Carregando registros...</div>';
 
   let records;
   try {
@@ -108,6 +108,8 @@ export async function renderSidebar(filterTerm = '') {
     list.innerHTML = '<div class="sidebar-empty">Erro ao carregar registros.</div>';
     return;
   }
+
+  list.innerHTML = '';
 
   if (!records || records.length === 0) {
     list.innerHTML = '<div class="sidebar-empty">Nenhum registro encontrado.</div>';
@@ -170,9 +172,11 @@ export async function renderSidebar(filterTerm = '') {
     const actions = document.createElement('div');
     actions.className = 'sidebar-item-actions';
 
+    const summary = getRecordSummary(record);
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'sidebar-btn sidebar-btn-edit';
+    editBtn.setAttribute('aria-label', `Editar ${summary}`);
     editBtn.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar';
     editBtn.addEventListener('click', async e => {
@@ -191,6 +195,7 @@ export async function renderSidebar(filterTerm = '') {
     const deleteBtn = document.createElement('button');
     deleteBtn.type = 'button';
     deleteBtn.className = 'sidebar-btn sidebar-btn-delete';
+    deleteBtn.setAttribute('aria-label', `Excluir ${summary}`);
     deleteBtn.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>Excluir';
     deleteBtn.addEventListener('click', async e => {

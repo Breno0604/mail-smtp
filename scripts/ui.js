@@ -22,8 +22,13 @@ export function showToast(msg, success) {
   DOM.toast.classList.remove('success');
   if (success) DOM.toast.classList.add('success');
   DOM.toast.classList.add('show');
+  DOM.toast.onclick = () => {
+    clearTimeout(toastTimer);
+    DOM.toast.classList.remove('show');
+  };
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => DOM.toast.classList.remove('show'), 3500);
+  const duration = success ? 3500 : 5000;
+  toastTimer = setTimeout(() => DOM.toast.classList.remove('show'), duration);
 }
 
 /**
@@ -103,12 +108,14 @@ export function showModalElements(
   options = {}
 ) {
   return new Promise(resolve => {
+    const previousFocus = document.activeElement;
     if (options.useHtml) {
       bodyEl.innerHTML = bodyContent;
     } else {
       bodyEl.textContent = bodyContent;
     }
     overlay.classList.remove('hidden');
+    confirmBtn?.focus?.();
 
     const cleanup = () => {
       overlay.classList.add('hidden');
@@ -116,6 +123,7 @@ export function showModalElements(
       cancelBtn.onclick = null;
       document.removeEventListener('keydown', onKeydown);
       if (activeModalKeydown === onKeydown) activeModalKeydown = null;
+      previousFocus?.focus?.();
     };
 
     const onKeydown = event => {
@@ -158,29 +166,46 @@ export function showConfirm(message, confirmLabel = 'Confirmar', options = {}) {
 export function showAnexosModal(
   message = `O formulário deve conter no mínimo ${ATTACHMENTS_MIN} e no máximo ${ATTACHMENTS_MAX} anexos.`
 ) {
+  const previousFocus = document.activeElement;
   DOM.anexosModalText.textContent = message;
   DOM.anexosModal.classList.remove('hidden');
   if (DOM.fileCount) DOM.fileCount.classList.add('is-warning');
+  DOM.anexosModalClose?.focus?.();
 
-  DOM.anexosModalClose.onclick = () => {
+  const onKeydown = event => {
+    if (event.key === 'Escape') close();
+  };
+
+  const close = () => {
     DOM.anexosModal.classList.add('hidden');
     DOM.anexosModalClose.onclick = null;
+    DOM.anexosModal.onclick = null;
+    document.removeEventListener('keydown', onKeydown);
     DOM.secAnexos.scrollIntoView({ behavior: 'smooth', block: 'center' });
     // Pequeno delay para garantir que o scroll terminou antes de focar
     setTimeout(() => {
       DOM.secAnexos.setAttribute('tabindex', '-1');
       DOM.secAnexos.focus();
     }, 400);
+    if (!DOM.secAnexos) previousFocus?.focus?.();
   };
+
+  DOM.anexosModalClose.onclick = close;
+  DOM.anexosModal.onclick = e => {
+    if (e.target === DOM.anexosModal) close();
+  };
+  document.addEventListener('keydown', onKeydown);
 }
 
 export function showSendModal(msg, { offerNew = false, title = 'Envio de email' } = {}) {
+  const previousFocus = document.activeElement;
   const titleEl = document.getElementById('send-modal-title');
   if (titleEl) titleEl.textContent = title;
   DOM.sendModalText.textContent = msg;
   DOM.sendModal.dataset.state = offerNew ? 'success' : 'error';
   DOM.sendModal.classList.remove('hidden');
   DOM.sendModalNew.classList.toggle('hidden', !offerNew);
+  (offerNew ? DOM.sendModalNew : DOM.sendModalClose)?.focus?.();
 
   const onKeydown = event => {
     if (event.key === 'Escape') close();
@@ -193,6 +218,7 @@ export function showSendModal(msg, { offerNew = false, title = 'Envio de email' 
     DOM.sendModal.onclick = null;
     document.removeEventListener('keydown', onKeydown);
     if (activeSendModalKeydown === onKeydown) activeSendModalKeydown = null;
+    previousFocus?.focus?.();
   };
 
   if (activeSendModalKeydown) document.removeEventListener('keydown', activeSendModalKeydown);
