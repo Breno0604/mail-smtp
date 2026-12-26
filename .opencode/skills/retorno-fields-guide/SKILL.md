@@ -136,7 +136,7 @@ scripts/fields.js  →  scripts/retornos.js  →  scripts/collectors.js  →  st
 (definição)          (renderização DOM)      (coleta dados)           (composição)
 ```
 
-1. **`scripts/fields.js`** — Define `iniciaisFields` (com `tipo-ordem` dropdown) e `retornoFieldsByTipo` (mapeamento tipo → array de campos)
+1. **`scripts/fields.js`** — Define `iniciaisFields` (com `tipo-ordem` dropdown), reexporta `retornoFieldsByTipo` e oferece `getRetornoFields(tipo)`; o mapeamento tipo → array de campos fica em `scripts/data/fields-data.js`
 2. **`scripts/retornos.js`** — `renderRetorno()` usa `getRetornoFields(tipo)` + `agruparPorLinha()` para renderizar campos; `updateConditionalFields()` gerencia visibilidade condicional
 3. **`scripts/collectors.js`** — `collectRetorno()` percorre apenas campos visíveis (`display !== 'none'`) e coleta para o state
 4. **`scripts/email.js`** — `composeEmail()` primeiro tenta `applyRetornoTemplate(tipo, data)`; se não houver template, faz fallback iterando `getRetornoFields(tipo)` campo a campo
@@ -173,7 +173,7 @@ retornoFieldsByTipo (fields-data.js)  →  retornoTemplates (retorno-templates.j
 (definição dos campos)                   (template do email)                          (composição final)
 ```
 
-- `applyRetornoTemplate(tipo, data)` resolve placeholders de `{campo}` usando `data.retorno`
+- `applyRetornoTemplate(tipo, data)` resolve placeholders de `{campo}` usando `data.retorno` e, quando necessário, `data.iniciais`; valor vazio ou ausente vira `(nao preenchido)` (depois normalizado para `(NAO PREENCHIDO)`)
 - Se há template customizado para o tipo, ele é usado (substitui o fallback campo-a-campo)
 - Se não há template, `composeEmail()` itera `getRetornoFields(tipo)` e inclui cada campo no email
 - Para campos novos que devem aparecer no email, criar ou atualizar o template em `retorno-templates.js`

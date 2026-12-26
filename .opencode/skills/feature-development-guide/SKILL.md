@@ -16,63 +16,81 @@ Use esta skill quando:
 
 ## Arquitetura do Projeto
 
-O projeto segue uma arquitetura em 5 camadas com ES6 modules, sem bundler.
+O projeto segue uma arquitetura em 6 camadas com ES6 modules, sem bundler.
 
 ```
 ┌─────────────────────────────────┐
 │ Entry Points                    │  index.html, app.js, sw.js, sw-update.js
 ├─────────────────────────────────┤
-│ Orchestration                   │  app.js, send.js, reset.js, restore.js, sidebar.js, duplicate.js
+│ Orchestration                   │  app.js, send.js, reset.js, restore.js, sidebar.js,
+│                                 │  duplicate.js, send-warmup.js, pending-draft.js,
+│                                 │  sticky-headers.js, orientation.js
 ├─────────────────────────────────┤
-│ Cross-Cutting                   │  persistence.js, email.js, validation.js, collectors.js, ui.js, filled-state.js, compress.js
+│ Cross-Cutting                   │  fields.js, persistence.js, email.js, validation.js,
+│                                 │  collectors.js, ui.js, filled-state.js, compress.js,
+│                                 │  send-attachments.js, telemetry.js, attachment-types.js
 ├─────────────────────────────────┤
-│ Feature Modules                 │  iniciais.js, retornos.js, equipment.js, attachments.js, timepicker.js
+│ Feature Modules                 │  iniciais.js, retornos.js, equipment.js, attachments.js,
+│                                 │  timepicker.js, datepicker.js, tecnicos.js,
+│                                 │  pdf-render.js, pdf-compress.js
 ├─────────────────────────────────┤
-│ Infrastructure                  │  state.js, dom.js, db.js, uuid.js, utils.js, styles.js, limits.js
+│ Infrastructure                  │  state.js, dom.js, db.js, uuid.js, utils.js, styles.js,
+│                                 │  limits.js
 ├─────────────────────────────────┤
-│ Data                            │  fields-data.js, retorno-templates.js, equipment-keys.js
+│ Data                            │  data/fields-data.js, data/retorno-templates.js,
+│                                 │  equipment-keys.js
 └─────────────────────────────────┘
 ```
 
 ### Camadas em detalhe
 
-| Camada              | Arquivos                                                                                                  | Responsabilidade                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **Entry Points**    | `index.html`, `app.js`, `sw.js`, `sw-update.js`                                                           | Inicialização da aplicação, service worker          |
-| **Orchestration**   | `send.js`, `reset.js`, `restore.js`, `sidebar.js`, `duplicate.js`                                         | Fluxos completos (envio, reset, restore, navegação) |
-| **Cross-Cutting**   | `persistence.js`, `email.js`, `validation.js`, `collectors.js`, `ui.js`, `filled-state.js`, `compress.js` | Serviços transversais usados por múltiplos módulos  |
-| **Feature Modules** | `iniciais.js`, `retornos.js`, `equipment.js`, `attachments.js`, `timepicker.js`                           | Renderização + eventos de seções específicas        |
-| **Infrastructure**  | `state.js`, `dom.js`, `db.js`, `uuid.js`, `utils.js`, `styles.js`, `limits.js`                            | Serviços base: estado, DOM, banco, utilidades       |
-| **Data**            | `fields-data.js`, `retorno-templates.js`, `equipment-keys.js`                                             | Dados estáticos, sem imports de outros módulos      |
+| Camada              | Arquivos                                                                                                                                                                             | Responsabilidade                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| **Entry Points**    | `index.html`, `app.js`, `sw.js`, `sw-update.js`                                                                                                                                      | Inicialização da aplicação, service worker                                   |
+| **Orchestration**   | `send.js`, `reset.js`, `restore.js`, `sidebar.js`, `duplicate.js`, `send-warmup.js`, `pending-draft.js`, `sticky-headers.js`, `orientation.js`                                       | Fluxos completos (envio, reset, restore, navegação) e comportamentos globais |
+| **Cross-Cutting**   | `fields.js`, `persistence.js`, `email.js`, `validation.js`, `collectors.js`, `ui.js`, `filled-state.js`, `compress.js`, `send-attachments.js`, `telemetry.js`, `attachment-types.js` | Serviços transversais usados por múltiplos módulos                           |
+| **Feature Modules** | `iniciais.js`, `retornos.js`, `equipment.js`, `attachments.js`, `timepicker.js`, `datepicker.js`, `tecnicos.js`, `pdf-render.js`, `pdf-compress.js`                                  | Renderização + eventos de seções específicas e recursos de anexos/técnicos   |
+| **Infrastructure**  | `state.js`, `dom.js`, `db.js`, `uuid.js`, `utils.js`, `styles.js`, `limits.js`                                                                                                       | Serviços base: estado, DOM, banco, utilidades                                |
+| **Data**            | `data/fields-data.js`, `data/retorno-templates.js`, `equipment-keys.js`                                                                                                              | Dados estáticos, sem imports de outros módulos                               |
 
 ### Grafo de dependências (quem importa quem)
 
 ```
 app.js ← dom, state, persistence, fields, iniciais, db, restore, ui, equipment,
-         retornos, attachments, reset, sidebar, send, email, filled-state
+         retornos, attachments, reset, sidebar, send, email, filled-state,
+         sticky-headers, telemetry, pending-draft, orientation, send-warmup, tecnicos
 
-send.js ← dom, state, db, ui, duplicate, compress, validation, collectors, email, persistence
+send.js ← dom, state, db, ui, duplicate, compress, send-attachments, limits,
+          validation, collectors, email, persistence, utils, telemetry
 reset.js ← dom, state, persistence, iniciais, retornos, equipment, attachments, ui, email, collectors
-restore.js ← dom, state, iniciais, fields, retornos, equipment, attachments, utils, db, email, collectors, filled-state
-sidebar.js ← dom, state, db, utils, restore, reset, ui
-duplicate.js ← dom, state, db, utils, ui
+restore.js ← dom, state, iniciais, fields, retornos, equipment, attachments, utils, db,
+             email, collectors, filled-state, telemetry
+sidebar.js ← dom, state, db, utils, restore, reset, ui, persistence
+duplicate.js ← dom, state, db, utils, ui, telemetry
+send-warmup.js, pending-draft.js, sticky-headers.js, orientation.js ← (nativo)
 
-persistence.js ← state, db, utils, uuid, collectors, fields, ui, compress
+persistence.js ← state, db, utils, uuid, collectors, fields, ui, compress, telemetry, pending-draft
 email.js ← dom, fields, collectors, equipment-keys, utils, retorno-templates
 validation.js ← dom, state, ui, collectors, fields, utils, limits
 collectors.js ← dom, state, fields
 ui.js ← dom, limits
-compress.js ← utils
+compress.js ← utils, attachment-types
+send-attachments.js ← compress, pdf-compress, attachment-types, utils, limits
+telemetry.js ← state
 
-iniciais.js ← dom, persistence, validation, ui, fields, utils, timepicker, styles
-retornos.js ← dom, state, persistence, validation, fields, iniciais, utils
-equipment.js ← state, persistence, styles, equipment-keys
-attachments.js ← dom, state, persistence, ui, limits
-sw-update.js ← dom
+iniciais.js ← dom, persistence, validation, ui, fields, utils, timepicker, datepicker, styles
+retornos.js ← dom, state, persistence, validation, fields, iniciais, utils, ui, filled-state, collectors
+equipment.js ← state, persistence, styles, equipment-keys, filled-state
+attachments.js ← dom, state, persistence, ui, limits, attachment-types, pdf-render
+tecnicos.js ← fields-data, filled-state
+pdf-compress.js ← pdf-render
+sw-update.js ← dom, telemetry
 
 state.js ← uuid, equipment-keys
-fields.js ← fields-data
-db.js, dom.js, limits.js, timepicker.js, utils.js, uuid.js, styles.js, filled-state.js, equipment-keys.js ← (nativo)
+fields.js ← fields-data, tecnicos
+data/fields-data.js, data/retorno-templates.js, db.js, dom.js, limits.js, timepicker.js, datepicker.js,
+utils.js, uuid.js, styles.js, filled-state.js, equipment-keys.js, attachment-types.js, pdf-render.js,
+pending-draft.js, sticky-headers.js, orientation.js, send-warmup.js ← (nativo)
 ```
 
 Não há dependências circulares (a única que existia foi quebrada extraindo `filled-state.js`).
@@ -121,21 +139,21 @@ Não há dependências circulares (a única que existia foi quebrada extraindo `
 
 ### Checklist
 
-| #   | Arquivo                  | O que fazer                                                                                                                                                    |
-| --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `index.html`             | Adicionar `<section id="sec-observacoes">` com `.sec-card`, `.sec-head` (título), `.sec-body` (campos)                                                         |
-| 2   | `scripts/dom.js`         | Cachear container em `cacheDOM()`: `fresh.secObservacoes = document.getElementById('sec-observacoes')`                                                         |
-| 3   | Novo módulo              | Criar `scripts/observacoes.js` com `renderObservacoes()` + event bindings. Seguir padrão de `iniciais.js`: criar inputs dinâmicos, `debouncedSave()` no change |
-| 4   | `scripts/state.js`       | Adicionar `observacoes: {}` no objeto `state`                                                                                                                  |
-| 5   | `scripts/collectors.js`  | Criar `collectObservacoes()` — ler DOM → `state.observacoes`. Exportar e usar em `collectAllData()`                                                            |
-| 6   | `scripts/validation.js`  | Criar `validateObservacoes()` com `markError()`/`clearError()`. Registrar no array `SECTION_VALIDATORS` e em `validateAll()`                                   |
-| 7   | `scripts/persistence.js` | Em `saveState()`, chamar `collectObservacoes()` junto com os outros collectors — busca por `collectIniciais(); collectRetorno(); collectEquipamentos()`        |
-| 8   | `scripts/app.js`         | Em `DOMContentLoaded`: chamar `renderObservacoes()`. Em `initEvents()`: listener se necessário                                                                 |
-| 9   | `scripts/reset.js`       | Em `resetForm()`: limpar `state.observacoes` + DOM da seção                                                                                                    |
-| 10  | `scripts/restore.js`     | Em `applyRecord()`: restaurar `state.observacoes` e re-renderizar                                                                                              |
-| 11  | `scripts/email.js`       | Em `composeEmail()`: adicionar seção com os dados de `data.observacoes`                                                                                        |
-| 12  | `sw.js`                  | Adicionar `/scripts/observacoes.js` ao array `STATIC_ASSETS`                                                                                                   |
-| 13  | `tests/`                 | Criar `tests/observacoes.test.js` + verificar se `tests/integration.test.js` precisa de update                                                                 |
+| #   | Arquivo                  | O que fazer                                                                                                                                                                                          |
+| --- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `index.html`             | Adicionar `<section id="sec-observacoes">` com `.sec-card`, `.sec-head` (título), `.sec-body` (campos)                                                                                               |
+| 2   | `scripts/dom.js`         | Cachear container em `cacheDOM()`: `fresh.secObservacoes = document.getElementById('sec-observacoes')`                                                                                               |
+| 3   | Novo módulo              | Criar `scripts/observacoes.js` com `renderObservacoes()` + event bindings. Seguir padrão de `iniciais.js`: criar inputs dinâmicos, `debouncedSave()` no change                                       |
+| 4   | `scripts/state.js`       | Adicionar `observacoes: {}` no objeto `state`                                                                                                                                                        |
+| 5   | `scripts/collectors.js`  | Criar `collectObservacoes()` — ler DOM → `state.observacoes`. Exportar e usar em `collectAllData()`                                                                                                  |
+| 6   | `scripts/validation.js`  | Criar `validateObservacoes()` com `markError()`/`clearError()`. Registrar no array `SECTION_VALIDATORS` e em `validateAll()`                                                                         |
+| 7   | `scripts/persistence.js` | Em `saveState()`, chamar `collectObservacoes()` junto com os outros collectors — busca por `collectIniciais(); collectRetorno(); collectEquipamentos()`                                              |
+| 8   | `scripts/app.js`         | Em `DOMContentLoaded`: chamar `renderObservacoes()`. Em `initEvents()`: listener se necessário                                                                                                       |
+| 9   | `scripts/reset.js`       | Em `resetForm()`: limpar `state.observacoes` + DOM da seção                                                                                                                                          |
+| 10  | `scripts/restore.js`     | Em `applyRecord()`: restaurar `state.observacoes` e re-renderizar                                                                                                                                    |
+| 11  | `scripts/email.js`       | Em `composeEmail()`: adicionar seção com os dados de `data.observacoes`                                                                                                                              |
+| 12  | `sw.js`                  | Adicionar `/scripts/observacoes.js` ao array `STATIC_ASSETS`                                                                                                                                         |
+| 13  | `tests/`                 | Criar `tests/observacoes.test.js`, atualizar `tests/helpers/dom-fixture.js` se o HTML mudar (ele espelha o `index.html`) e conferir os testes de fluxo completo (ex.: `tests/complete-fill.test.js`) |
 
 ### Padrão de HTML para nova seção
 
@@ -187,9 +205,10 @@ export function renderObservacoes() {
 
 Usar o sistema de modais existente em `ui.js`:
 
-- `showModalElements(overlay, body, confirmBtn, cancelBtn, content)` — modal genérico — busca por `export function showModalElements(`
-- `showConfirm(message)` → `Promise<boolean>` — confirmação simples — busca por `export function showConfirm(`
-- `showModal(modalId, message)` — modal informativo com botão fechar
+- `showModalElements(overlay, body, confirmBtn, cancelBtn, content)` — modal genérico de dois botões — busca por `export function showModalElements(`
+- `showConfirm(message, confirmLabel = 'Confirmar', options = {})` → `Promise<boolean>` — confirmação com botão configurável — busca por `export function showConfirm(`
+- `showAnexosModal()` — aviso de mínimo/máximo de anexos (rola até o Setor 4 e destaca o contador)
+- `showSendModal(msg, { offerNew = false, title = 'Envio de email' } = {})` — resultado do envio; `offerNew: true` mostra o botão "Novo registro"
 
 Padrão: criar HTML no `index.html` seguindo o modelo de `dup-modal` ou `confirm-modal`, cachear elementos no `dom.js`.
 
