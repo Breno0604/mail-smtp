@@ -6,14 +6,23 @@
 
 ## Conditional skills
 
-- **retorno-fields-guide** (`.opencode/skills/retorno-fields-guide/`): load **before** any task involving adding, modifying, or creating retorno fields for Tipos de Ordem. Triggered by mentions of "campos de retorno", "novos campos", "Tipo de Ordem", or references to `dados_projeto/tipos_ordem_template.xlsx` (planilha parcial e desatualizada — o código é a fonte de verdade).
+Todas ficam em `.opencode/skills/<nome>/SKILL.md`:
+
+- **retorno-fields-guide**: load **before** any task involving adding, modifying, or creating retorno fields for Tipos de Ordem. Triggered by mentions of "campos de retorno", "novos campos", "Tipo de Ordem", or references to `dados_projeto/tipos_ordem_template.xlsx` (planilha parcial e desatualizada — o código é a fonte de verdade).
+- **order-types-guide**: adicionar um NOVO Tipo de Ordem ao dropdown de `tipo-ordem`/registrar novo tipo de serviço ("novo tipo de ordem").
+- **debugging-guide**: usuário reporta bug, comportamento inesperado, regressão ou teste falhando.
+- **feature-development-guide**: feature nova (seção, componente, validação, store IndexedDB, event listener, API) que não se encaixa nas skills específicas.
+- **ui-text-guide**: mudar texto visível na UI (labels, placeholders, mensagens, modais, botões, títulos, estados vazios).
+- **email-composition-guide**: alterar assunto, corpo, template, placeholder, variante ou formatação do e-mail enviado.
+- **pipeline-orquestrador**: atuando como orquestrador delegando tarefas independentes/paralelas para subagentes.
+- **pipeline-subagente**: executando uma task delegada pelo orquestrador (autodescoberta de contexto do projeto).
 
 ## Stack
 
 - Frontend: vanilla HTML/CSS/JS (ES6 modules), Tailwind CSS (static), no bundler
 - Backend: Netlify Functions (CommonJS) em `netlify/functions/`: `send.cjs` (envio de e-mail com nodemailer), `validate-coordinates.cjs` (validação de coordenadas), `report.cjs` (relatos de alertas do cliente), `alert-background.cjs` (alertas do servidor), `alerting.cjs` (throttle/envio de alertas) e `alert-messages.cjs` (textos dos alertas)
 - Persistence: IndexedDB (`mail-mvp` DB v3: stores `records` e `attachments`) + localStorage (UUID do registro aberto, rascunho pendente e marcas de deduplicação da telemetria)
-- Tests: Vitest + jsdom, 48 arquivos de teste em `tests/` (937 testes no total)
+- Tests: Vitest + jsdom, 58 arquivos de teste em `tests/` (877 testes no total)
 - Deploy: merge to `main` → Netlify auto-deploys (`npm install` runs on build)
 
 ## Dev workflow
