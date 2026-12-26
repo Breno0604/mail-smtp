@@ -58,8 +58,9 @@ Labels são os nomes visíveis dos campos do formulário. Dependendo da seção,
 **Arquivo:** `scripts/fields.js` — busca por `export const iniciaisFields = [`
 
 ```js
-{ nome: "lider", label: "Líder", tipo: "select", opcoes: nomesTecnicos, obrigatorio: true },
-{ nome: "uc", label: "UC", tipo: "text", obrigatorio: true },
+{ linha: 1, nome: "lider", label: "Líder", tipo: "select", obrigatorio: true, get opcoes() { return getTecnicos(); } },
+{ linha: 1, nome: "parceiro", label: "Parceiro", tipo: "select", obrigatorio: true, get opcoes() { return getTecnicos(); } },
+{ nome: "uc", label: "UC", tipo: "number", obrigatorio: true },
 { nome: "os", label: "OS", tipo: "text", obrigatorio: true },
 ```
 
@@ -68,7 +69,8 @@ Labels são os nomes visíveis dos campos do formulário. Dependendo da seção,
 - Editar a propriedade `label` no objeto do campo
 - Se mudar `nome` também, verificar referências em `collectors.js` e `state.js`
 - O sistema já põe `*` vermelho em campos obrigatórios — não incluir no label
-- Estes labels também servem como placeholder — busca por `input.placeholder = field.label` em `renderIniciais()`
+- Líder e Parceiro buscam as opções em `getTecnicos()` (`scripts/tecnicos.js`), que usa `/api/tecnicos` + cache local com fallback em `nomesTecnicos`
+- Estes labels **não** são usados como placeholder: `iniciais.js` usa o mapa `FIELD_PLACEHOLDERS` (data, hora, UC, OS) e `' '` nos demais campos; o label aparece flutuante
 
 ### Labels da seção Retorno
 
@@ -121,17 +123,18 @@ Valores exibidos nos dropdowns do formulário.
 
 **Arquivo:** `scripts/data/fields-data.js`
 
-| Array              | Busca por                           | Exemplos                         |
-| ------------------ | ----------------------------------- | -------------------------------- |
-| `nomesTecnicos`    | `export const nomesTecnicos = [`    | `'ANDRE DE SOUSA CARVALHO'`      |
-| `municipioOptions` | `export const municipioOptions = [` | `'ACARAPE'`, `'FORTALEZA'`       |
-| `placaOptions`     | `export const placaOptions = [`     | `'RIE0D84'`, `'PNZ6C24'`         |
-| `tipoOrdemOptions` | `export const tipoOrdemOptions = [` | `'CORTE POR FALTA DE PAGAMENTO'` |
+| Array              | Busca por                           | Exemplos                                          |
+| ------------------ | ----------------------------------- | ------------------------------------------------- |
+| `nomesTecnicos`    | `export const nomesTecnicos = [`    | `'ANDRE DE SOUSA CARVALHO'` (só fallback offline) |
+| `municipioOptions` | `export const municipioOptions = [` | `'ACARAPE'`, `'FORTALEZA'`                        |
+| `placaOptions`     | `export const placaOptions = [`     | `'RIE0D84'`, `'PNZ6C24'`                          |
+| `tipoOrdemOptions` | `export const tipoOrdemOptions = [` | `'CORTE POR FALTA DE PAGAMENTO'`                  |
 
 **Regras:**
 
 - Arrays simples de strings — adicionar/remover direto
 - A ordem no array define a ordem no dropdown
+- **Técnicos (Líder/Parceiro):** a lista exibida vem de `getTecnicos()` (`scripts/tecnicos.js`), atualizada por `/api/tecnicos` (variável `TECNICOS` na Netlify) e cacheada em localStorage; `nomesTecnicos` é só o fallback quando não há cache nem endpoint
 - Mudar um nome em `tipoOrdemOptions` **exige** atualizar a chave correspondente em `retornoFieldsByTipo` e `retornoTemplates`
 
 ### Opções de campos de retorno
@@ -221,18 +224,18 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 
 **Arquivo:** `scripts/validation.js`
 
-| Mensagem                                         | Busca por                                     | Contexto             |
-| ------------------------------------------------ | --------------------------------------------- | -------------------- |
-| `Descrição deve ter no mínimo 5 caracteres`      | `minLength: 5` em `FIELD_VALIDATIONS`         | min descrição        |
-| `Descrição deve ter no máximo 2000 caracteres`   | `maxLength: 2000` em `FIELD_VALIDATIONS`      | max descrição        |
-| `Campo obrigatório`                              | `'Campo obrigatório'` em `validateSection1()` | campo required vazio |
-| `UC deve conter apenas números`                  | `'UC deve conter apenas números'`             | UC inválida          |
-| `UC deve ter entre 5 e 10 dígitos`               | `'UC deve ter entre 5 e 10'`                  | UC tamanho           |
-| `OS deve conter apenas números e a letra A`      | `'OS deve conter apenas números'`             | OS inválida          |
-| `OS deve ter entre 5 e 10 dígitos`               | `'OS deve ter entre 5 e 10'`                  | OS tamanho           |
-| `Data não pode ser futura.`                      | `'Data não pode ser futura'`                  | data futura          |
-| `Hora fim deve ser diferente da hora início.`    | `'Hora fim deve ser diferente'`               | hora                 |
-| `Selecione e preencha pelo menos um equipamento` | `'Selecione e preencha pelo menos um'`        | equip vazio          |
+| Mensagem                                                       | Busca por                                     | Contexto             |
+| -------------------------------------------------------------- | --------------------------------------------- | -------------------- |
+| `Descrição deve ter no mínimo 5 caracteres`                    | `minLength: 5` em `FIELD_VALIDATIONS`         | min descrição        |
+| `Descrição deve ter no máximo 2000 caracteres`                 | `maxLength: 2000` em `FIELD_VALIDATIONS`      | max descrição        |
+| `Campo obrigatório`                                            | `'Campo obrigatório'` em `validateSection1()` | campo required vazio |
+| `UC deve conter apenas números`                                | `'UC deve conter apenas números'`             | UC inválida          |
+| `UC deve ter entre 5 e 10 dígitos`                             | `'UC deve ter entre 5 e 10'`                  | UC tamanho           |
+| `OS deve conter apenas números e a letra A (apenas no início)` | `'OS deve conter apenas números'`             | OS inválida          |
+| `OS deve ter entre 5 e 10 dígitos`                             | `'OS deve ter entre 5 e 10'`                  | OS tamanho           |
+| `Data não pode ser futura.`                                    | `'Data não pode ser futura'`                  | data futura          |
+| `Hora fim deve ser diferente da hora início.`                  | `'Hora fim deve ser diferente'`               | hora                 |
+| `Selecione e preencha pelo menos um equipamento`               | `'Selecione e preencha pelo menos um'`        | equip vazio          |
 
 **Regras:**
 
@@ -244,15 +247,18 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 
 **Arquivo:** `scripts/send.js`
 
-| Mensagem                                                             | Busca por                                                       |
-| -------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `Este registro já foi enviado anteriormente e sofreu alterações...`  | `'Este registro já foi enviado anteriormente'` em `sendEmail()` |
-| `Enviando...` (botão)                                                | `'Enviando...'` em `sendEmail()`                                |
-| `Sem internet — dados salvos. Conecte-se e clique Enviar novamente.` | `'Sem internet'` em `sendEmail()`                               |
-| `Erro de conexão com o servidor. Verifique sua internet...`          | `'Erro de conexão com o servidor'`                              |
-| `Email enviado com sucesso!`                                         | `'Email enviado com sucesso'`                                   |
-| `data.error \|\| 'Erro ao enviar email.'`                            | `'Erro ao enviar email'`                                        |
-| `📨 Enviar` (botão pós-envio)                                        | `'📨 Enviar'` em `sendEmail()`                                  |
+| Mensagem                                                                                                              | Busca por                                                                       |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `Este registro já foi enviado anteriormente e sofreu alterações...`                                                   | `'Este registro já foi enviado anteriormente'` em `sendEmail()`                 |
+| `Enviando...` (botão)                                                                                                 | `'Enviando...'` em `sendEmail()`                                                |
+| `Otimizando PDF...` (botão)                                                                                           | `'Otimizando PDF...'` em `sendEmail()`                                          |
+| `Sem internet — dados salvos. Conecte-se e clique Enviar novamente.`                                                  | `'Sem internet'` em `sendEmail()`                                               |
+| `Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.` | `UNCERTAIN_SEND_MESSAGE` em `send.js` (envio ambíguo, sem JSON ou erro de rede) |
+| `Os anexos somam X MB após a compressão e excedem o limite total de Y MB...`                                          | `'excedem o limite total'` em `sendEmail()`                                     |
+| `Não foi possível processar os anexos. Tente novamente.`                                                              | `'processar os anexos'` em `sendEmail()`                                        |
+| `Email enviado com sucesso!`                                                                                          | `'Email enviado com sucesso'`                                                   |
+| `data.error \|\| 'Erro ao enviar email.'`                                                                             | `'Erro ao enviar email'`                                                        |
+| `Enviar` (botão pós-envio)                                                                                            | `setSendButtonLabel(btn, 'Enviar')` em `sendEmail()`                            |
 
 ### Sidebar
 
@@ -272,12 +278,13 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 
 ### Outros erros
 
-| Arquivo                  | Busca por                  | Mensagem                                     |
-| ------------------------ | -------------------------- | -------------------------------------------- |
-| `scripts/attachments.js` | `'arquivo(s) ignorado(s)'` | `${rejectedCount} arquivo(s) ignorado(s)...` |
-| `scripts/attachments.js` | `'Máximo de 12 anexos'`    | `Máximo de 12 anexos...`                     |
-| `scripts/persistence.js` | `'Espaço insuficiente'`    | `Espaço insuficiente no navegador...`        |
-| `scripts/utils.js`       | `'Não disponível'`         | `Não disponível` (geolocalização)            |
+| Arquivo                  | Busca por                                 | Mensagem                                                                                                                                    |
+| ------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/attachments.js` | `'arquivo(s) ignorado(s)'`                | `${rejectedCount} arquivo(s) ignorado(s)...`                                                                                                |
+| `scripts/attachments.js` | `'Máximo de 12 anexos'`                   | `Máximo de 12 anexos...`                                                                                                                    |
+| `scripts/persistence.js` | `'Verifique o espaço livre do navegador'` | `Não foi possível salvar. Verifique o espaço livre do navegador.`                                                                           |
+| `scripts/persistence.js` | `'Espaço insuficiente'`                   | `Espaço insuficiente: os anexos novos não foram salvos, mas os anexos anteriores e os dados do formulário foram preservados.`               |
+| `scripts/utils.js`       | `'Não foi possível obter a localização'`  | Mensagens específicas de GPS (permissão negada, sinal indisponível, tempo esgotado, sem GPS ou formato inválido `-3.12345678,-38.41567890`) |
 
 ### Backend (Netlify Function)
 
@@ -286,7 +293,7 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 | Mensagem                                           | Busca por                          |
 | -------------------------------------------------- | ---------------------------------- |
 | `Payload excede o limite de 10 MB.`                | `'Payload excede'`                 |
-| `Campo 'assunto' é obrigatório.`                   | `'assunto' é obrigatório`          |
+| `Campo 'subject' é obrigatório.`                   | `'subject' é obrigatório`          |
 | `Campo 'text' é obrigatório.`                      | `'text' é obrigatório`             |
 | `Máximo de 12 anexos permitido.`                   | `'Máximo de 12 anexos permitido'`  |
 | `` `Anexo '${att.filename}' excede 8 MB.` ``       | `'excede 8 MB'`                    |
@@ -309,6 +316,8 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 const title = 'Registro já enviado';
 const body = `Este registro (OS #${os}) já foi enviado com sucesso em ${sentAt}. Deseja realizar um novo envio mesmo assim?`;
 ```
+
+Quando existe tentativa de envio não confirmada, o mesmo modal abre com o título `Envio não confirmado` (`DOM.dupModalTitle.textContent = 'Envio não confirmado'`).
 
 ### Confirmação de exclusão
 
@@ -340,11 +349,13 @@ const doSend = await showConfirm(
 
 ### Validação de anexos
 
-**Arquivo:** `scripts/ui.js` — busca por `showModal('anexos-modal'`
+**Arquivo:** `scripts/ui.js` — busca por `export function showAnexosModal()`
 
 ```js
-showModal('anexos-modal', 'O formulário deve conter no mínimo 2 e no máximo 12 anexos.');
+DOM.anexosModalText.textContent = `O formulário deve conter no mínimo ${ATTACHMENTS_MIN} e no máximo ${ATTACHMENTS_MAX} anexos.`;
 ```
+
+Abre `#anexos-modal`, destaca o contador (`is-warning`) e rola até o Setor 4. Texto exibido: "O formulário deve conter no mínimo 2 e no máximo 12 anexos." (limites vêm de `scripts/limits.js`).
 
 ### Botões dos modais
 
@@ -361,8 +372,8 @@ showModal('anexos-modal', 'O formulário deve conter no mínimo 2 e no máximo 1
 
 **Regras:**
 
-- `showConfirm(message)` é genérica — editar a mensagem em quem chama, não na função
-- `showDuplicateModal(title, body)` recebe parâmetros — textos em `duplicate.js`
+- `showConfirm(message, confirmLabel, options)` é genérica — editar a mensagem em quem chama, não na função
+- `checkDuplicate()` monta os textos do modal de duplicidade em `duplicate.js` (`Registro já enviado` e `Envio não confirmado`)
 - Botões são estáticos no HTML — mudar em todos os modais se quiser consistência
 
 ---
@@ -377,7 +388,7 @@ showModal('anexos-modal', 'O formulário deve conter no mínimo 2 e no máximo 1
 | ------------------------------------------- | -------------------------------- | ---------------------------- |
 | `Abrir menu de registros`                   | `'Abrir menu de registros'`      | `aria-label` hamburger       |
 | `Novo formulário` / `Criar novo formulário` | `btn-novo-form`                  | `title`/`aria-label` botão + |
-| `📨 Enviar`                                 | `id="btn-enviar"`                | Botão enviar                 |
+| `Enviar` (com ícone SVG)                    | `id="btn-enviar"`                | Botão enviar (`.btn-label`)  |
 | `Fechar menu de registros`                  | `'Fechar menu de registros'`     | `aria-label` sidebar close   |
 | `Fechar visualização ampliada`              | `'Fechar visualização ampliada'` | `aria-label` lightbox        |
 
@@ -385,19 +396,20 @@ showModal('anexos-modal', 'O formulário deve conter no mínimo 2 e no máximo 1
 
 **Arquivo:** `scripts/send.js`
 
-| Texto         | Busca por                        |
-| ------------- | -------------------------------- |
-| `Enviando...` | `'Enviando...'` em `sendEmail()` |
-| `📨 Enviar`   | `'📨 Enviar'` em `sendEmail()`   |
+| Texto               | Busca por                                            |
+| ------------------- | ---------------------------------------------------- |
+| `Otimizando PDF...` | `'Otimizando PDF...'` em `sendEmail()`               |
+| `Enviando...`       | `'Enviando...'` em `sendEmail()`                     |
+| `Enviar`            | `setSendButtonLabel(btn, 'Enviar')` em `sendEmail()` |
 
 ### Botões do sidebar
 
 **Arquivo:** `scripts/sidebar.js`
 
-| Texto        | Busca por      |
-| ------------ | -------------- |
-| `✏️ Editar`  | `'✏️ Editar'`  |
-| `🗑️ Excluir` | `'🗑️ Excluir'` |
+| Texto                     | Busca por                            |
+| ------------------------- | ------------------------------------ |
+| `Editar` (com ícone SVG)  | `sidebar-btn-edit` em `sidebar.js`   |
+| `Excluir` (com ícone SVG) | `sidebar-btn-delete` em `sidebar.js` |
 
 ### Labels de status
 
@@ -420,7 +432,7 @@ showModal('anexos-modal', 'O formulário deve conter no mínimo 2 e no máximo 1
 
 **Regras:**
 
-- Botões com emoji: o emoji faz parte da string — cuidado ao editar
+- Ícones dos botões principais, de envio e do sidebar são SVG inline (sem emoji); o texto do botão fica ao lado do SVG
 - `aria-label` e `title` frequentemente duplicam — mudar nos dois
 - Status labels aparecem no sidebar como badges
 
@@ -464,7 +476,7 @@ export const TELEMEDICAO_TEMPLATE = [
 
 **Regras:**
 
-- Placeholders `{campo}` resolvem de `data.retorno` primeiro, depois `data.iniciais` — mudar nome do placeholder quebra a resolução
+- Placeholders `{campo}` resolvem de `data.retorno` primeiro, depois `data.iniciais`; valor vazio ou inexistente vira `(nao preenchido)` (depois normalizado para `(NAO PREENCHIDO)`) — mudar nome do placeholder quebra a resolução
 - Texto estático (sem `{}`) pode ser mudado livremente
 - Condições (`condicao.valor`) devem bater com as opções do SELECT correspondente em `fields-data.js`
 - Templates compartilhados: editar a constante uma vez afeta todos os tipos que a usam
@@ -482,7 +494,7 @@ export const TELEMEDICAO_TEMPLATE = [
 **Regras:**
 
 - Headers de equipamentos espelham o HTML — manter sincronizado
-- `(nao preenchido)` é fallback para campo de retorno vazio em templates não-customizados
+- `(nao preenchido)` é o valor usado por `resolvePlaceholders()` quando o campo do template está vazio ou não existe (em qualquer template)
 
 ---
 
@@ -490,34 +502,47 @@ export const TELEMEDICAO_TEMPLATE = [
 
 ### Placeholders de input
 
-| Texto                            | Busca por                                                | Contexto                        |
-| -------------------------------- | -------------------------------------------------------- | ------------------------------- |
-| `Selecione`                      | `placeholder.textContent = 'Selecione'` em `iniciais.js` | Placeholder de todos os SELECTs |
-| `-3.1245,-38.4156`               | `'-3.1245,-38.4156'` em `iniciais.js`                    | Exemplo no input de coordenadas |
-| `field.label` (auto)             | `input.placeholder = field.label` em `renderIniciais()`  | Placeholder = label do campo    |
-| `field.label` (auto)             | `input.placeholder = field.label` em `renderRetorno()`   | Placeholder = label do campo    |
-| `Buscar por UC, OS ou tipo...`   | `'Buscar por UC, OS ou tipo'`                            | Filtro do sidebar               |
-| `Clique para selecionar imagens` | `'Clique para selecionar imagens'`                       | Área de upload                  |
+| Texto                          | Busca por                                                                        | Contexto                               |
+| ------------------------------ | -------------------------------------------------------------------------------- | -------------------------------------- |
+| `Selecione`                    | `placeholder.textContent = 'Selecione'` em `createSelectInput()` (`iniciais.js`) | Placeholder de todos os SELECTs        |
+| `dd/mm/aaaa`, `hh:mm`, `00000` | `const FIELD_PLACEHOLDERS = {` em `iniciais.js`                                  | Placeholders de data, hora, UC e OS    |
+| `' '` (espaço)                 | `input.placeholder = ' '` em `retornos.js`                                       | Campos de retorno usam label flutuante |
+| `-3.4516,-38.4576`             | `'-3.4516,-38.4576'` em `iniciais.js`                                            | Exemplo no input de coordenadas        |
+| `Buscar por UC, OS ou tipo...` | `placeholder="Buscar por UC, OS ou tipo..."`                                     | Filtro do sidebar (`index.html`)       |
 
 **Regras:**
 
 - "Selecione" em `iniciais.js` — busca por `'Selecione'` em `createSelectInput()` — é **genérico** para TODOS os SELECTs
-- Retorno e Iniciais usam `field.label` como placeholder automaticamente — busca por `input.placeholder = field.label` — se quiser placeholder diferente do label, precisa mudar a lógica
+- Iniciais usa `FIELD_PLACEHOLDERS[field.nome] ?? ' '` para inputs; campos de data também mostram um `.date-placeholder` com `FIELD_PLACEHOLDERS[field.nome] ?? field.label`. Em Retorno, inputs não-select usam `' '` e o label aparece flutuante — o placeholder não é mais `field.label`
 
 ### Estados vazios
 
-| Texto                                                    | Busca por                                           |
-| -------------------------------------------------------- | --------------------------------------------------- |
-| `Nenhum registro encontrado.`                            | `'Nenhum registro encontrado'` em `renderSidebar()` |
-| `` `Nenhum registro encontrado para "${filterTerm}".` `` | `'Nenhum registro encontrado para'`                 |
-| `(rascunho vazio)`                                       | `'rascunho vazio'`                                  |
-| `Selecione o Tipo de Ordem na seção "Início"...`         | `'Selecione o Tipo de Ordem'`                       |
-| `—` (em dash)                                            | `DOM.retornoDesc.innerHTML = '—'` em `reset.js`     |
+| Texto                                                                  | Busca por                                                     |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `Nenhum registro encontrado.`                                          | `'Nenhum registro encontrado'` em `renderSidebar()`           |
+| `` `Nenhum registro encontrado para "${filterTerm}".` ``               | `'Nenhum registro encontrado para'`                           |
+| `(rascunho vazio)`                                                     | `'rascunho vazio'`                                            |
+| `Selecione o Tipo de Ordem na seção "Início"...`                       | `'Selecione o Tipo de Ordem'`                                 |
+| `Nenhum anexo adicionado. Use o clipe para adicionar imagens ou PDFs.` | `'Nenhum anexo adicionado'` em `index.html` (`#anexos-empty`) |
+| `—` (em dash)                                                          | `DOM.retornoDesc.innerHTML = '—'` em `reset.js`               |
 
 **Regras:**
 
 - `(rascunho vazio)`: fallback para registros sem UC+OS no sidebar
 - Mensagem de retorno prompt — busca por `'Selecione o Tipo de Ordem'` em `index.html` — aparece quando nenhum Tipo de Ordem está selecionado
+
+### Setor 4 (Anexos)
+
+Além do estado vazio listado acima, os textos hardcoded do Setor 4 ficam em `index.html` (os números não usam `ATTACHMENTS_MIN`/`ATTACHMENTS_MAX` daqui; se mudar os limites em `scripts/limits.js`, atualize estes textos — o contador é recalculado em JS):
+
+| Texto                                                                 | Elemento                                                    |
+| --------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `Informações sobre anexos`                                            | `aria-label`/`title` do botão `i` e `aria-label` do popover |
+| `Mínimo 2 anexos (imagens ou PDFs)` / `Máximo de 12 arquivos`         | `#anexos-info-popover`                                      |
+| `Adicionar anexos (imagens ou PDFs)` / `Adicionar anexos`             | `aria-label`/`title` do botão de clipe                      |
+| `Limite de 12 anexos atingido. Remova um anexo para adicionar outro.` | `#anexos-limit-warning` (aparece em 12/12)                  |
+| `0/12`                                                                | `#file-count` (atualizado por `updateFileCount()`)          |
+| `O formulário deve conter no mínimo 2 e no máximo 12 anexos.`         | modal gerado por `showAnexosModal()` (`ui.js`)              |
 
 ---
 
@@ -527,7 +552,9 @@ export const TELEMEDICAO_TEMPLATE = [
 | ----------------------------------- | ----------------------------------------------------------------------------- |
 | `index.html`                        | Títulos, botões, modais, subtítulos, placeholders HTML, labels de equipamento |
 | `scripts/fields.js`                 | Labels dos campos iniciais                                                    |
-| `scripts/data/fields-data.js`       | Labels de retorno, opções de SELECT, listas estáticas                         |
+| `scripts/data/fields-data.js`       | Labels de retorno, opções de SELECT, listas estáticas (técnicos = fallback)   |
+| `scripts/tecnicos.js`               | Lista de técnicos em uso (cache/endpoint `/api/tecnicos`)                     |
+| `scripts/limits.js`                 | Limites de anexos (mínimo 2, máximo 12) e de tamanho                          |
 | `scripts/data/retorno-templates.js` | Templates de email, placeholders, texto de corpo                              |
 | `scripts/email.js`                  | Headers de email, fallback "(nao preenchido)"                                 |
 | `scripts/validation.js`             | Erros de validação                                                            |
@@ -535,7 +562,7 @@ export const TELEMEDICAO_TEMPLATE = [
 | `scripts/sidebar.js`                | Erros, estados vazios, botões Editar/Excluir, status                          |
 | `scripts/iniciais.js`               | "Selecione", coordenadas, confirmação GPS                                     |
 | `scripts/duplicate.js`              | Modal de registro duplicado                                                   |
-| `scripts/ui.js`                     | Modal de anexos                                                               |
+| `scripts/ui.js`                     | Modais de anexos e de envio                                                   |
 | `scripts/attachments.js`            | Erros de anexos                                                               |
 | `scripts/persistence.js`            | Erro de cota                                                                  |
 | `scripts/utils.js`                  | Erro de geolocalização                                                        |
@@ -552,4 +579,4 @@ export const TELEMEDICAO_TEMPLATE = [
 - ❌ Mudar subtítulo de equipamento no HTML e esquecer o mesmo texto no email (`email.js`)
 - ❌ Mudar nome em `tipoOrdemOptions` sem atualizar chaves em `retornoFieldsByTipo` e `retornoTemplates`
 - ❌ Quebrar template literals removendo `${var}` ou `{campo}`
-- ❌ Assumir que mudar label de campo muda automaticamente o placeholder — o placeholder é o label, mas via código
+- ❌ Assumir que o label vira placeholder automaticamente — Iniciais usa `FIELD_PLACEHOLDERS`/espaço e Retorno usa label flutuante; o placeholder não é o label

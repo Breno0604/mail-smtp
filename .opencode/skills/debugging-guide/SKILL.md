@@ -116,12 +116,15 @@ describe('BUG: descrição do comportamento esperado', () => {
 | Renderização de campo / condicional | `tests/retornos.test.js`                                        |
 | Validação (erro ou falta de erro)   | `tests/validation.test.js`                                      |
 | Persistência / save / restore       | `tests/persistence.test.js` ou `tests/persistence-flow.test.js` |
-| Fluxo completo (múltiplas seções)   | `tests/integration.test.js`                                     |
+| Fluxo completo (múltiplas seções)   | `tests/complete-fill.test.js`                                   |
 | Template / corpo do email           | `tests/email.test.js`                                           |
 | Sidebar (lista, filtro, ações)      | `tests/sidebar.test.js`                                         |
 | Envio (subject, payload, erros)     | `tests/send.test.js`                                            |
 | IndexedDB (CRUD, migrações)         | `tests/db.test.js`                                              |
 | Definição de campos                 | `tests/fields.test.js`                                          |
+| Anexos (popover, limite, reset)     | `tests/anexos-ui.test.js` ou `tests/attachments.test.js`        |
+| Técnicos (cache/endpoint)           | `tests/tecnicos.test.js`                                        |
+| GPS / coordenadas                   | `tests/gps-feedback.test.js` ou `tests/iniciais.test.js`        |
 
 ### Rodar só o teste novo
 
@@ -186,10 +189,11 @@ Evento (clique, change) → Handler → State → Persistência → Renderizaç�
 - Verificar se a variante bateu: `applyRetornoTemplate()` retorna `null`?
 - O placeholder `{campo}` existe em `data.retorno`?
 
-**Netlify Function (`netlify/functions/send.cjs`):**
+**Netlify Functions (`netlify/functions/send.cjs` + `alerting.cjs`/`smtp-transport.cjs`):**
 
-- Logs no terminal: `npx netlify dev` mostra `[send] Function invoked` e `[send] SMTP error`
-- Health check: `curl http://localhost:8888/api/send` — retorna `{"status":"ok"}`
+- Logs no terminal: `npx netlify dev` mostra JSON estruturado com `level`, `code` (`SEND_OK`, `CONFIG`, `PAYLOAD_413`, `SMTP_*` etc.), `requestId` e duração; não existem mais os prefixos `[send] Function invoked`/`[send] SMTP error`
+- O transporte SMTP fica em `netlify/functions/smtp-transport.cjs`; os erros são classificados em `alerting.cjs` (`classifySmtpError`)
+- Health check: `curl http://localhost:8888/api/send` — retorna `{"status":"ok"}` (com `?warm=1`, também aquece o transporte SMTP)
 - Logs em produção: Netlify Dashboard > Functions > send > Logs
 
 **Service Worker (`sw.js`):**
@@ -269,7 +273,7 @@ Evento (clique, change) → Handler → State → Persistência → Renderizaç�
 
 **Causa:** timeout do SMTP, variável de ambiente faltando, ou crash na function.
 **Verificar:** `netlify/functions/send.cjs` — as 6 variáveis de ambiente estão configuradas no Netlify?
-**Logs:** Netlify Dashboard > Functions > send > Logs — procurar `[send] SMTP error`.
+**Logs:** Netlify Dashboard > Functions > send > Logs — procurar o JSON estruturado com `code` `SMTP_*` ou `CONFIG` (ex.: `SMTP_EAUTH`, `SMTP_ECONNECTION`, `SMTP_ETIMEDOUT`).
 
 ---
 
@@ -314,13 +318,14 @@ Depois no console do DevTools: `__state.iniciais`, `__state.retorno`, etc.
 
 ### Logs existentes no código
 
-| Prefixo                    | Arquivo                 | Significado                 |
-| -------------------------- | ----------------------- | --------------------------- |
-| `[send]`                   | `send.js`, `send.cjs`   | Fluxo de envio de email     |
-| `[SW]`                     | `sw-update.js`, `sw.js` | Service Worker              |
-| `saveRecordAtomic error`   | `persistence.js`        | Falha ao salvar             |
-| `getRecord in saveState`   | `persistence.js`        | Falha ao recuperar registro |
-| `Erro ao carregar/excluir` | `sidebar.js`            | Falha no sidebar            |
+| Prefixo/estrutura           | Arquivo                         | Significado                 |
+| --------------------------- | ------------------------------- | --------------------------- |
+| `[send]`                    | `send.js`                       | Fluxo de envio no frontend  |
+| JSON `{ level, code, ... }` | `send.cjs`, `alerting.cjs`      | Envio no backend e alertas  |
+| `[SW]`                      | `scripts/sw-update.js`, `sw.js` | Service Worker              |
+| `saveRecordAtomic error`    | `persistence.js`                | Falha ao salvar             |
+| `getRecord in saveState`    | `persistence.js`                | Falha ao recuperar registro |
+| `Erro ao carregar/excluir`  | `sidebar.js`                    | Falha no sidebar            |
 
 ---
 

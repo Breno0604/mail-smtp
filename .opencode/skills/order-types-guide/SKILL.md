@@ -234,7 +234,7 @@ Depois abra o PR e só faça o merge com o CI (`lint-and-test`) verde — `main`
 ## Situações a evitar
 
 - ❌ Adicionar ao dropdown sem criar entrada em `retornoFieldsByTipo` (teste de integridade vai falhar, mas evita ida e volta)
-- ❌ Nome no dropdown diferente da chave em `retornoFieldsByTipo` (causa `getRetornoFields()` retornar `undefined` — fallback silencioso para descrição)
+- ❌ Nome no dropdown diferente da chave em `retornoFieldsByTipo` (a busca cai no fallback `default`/`FIELD_DESCRICAO`, então o tipo perde os campos específicos silenciosamente)
 - ❌ Esquecer `FIELD_DESCRICAO` ao remover de um tipo que ganhou campos (o `default` só funciona para tipos que **não** estão no mapa)
 - ❌ Incluir `"Selecione"` manualmente nas `opcoes` de SELECT (sistema adiciona automaticamente)
 - ❌ Modificar arquivos que não estão na lista de 3 — exceção apenas com sinalização ao usuário

@@ -37,7 +37,7 @@ O sistema de email tem 3 camadas. Esta skill é um mapa de referência organizad
 
 ### Após
 
-- [ ] Rodar `npm test` — `tests/email.test.js` cobre todos os templates
+- [ ] Rodar `npm test` — `tests/email.test.js` cobre a composição e alguns templates; `tests/fields.test.js` garante que todo tipo tem entrada em `retornoTemplates`
 - [ ] Verificar preview no navegador (`npx netlify dev`)
 - [ ] Husky bumpa `CACHE_NAME` automaticamente
 
@@ -96,6 +96,8 @@ const subject = `RELATORIO DE CAMPO UC ${uc} OS ${os} - ${tipoLabel}`;
 ```
 LABEL: valor
 ```
+
+Depois dos campos de `headerFields` (TIPO, OS, UC, MUNICIPIO, NOTIFICADO, PLACA, COORDENADAS), `composeEmail()` sempre acrescenta as linhas `TECNICOS:` (Líder e Parceiro unidos por `E`) e `DATA:` (data dd/mm/aaaa + horas, ex.: `02/01/2026 08:30 AS 10:00`); vazios viram `—`.
 
 **Equipamentos** — header + itens:
 
@@ -251,16 +253,16 @@ Editar uma constante compartilhada afeta todos os tipos que a referenciam.
 **Ordem de resolução** (`resolvePlaceholders` em `email.js`):
 
 1. Procura em `data.retorno` primeiro
-2. Se não encontrou, procura em `data.iniciais`
-3. Se não encontrou em nenhum, placeholder permanece literal `{NOME_DO_CAMPO}` no email
+2. Se não encontrou (`undefined`/`null`), procura em `data.iniciais`
+3. Se não encontrou em nenhum ou o valor é vazio (`''`), substitui por `(nao preenchido)` — depois `normalizeText()` transforma em `(NAO PREENCHIDO)`
 
 ### Regras
 
 - **Nome do placeholder = `nome` do campo** em `fields-data.js` (ex: `situacao_corte`, `descricao`, `ramal`)
 - **Case-sensitive** — `{situacao_corte}` ≠ `{SITUACAO_CORTE}`
-- **Valor vazio** vira string vazia `''` (não `undefined`, não `null`)
+- **Valor vazio, nulo ou ausente** vira `(nao preenchido)` (não fica literal `{NOME_DO_CAMPO}`)
 - **Shadowing**: campo de retorno com mesmo `nome` de iniciais → retorno prevalece (consultado primeiro)
-- **Placeholder não resolvido**: aparece literal no email (após `normalizeText()`, fica em MAIÚSCULAS)
+- **Placeholder não resolvido**: aparece como `(NAO PREENCHIDO)` no email
 
 ### Exemplo de adição
 
@@ -352,19 +354,24 @@ export function updateLivePreview() {
 ### O que o backend faz
 
 - **NÃO modifica** o texto do email — envia exatamente como recebido do frontend
-- Validações: subject obrigatório, text obrigatório, payload ≤ 10 MB
+- Valida `subject` e `text` obrigatórios, payload ≤ 10 MB e o formato das coordenadas no corpo (mesma regra do frontend, via `validate-coordinates.cjs`)
 - Anexos: máximo 12, máximo 8 MB cada, sanitiza nomes de arquivo
-- SMTP: plain text apenas (sem HTML), `rejectUnauthorized: false` para certificados self-signed
+- SMTP: plain text apenas (sem HTML), `rejectUnauthorized: false` para certificados self-signed; valida `SMTP_FROM` e `SMTP_TO`
 
 ### Payload recebido
 
 ```json
 {
   "subject": "RETORNO DE ORDEM UC 12345 OS 67890 - CORTE POR FALTA DE PAGAMENTO",
-  "text": "COORDENADAS: ...\nLIDER: ...\n...",
-  "attachments": [{ "filename": "foto.jpg", "content": "<base64>", "encoding": "base64" }]
+  "text": "COORDENADAS: ...\nTECNICOS: ...\n...",
+  "attachments": [{ "filename": "foto.jpg", "content": "<base64>", "encoding": "base64" }],
+  "uc": "12345",
+  "os": "67890",
+  "data": "2026-01-02"
 }
 ```
+
+`uc`, `os` e `data` são contexto opcional do registro usado em logs/alertas do backend; o backend não altera o corpo do email.
 
 ### Regras
 
