@@ -1,6 +1,6 @@
-﻿---
+---
 name: feature-development-guide
-description: Use quando o usuário pedir uma feature nova (seção, componente, validação, store IndexedDB, event listener, API) que não se encaixa em retorno-fields-guide, order-types-guide, ui-text-guide, ou email-composition-guide. Sintomas: 'nova seção', 'novo componente', 'nova validação', 'novo módulo'.
+description: 'Use quando criar funcionalidade nova (seção, componente, validação, store IndexedDB, event listener, API) como mapa geral; combine com a skill da área (pwa-offline-release-guide, persistence-data-integrity-guide, alerting-observability-guide, ui-design-system-mobile-guide, attachments-pdf-pipeline-guide). Para campos de retorno, tipos de ordem, textos ou email use a skill específica.'
 ---
 
 # Guia de Desenvolvimento de Features
@@ -13,6 +13,7 @@ Use esta skill quando:
 - A tarefa não se encaixa nas skills específicas (campos de retorno, tipos de ordem, textos de UI, email)
 - O usuário mencionar "nova seção", "novo componente", "nova validação", "nova API", "novo módulo"
 - A feature toca múltiplos arquivos e camadas da arquitetura
+- Para guardrails específicos da área, carregue também: `pwa-offline-release-guide` (cache/offline/release), `persistence-data-integrity-guide` (schema/quota), `alerting-observability-guide` (erros/alertas), `ui-design-system-mobile-guide` (visual/mobile) e `attachments-pdf-pipeline-guide` (anexos/PDF)
 
 ## Arquitetura do Projeto
 

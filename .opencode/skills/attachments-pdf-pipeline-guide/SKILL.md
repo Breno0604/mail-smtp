@@ -1,6 +1,6 @@
 ---
 name: attachments-pdf-pipeline-guide
-description: 'Use quando alterar upload, tipos de anexo aceitos, compressão de imagem/PDF, pré-visualização/lightbox, limites de anexos/tamanho, preparo de anexos para envio ou erros de PDF. Gatilhos: attachments.js, compress.js, pdf-render.js, pdf-compress.js, send-attachments.js, attachment-types.js, limits.js, pdf-lib, pdfjs.'
+description: 'Use quando alterar upload, tipos aceitos, compressão de imagem/PDF, pré-visualização/lightbox, limites ou preparo de anexos para envio (attachments.js, compress.js, pdf-render.js, pdf-compress.js, send-attachments.js, limits.js). Não use para textos/estados do Setor 4 (ui-text-guide) nem gravação/quota (persistence-data-integrity-guide).'
 ---
 
 # Guia do Pipeline de Anexos e PDF

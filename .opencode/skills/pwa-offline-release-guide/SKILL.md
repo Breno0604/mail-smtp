@@ -1,6 +1,6 @@
 ---
 name: pwa-offline-release-guide
-description: 'Use quando adicionar, remover ou renomear script, CSS, ícone ou arquivo público; alterar sw.js, sw-update.js, manifest.json, netlify.toml ou netlify/prepare-publish.cjs; investigar cache antigo, modo offline, PWA desatualizado ou release. Sintomas: não atualiza no celular, quebrou offline, 404 em produção, arquivo novo não aparece.'
+description: 'Use quando adicionar/remover/renomear script, CSS, ícone ou arquivo público; alterar sw.js, sw-update.js, manifest.json, netlify.toml ou prepare-publish.cjs; investigar cache antigo, modo offline, PWA desatualizado ou release. Não use para bug funcional sem relação com cache — use debugging-guide.'
 ---
 
 # Guia de PWA, Cache Offline e Release
@@ -12,7 +12,7 @@ description: 'Use quando adicionar, remover ou renomear script, CSS, ícone ou a
 - Investigar app desatualizado no celular, erro offline, cache antigo ou arquivo 404 somente em produção
 - Preparar uma mudança para deploy na Netlify
 
-Para criar uma funcionalidade comum, use também `feature-development-guide`. Para textos visíveis, use `ui-text-guide`.
+Para criar uma funcionalidade comum, use também `feature-development-guide`. Para textos visíveis, use `ui-text-guide`. Para bug funcional sem relação com cache, use `debugging-guide`.
 
 ## Os pontos que precisam ficar sincronizados
 

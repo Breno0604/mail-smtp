@@ -1,6 +1,6 @@
 ---
 name: ui-design-system-mobile-guide
-description: 'Use quando criar ou ajustar componente visual, layout, CSS, responsividade, área de toque, popover, modal, cabeçalho fixo ou modo retrato. Sintomas: elemento deproporcional, texto cortado, quebrou no celular, popover fora da tela, botão pequeno para tocar, classe Tailwind não aplica.'
+description: 'Use quando criar ou ajustar componente visual, layout, CSS, responsividade, área de toque, popover, modal, cabeçalho fixo ou modo retrato. Sintomas: elemento desproporcional, texto cortado, quebrou no celular, popover fora da tela, classe Tailwind não aplica. Não use para apenas texto — use ui-text-guide.'
 ---
 
 # Guia de Design System e UI Mobile

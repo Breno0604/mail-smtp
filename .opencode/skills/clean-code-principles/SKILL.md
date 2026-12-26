@@ -1,6 +1,6 @@
 ---
 name: clean-code-principles
-description: 'Always-on: load before any code change so modularity, clean code, and planning rules apply to every edit.'
+description: 'Use antes de qualquer alteração de código (always-on): planejamento, modularidade, dependências e código limpo.'
 ---
 
 ## Planning
