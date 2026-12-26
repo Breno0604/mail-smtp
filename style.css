@@ -1456,12 +1456,11 @@ input[type='date']:not(.is-filled) {
   display: block;
 }
 
-/* === Floating labels === */
-/* O rótulo sobe acima da borda superior com respiro, usando o fundo sólido
-   do container atrás do campo. */
+/* === Floating labels (outlined / border cutout) === */
+/* O container atrás dos campos (.sec-card) tem fundo sólido (--color-surface);
+   o rótulo usa esse fundo como máscara para recortar a borda superior. */
 .sec-card .field-group {
   position: relative;
-  margin-top: var(--space-2);
 }
 
 .sec-card label.floating-label {
@@ -1473,8 +1472,8 @@ input[type='date']:not(.is-filled) {
   z-index: 1;
   display: block;
   box-sizing: border-box;
-  /* Alinha o texto do label ao texto do campo mantendo a caixa fora do canto arredondado. */
-  padding: 0 6px 0 max(0px, calc(clamp(6px, 2vw, var(--space-3)) - 8px));
+  /* Espaço horizontal simétrico dos dois lados do texto do label. */
+  padding: 0 6px;
   margin: 0;
   max-width: calc(100% - 20px);
   overflow: hidden;
@@ -1503,7 +1502,6 @@ input[type='date']:not(.is-filled) {
 }
 .sec-card .coord-input-wrap .floating-label {
   max-width: calc(100% - 56px);
-  padding-left: max(0px, calc(clamp(4px, 2vw, var(--space-3)) - 8px));
 }
 
 /* Textarea: em repouso o rótulo acompanha a primeira linha, perto do topo interno. */
@@ -1525,12 +1523,15 @@ input[type='date']:not(.is-filled) {
 .sec-card textarea:not(:placeholder-shown) + .floating-label,
 .sec-card textarea:-webkit-autofill + .floating-label,
 .sec-card textarea.is-filled + .floating-label {
-  /* Acima da borda superior, com 4px de respiro. */
-  top: -4px;
-  transform: translateY(-100%);
+  top: 0;
+  transform: translateY(-50%);
   font-size: 0.75rem;
   color: var(--color-text-secondary);
-  background-color: var(--color-surface);
+  /* Máscara cobre a borda de 2px até a base interna (~67% dos 12px do label). */
+  background-image: linear-gradient(var(--color-surface), var(--color-surface));
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-size: 100% 67%;
 }
 
 .sec-card input:focus + .floating-label,
