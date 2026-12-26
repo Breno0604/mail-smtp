@@ -18,6 +18,8 @@ process.env.SMTP_PASS = 'pass';
 process.env.TECNICOS_MATRICULAS = 'Ana Souza=123456\nAdmin Teste=654321';
 delete process.env.MATRICULA_ADMIN;
 delete process.env.URL;
+delete process.env.HISTORY_SHEET_URL;
+delete process.env.HISTORY_SHEET_TOKEN;
 process.env.email_admin = '';
 
 const { handler } = await import('../netlify/functions/send.cjs');
@@ -190,6 +192,126 @@ describe('netlify/functions/send.cjs', () => {
       );
     } finally {
       sendMailSpy.mockRestore();
+    }
+  });
+
+  it('grava uma linha no histórico somente depois do envio confirmado', async () => {
+    process.env.HISTORY_SHEET_URL = 'https://script.google.com/macros/s/hist/exec';
+    process.env.HISTORY_SHEET_TOKEN = 'token-historico';
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchSpy);
+    const { getSendTransport } = require('../netlify/functions/smtp-transport.cjs');
+    const transport = getSendTransport();
+    const sendMailSpy = vi.spyOn(transport, 'sendMail').mockResolvedValue({ messageId: 'ok' });
+    try {
+      const res = await invoke({
+        subject: 'assunto teste',
+        text: 'UC: 12345\r\n\r\nRETORNO  FINAL',
+        iniciais: {
+          lider: 'Ana',
+          parceiro: 'Bia',
+          municipio: 'FORTALEZA',
+          coordenadas: '-3.12345678,-38.41567890',
+          uc: '12345',
+          os: '67890',
+          notificado: 'SIM',
+          placa: 'RIE0D84',
+          data: '2026-12-26',
+          hora_inicio: '08:00',
+          hora_fim: '09:00',
+          'tipo-ordem': 'VISTORIA DA UC',
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ success: true });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0][0]).toBe('https://script.google.com/macros/s/hist/exec');
+      expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toEqual({
+        token: 'token-historico',
+        row: [
+          'Ana',
+          'Bia',
+          'FORTALEZA',
+          '-3.12345678,-38.41567890',
+          '12345',
+          '67890',
+          'SIM',
+          'RIE0D84',
+          '2026-12-26',
+          '08:00',
+          '09:00',
+          'VISTORIA DA UC',
+          'UC: 12345 RETORNO FINAL',
+        ],
+      });
+    } finally {
+      sendMailSpy.mockRestore();
+      vi.unstubAllGlobals();
+      delete process.env.HISTORY_SHEET_URL;
+      delete process.env.HISTORY_SHEET_TOKEN;
+    }
+  });
+
+  it('não grava histórico em validação rejeitada nem em falha do SMTP', async () => {
+    process.env.HISTORY_SHEET_URL = 'https://script.google.com/macros/s/hist/exec';
+    process.env.HISTORY_SHEET_TOKEN = 'token-historico';
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchSpy);
+    const { getSendTransport } = require('../netlify/functions/smtp-transport.cjs');
+    const transport = getSendTransport();
+    const sendMailSpy = vi
+      .spyOn(transport, 'sendMail')
+      .mockRejectedValue(Object.assign(new Error('socket timeout'), { code: 'ETIMEDOUT' }));
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const invalid = await invoke({ text: 'corpo sem assunto', iniciais: { uc: '12345' } });
+      expect(invalid.statusCode).toBe(400);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      const failed = await invoke({
+        subject: 'assunto teste',
+        text: 'corpo teste',
+        iniciais: { uc: '12345' },
+      });
+      expect(failed.statusCode).toBe(500);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      logSpy.mockRestore();
+      sendMailSpy.mockRestore();
+      vi.unstubAllGlobals();
+      delete process.env.HISTORY_SHEET_URL;
+      delete process.env.HISTORY_SHEET_TOKEN;
+    }
+  });
+
+  it('mantém a resposta de sucesso quando a gravação no histórico falha', async () => {
+    process.env.HISTORY_SHEET_URL = 'https://script.google.com/macros/s/hist/exec';
+    process.env.HISTORY_SHEET_TOKEN = 'token-historico';
+    const fetchSpy = vi.fn().mockRejectedValue(new Error('planilha fora do ar'));
+    vi.stubGlobal('fetch', fetchSpy);
+    const { getSendTransport } = require('../netlify/functions/smtp-transport.cjs');
+    const transport = getSendTransport();
+    const sendMailSpy = vi.spyOn(transport, 'sendMail').mockResolvedValue({ messageId: 'ok' });
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const res = await invoke({
+        subject: 'assunto teste',
+        text: 'corpo teste',
+        iniciais: { uc: '12345' },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ success: true });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const logs = logSpy.mock.calls.map(call => call[0]).join('\n');
+      expect(logs).toContain('HISTORY_SHEET_FAILED');
+      expect(logs).not.toContain('token-historico');
+      expect(logs).not.toContain('planilha fora do ar');
+    } finally {
+      logSpy.mockRestore();
+      sendMailSpy.mockRestore();
+      vi.unstubAllGlobals();
+      delete process.env.HISTORY_SHEET_URL;
+      delete process.env.HISTORY_SHEET_TOKEN;
     }
   });
 

@@ -1,0 +1,195 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const {
+  HISTORY_HEADERS,
+  HISTORY_SHEET_TIMEOUT_MS,
+  buildHistoryRow,
+  appendHistoryRow,
+} = require('../netlify/functions/history-sheet.cjs');
+
+const SHEET_URL = 'https://script.google.com/macros/s/abc123/exec';
+const SHEET_TOKEN = 'segredo-super-longo';
+
+describe('netlify/functions/history-sheet.cjs', () => {
+  const originalUrl = process.env.HISTORY_SHEET_URL;
+  const originalToken = process.env.HISTORY_SHEET_TOKEN;
+  let logSpy;
+
+  beforeEach(() => {
+    process.env.HISTORY_SHEET_URL = SHEET_URL;
+    process.env.HISTORY_SHEET_TOKEN = SHEET_TOKEN;
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    logSpy.mockRestore();
+    if (originalUrl === undefined) delete process.env.HISTORY_SHEET_URL;
+    else process.env.HISTORY_SHEET_URL = originalUrl;
+    if (originalToken === undefined) delete process.env.HISTORY_SHEET_TOKEN;
+    else process.env.HISTORY_SHEET_TOKEN = originalToken;
+  });
+
+  it('define as colunas do Setor 1 e a coluna Retorno na ordem exata', () => {
+    expect(HISTORY_HEADERS).toEqual([
+      'Líder',
+      'Parceiro',
+      'Município',
+      'Coordenadas',
+      'UC',
+      'OS',
+      'Notificado',
+      'Placa',
+      'Data',
+      'Início',
+      'Fim',
+      'Tipo de Ordem',
+      'Retorno',
+    ]);
+  });
+
+  it('monta a linha na ordem e preenche campos vazios ou ausentes com "-"', () => {
+    const row = buildHistoryRow(
+      {
+        lider: 'Ana',
+        parceiro: '',
+        municipio: '   ',
+        coordenadas: null,
+        uc: '12345',
+        os: undefined,
+        notificado: 'SIM',
+        placa: 'RIE0D84',
+        data: '2026-12-26',
+        hora_inicio: '08:00',
+        hora_fim: '09:00',
+        'tipo-ordem': 'VISTORIA DA UC',
+      },
+      'TEXTO FINAL'
+    );
+
+    expect(row).toEqual([
+      'Ana',
+      '-',
+      '-',
+      '-',
+      '12345',
+      '-',
+      'SIM',
+      'RIE0D84',
+      '2026-12-26',
+      '08:00',
+      '09:00',
+      'VISTORIA DA UC',
+      'TEXTO FINAL',
+    ]);
+  });
+
+  it('remove quebras de linha e espaços repetidos das células', () => {
+    const row = buildHistoryRow(
+      { lider: 'Ana\n\nSouza', municipio: 'FORTALEZA   CE' },
+      'UC: 12345\r\n\r\nRETORNO   FINAL\t\nFIM'
+    );
+
+    expect(row[0]).toBe('Ana Souza');
+    expect(row[2]).toBe('FORTALEZA CE');
+    expect(row[12]).toBe('UC: 12345 RETORNO FINAL FIM');
+  });
+
+  it('trata campos ausentes e revisão vazia como "-"', () => {
+    const row = buildHistoryRow({}, '  \n ');
+    expect(row).toEqual(Array(13).fill('-'));
+  });
+
+  it('envia token e linha ao webhook configurado com timeout curto', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const ok = await appendHistoryRow({
+      iniciais: { lider: 'Ana', uc: '12345' },
+      review: 'TEXTO\nFINAL',
+      requestId: 'req-1',
+    });
+
+    expect(ok).toBe(true);
+    expect(HISTORY_SHEET_TIMEOUT_MS).toBe(5000);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchSpy.mock.calls[0];
+    expect(url).toBe(SHEET_URL);
+    expect(options.method).toBe('POST');
+    expect(options.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(options.signal).toBeDefined();
+    expect(JSON.parse(options.body)).toEqual({
+      token: SHEET_TOKEN,
+      row: ['Ana', '-', '-', '-', '12345', '-', '-', '-', '-', '-', '-', '-', 'TEXTO FINAL'],
+    });
+  });
+
+  it('não chama o webhook quando a URL não está configurada', async () => {
+    delete process.env.HISTORY_SHEET_URL;
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const ok = await appendHistoryRow({ iniciais: {}, review: 'texto' });
+
+    expect(ok).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('não chama o webhook quando o token não está configurado', async () => {
+    delete process.env.HISTORY_SHEET_TOKEN;
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const ok = await appendHistoryRow({ iniciais: {}, review: 'texto' });
+
+    expect(ok).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('ignora resposta de erro do webhook e registra apenas log sem dados sensíveis', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const ok = await appendHistoryRow({
+      iniciais: { uc: '12345' },
+      review: 'texto',
+      requestId: 'req-2',
+    });
+
+    expect(ok).toBe(false);
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    const logLine = logSpy.mock.calls[0][0];
+    expect(JSON.parse(logLine)).toMatchObject({
+      level: 'warn',
+      code: 'HISTORY_SHEET_FAILED',
+      requestId: 'req-2',
+      status: 500,
+    });
+    expect(logLine).not.toContain(SHEET_URL);
+    expect(logLine).not.toContain(SHEET_TOKEN);
+  });
+
+  it('ignora falha de rede ou timeout sem lançar exceção nem vazar URL ou token', async () => {
+    const networkError = new Error(`Falha ao conectar em ${SHEET_URL}`);
+    networkError.name = 'TimeoutError';
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(networkError));
+
+    await expect(
+      appendHistoryRow({ iniciais: { uc: '12345' }, review: 'texto', requestId: 'req-3' })
+    ).resolves.toBe(false);
+
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    const logLine = logSpy.mock.calls[0][0];
+    expect(JSON.parse(logLine)).toMatchObject({
+      level: 'warn',
+      code: 'HISTORY_SHEET_FAILED',
+      requestId: 'req-3',
+      errCode: 'TimeoutError',
+    });
+    expect(logLine).not.toContain(SHEET_URL);
+    expect(logLine).not.toContain(SHEET_TOKEN);
+    expect(logLine).not.toContain('Falha ao conectar');
+  });
+});

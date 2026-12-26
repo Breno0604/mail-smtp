@@ -140,7 +140,13 @@ export async function sendEmail() {
       res = await fetch('/api/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subject, text, attachments, ...recordContext }),
+        body: JSON.stringify({
+          subject,
+          text,
+          attachments,
+          iniciais: collectedData.iniciais,
+          ...recordContext,
+        }),
       });
     } catch (fetchErr) {
       console.error('[send] Fetch error:', fetchErr.message);

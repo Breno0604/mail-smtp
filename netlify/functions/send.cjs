@@ -8,6 +8,7 @@ const {
 } = require('./alerting.cjs');
 const { getSendTransport } = require('./smtp-transport.cjs');
 const { getSessionAccount, isAdminAccount } = require('./auth-session.cjs');
+const { appendHistoryRow } = require('./history-sheet.cjs');
 
 async function reportFailure({
   level,
@@ -256,6 +257,9 @@ exports.handler = async event => {
       attachments: (attachments || []).length,
       ...recordDetails,
     });
+
+    // Só chega aqui depois do envio confirmado pelo SMTP; a função nunca lança.
+    await appendHistoryRow({ iniciais: body.iniciais, review: text, requestId });
 
     const responseBody = JSON.stringify({ success: true });
     return {
