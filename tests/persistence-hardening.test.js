@@ -24,6 +24,7 @@ import { applyRecord } from '../scripts/restore.js';
 import { restoreLastRecord } from '../scripts/app.js';
 import { readPendingDraft, savePendingDraft, clearPendingDraft } from '../scripts/pending-draft.js';
 import * as dbModule from '../scripts/db.js';
+import { failNextPutWithQuota } from './helpers/idb-failure.js';
 
 function prepareDom() {
   createTestDOM();
@@ -261,20 +262,17 @@ describe('P2 — anexos comprimidos e quota', () => {
     expect(toBlobSpy.mock.calls.length).toBe(callsAfterSave);
   });
 
-  it('ao estourar a quota, salva o formulário sem anexos', async () => {
+  it('ao estourar a quota real do IndexedDB, salva o formulário sem anexos', async () => {
     state.attachments = [new File(['x'], 'a.jpg', { type: 'image/jpeg' })];
-    const spy = vi
-      .spyOn(dbModule, 'saveRecordAtomic')
-      .mockRejectedValueOnce(
-        Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' })
-      )
-      .mockResolvedValueOnce(undefined);
+    failNextPutWithQuota();
 
     await saveState();
 
-    expect(spy).toHaveBeenCalledTimes(2);
-    expect(spy.mock.calls[1][2]).toEqual([]);
-    expect(DOM.toast.textContent).toContain('anexos');
+    const record = await getRecord(state.currentUUID);
+    expect(record).toBeTruthy();
+    expect(record.attachmentCount).toBe(0);
+    expect(await getAttachmentsByUuid(state.currentUUID)).toHaveLength(0);
+    expect(DOM.toast.textContent).toContain('Espaço insuficiente');
   });
 });
 
@@ -353,26 +351,21 @@ describe('Anexos — falha de serialização e quota preservam os salvos', () =>
     expect(DOM.toast.textContent).toContain('Não foi possível salvar os anexos');
   });
 
-  it('quota ao salvar anexos novos preserva os anexos já salvos no banco', async () => {
+  it('quota real ao salvar anexos novos preserva os anexos já salvos no banco', async () => {
     const fileA = new File(['x'], 'a.jpg', { type: 'image/jpeg' });
     state.attachments = [fileA];
     await saveState();
     const uuid = state.currentUUID;
 
     state.attachments = [fileA, new File(['y'], 'b.jpg', { type: 'image/jpeg' })];
-    const spy = vi
-      .spyOn(dbModule, 'saveRecordAtomic')
-      .mockRejectedValueOnce(
-        Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' })
-      );
+    failNextPutWithQuota();
     DOM.toast.textContent = '';
     await saveState();
 
     const record = await getRecord(uuid);
     expect(record.attachmentCount).toBe(1);
     expect((await getAttachmentsByUuid(uuid)).map(a => a.name)).toEqual(['a.jpg']);
-    expect(DOM.toast.textContent).toContain('anexos');
-    spy.mockRestore();
+    expect(DOM.toast.textContent).toContain('Espaço insuficiente');
   });
 });
 

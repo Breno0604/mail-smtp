@@ -504,6 +504,27 @@ describe('sendEmail', () => {
     expect(telemetryMock).not.toHaveBeenCalled();
   });
 
+  it('should NOT clear the send attempt on ambiguous server SMTP error', async () => {
+    fetch.mockResolvedValue({
+      ok: false,
+      headers: { get: () => 'application/json' },
+      json: () =>
+        Promise.resolve({
+          success: false,
+          error: 'Erro interno ao enviar o email. Tente novamente.',
+          ambiguous: true,
+        }),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).not.toHaveBeenCalled();
+    expect(showSendModalMock).toHaveBeenCalledWith(
+      'Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.'
+    );
+  });
+
   it('should NOT clear the send attempt on ambiguous online fetch failure', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     fetch.mockRejectedValue(new Error('Network failure'));

@@ -57,12 +57,29 @@ async function withTransaction(stores, mode, fn) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(stores, mode);
-    const req = fn(tx);
+    let lastRequestError = null;
+    tx.onerror = event => {
+      lastRequestError = event?.target?.error || tx.error || lastRequestError;
+    };
+    tx.onabort = () => {
+      reject(tx.error || lastRequestError || new Error('Transação do banco cancelada.'));
+    };
+    let req;
+    try {
+      req = fn(tx);
+    } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // transação já encerrada
+      }
+      reject(err);
+      return;
+    }
     tx.oncomplete = () => {
       // Se fn retornou um IDBRequest, retornar .result; senão retornar o valor direto
       resolve(req instanceof IDBRequest ? req.result : req);
     };
-    tx.onerror = () => reject(tx.error);
   });
 }
 

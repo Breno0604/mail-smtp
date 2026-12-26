@@ -50,6 +50,7 @@ exports.handler = async event => {
   const { findCoordinatesError } = require('./validate-coordinates.cjs');
 
   let recordDetails = {};
+  let mailSendAttempted = false;
   try {
     // ── Segurança: limite de payload ────────────────────────────
     const rawBody = event.body || '';
@@ -218,6 +219,7 @@ exports.handler = async event => {
       attachments: attachments || [],
     };
 
+    mailSendAttempted = true;
     const smtpStartedAt = Date.now();
     await transporter.sendMail(mailOptions);
     const smtpMs = Date.now() - smtpStartedAt;
@@ -253,7 +255,10 @@ exports.handler = async event => {
     };
     log('error', { code, ...details, stack: error.stack });
     await notifyServerError({ code, ...details });
-    const errorBody = JSON.stringify({ error: 'Erro interno ao enviar o email. Tente novamente.' });
+    const errorBody = JSON.stringify({
+      error: 'Erro interno ao enviar o email. Tente novamente.',
+      ...(mailSendAttempted ? { ambiguous: true } : {}),
+    });
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json' },

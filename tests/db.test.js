@@ -12,6 +12,7 @@ import {
   getAttachmentsByUuid,
   saveRecordAtomic,
 } from '../scripts/db.js';
+import { failNextPutWithQuota } from './helpers/idb-failure.js';
 
 describe('db', () => {
   const sampleRecord = {
@@ -310,6 +311,19 @@ describe('db', () => {
       expect(result).toEqual({ conflict: true, current: null });
       expect(await getRecord('inexistente')).toBeNull();
       expect(await getAttachmentsByUuid('inexistente')).toEqual([]);
+    });
+
+    it('propaga o erro real da transação abortada (ex.: QuotaExceededError)', async () => {
+      failNextPutWithQuota();
+
+      await expect(
+        saveRecordAtomic('quota-uuid', { ...sampleRecord, uuid: 'quota-uuid' }, [
+          { name: 'a.jpg', type: 'image/jpeg', data: 'eA==' },
+        ])
+      ).rejects.toMatchObject({ name: 'QuotaExceededError' });
+
+      expect(await getRecord('quota-uuid')).toBeNull();
+      expect(await getAttachmentsByUuid('quota-uuid')).toEqual([]);
     });
 
     it('replaceAttachments:false grava só o registro e preserva os anexos', async () => {

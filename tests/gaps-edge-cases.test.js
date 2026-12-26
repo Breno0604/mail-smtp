@@ -21,6 +21,7 @@ import { iniciaisFields } from '../scripts/fields.js';
 import * as dbModule from '../scripts/db.js';
 import * as collectors from '../scripts/collectors.js';
 import { createDefaultEquipamentos } from '../scripts/state.js';
+import { failNextPutWithQuota } from './helpers/idb-failure.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // G2: QuotaExceededError em saveState()
@@ -55,19 +56,17 @@ describe('G2: saveState QuotaExceededError', () => {
     });
   });
 
-  it('should handle QuotaExceededError gracefully', async () => {
-    const spy = vi
-      .spyOn(dbModule, 'saveRecordAtomic')
-      .mockRejectedValueOnce({ name: 'QuotaExceededError', message: 'Quota exceeded' })
-      .mockResolvedValueOnce(undefined);
+  it('should save the form without attachments when the real transaction exceeds quota', async () => {
+    state.attachments = [new File(['x'], 'a.jpg', { type: 'image/jpeg' })];
+    failNextPutWithQuota();
 
     await expect(saveState()).resolves.toBeUndefined();
 
-    expect(spy).toHaveBeenCalledTimes(2);
-    expect(spy.mock.calls[1][3].replaceAttachments).toBe(false);
+    expect(state.currentUUID).toBeTruthy();
+    const record = await getRecord(state.currentUUID);
+    expect(record).toBeTruthy();
+    expect(record.attachmentCount).toBe(0);
     expect(DOM.toast.textContent).toContain('Espaço insuficiente');
-
-    spy.mockRestore();
   });
 });
 
