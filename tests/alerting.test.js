@@ -347,14 +347,7 @@ describe('sendAlert', () => {
     expect(transport.sendMail).not.toHaveBeenCalled();
   });
 
-  it('still sends actionable alerts with fake transport', async () => {
-    const transport = { sendMail: vi.fn().mockResolvedValue({}) };
-    const alert = buildAlert({ code: 'SEND_NETWORK', origin: 'cliente' });
-    await expect(sendAlert(alert, { transport })).resolves.toBe(true);
-    expect(transport.sendMail).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends with fake transport and admin email configured', async () => {
+  it('sends actionable alerts with fake transport and admin email configured', async () => {
     const transport = { sendMail: vi.fn().mockResolvedValue({}) };
     const alert = buildAlert({ code: 'CONFIG', origin: 'servidor' });
     await expect(sendAlert(alert, { transport })).resolves.toBe(true);

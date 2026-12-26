@@ -153,29 +153,22 @@ describe('datepicker', () => {
     await cancel(second);
   });
 
-  it('trava a rolagem do fundo ao abrir e libera ao Salvar', async () => {
-    const promise = openDatePicker({ value: '2024-03-15' });
+  it('trava a rolagem do fundo ao abrir e libera ao fechar (Salvar, Cancelar ou Esc)', async () => {
+    const viaSave = openDatePicker({ value: '2024-03-15' });
     expect(document.body.classList.contains('date-picker-open')).toBe(true);
-
     action('save').click();
-    await expect(promise).resolves.toBe('2024-03-15');
+    await expect(viaSave).resolves.toBe('2024-03-15');
     expect(document.body.classList.contains('date-picker-open')).toBe(false);
-  });
 
-  it('trava a rolagem do fundo ao abrir e libera ao Cancelar', async () => {
-    const promise = openDatePicker({ value: '2024-03-15' });
+    const viaCancel = openDatePicker({ value: '2024-03-15' });
     expect(document.body.classList.contains('date-picker-open')).toBe(true);
-
-    await cancel(promise);
+    await cancel(viaCancel);
     expect(document.body.classList.contains('date-picker-open')).toBe(false);
-  });
 
-  it('trava a rolagem do fundo ao abrir e libera no Esc', async () => {
-    const promise = openDatePicker({ value: '2024-03-15' });
+    const viaEsc = openDatePicker({ value: '2024-03-15' });
     expect(document.body.classList.contains('date-picker-open')).toBe(true);
-
     document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await expect(promise).resolves.toBeNull();
+    await expect(viaEsc).resolves.toBeNull();
     expect(document.body.classList.contains('date-picker-open')).toBe(false);
   });
 

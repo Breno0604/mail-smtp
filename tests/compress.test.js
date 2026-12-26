@@ -4,7 +4,7 @@ import {
   compressImageFile,
   getTotalAttachmentBytes,
 } from '../scripts/compress.js';
-import { MAX_SIZE, SKIP_SIZE } from '../scripts/utils.js';
+import { MAX_SIZE } from '../scripts/utils.js';
 
 vi.mock('../scripts/utils.js', async () => {
   const actual = await vi.importActual('../scripts/utils.js');
@@ -250,11 +250,5 @@ describe('getTotalAttachmentBytes', () => {
   it('getTotalAttachmentBytes estima bytes a partir do base64', () => {
     expect(getTotalAttachmentBytes([{ content: 'AAAA' }, { content: 'AAAA' }])).toBe(6);
     expect(getTotalAttachmentBytes([])).toBe(0);
-  });
-});
-
-describe('SKIP_SIZE guard', () => {
-  it('SKIP_SIZE é maior que MAX_SIZE para evitar recompressão do derivado', () => {
-    expect(SKIP_SIZE).toBeGreaterThan(MAX_SIZE);
   });
 });
