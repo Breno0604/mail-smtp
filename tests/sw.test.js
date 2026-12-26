@@ -104,6 +104,26 @@ describe('service worker — estratégia de cache', () => {
     }
   });
 
+  it('pré-cacheia todos os scripts do projeto fora de vendor', async () => {
+    const { runInstall, cacheMock } = loadServiceWorker();
+    await runInstall();
+    const assets = cacheMock.addAll.mock.calls[0][0];
+
+    const walk = dir =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return entry.name === 'vendor' ? [] : walk(full);
+        return entry.name.endsWith('.js') ? [full] : [];
+      });
+
+    const root = path.resolve(__dirname, '..');
+    const expected = walk(path.join(root, 'scripts'))
+      .map(file => '/' + path.relative(root, file).split(path.sep).join('/'))
+      .sort();
+
+    expect(assets.filter(asset => asset.startsWith('/scripts/')).sort()).toEqual(expected);
+  });
+
   it('cacheia as bibliotecas de PDF sob demanda quando são carregadas online', async () => {
     const networkResponse = {
       status: 200,

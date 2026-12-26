@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v281';
+const CACHE_NAME = 'retorno-v282';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -21,6 +21,7 @@ const STATIC_ASSETS = [
   '/scripts/filled-state.js',
   '/scripts/fields.js',
   '/scripts/data/fields-data.js',
+  '/scripts/datepicker.js',
   '/scripts/iniciais.js',
   '/scripts/limits.js',
   '/scripts/orientation.js',
@@ -37,6 +38,7 @@ const STATIC_ASSETS = [
   '/scripts/send.js',
   '/scripts/sidebar.js',
   '/scripts/state.js',
+  '/scripts/sticky-headers.js',
   '/scripts/styles.js',
   '/scripts/sw-update.js',
   '/scripts/tecnicos.js',
