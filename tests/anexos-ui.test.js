@@ -227,28 +227,35 @@ describe('Setor 4 — Anexos (cabeçalho, popover e estados)', () => {
     expect(DOM.fileCount.textContent).toBe('2/12');
   });
 
-  it('bloqueia novas adições ao atingir 12/12 e reabilita ao remover', () => {
+  it('permite chegar a 12/12 sem aviso e bloqueia novas adições só a partir de 13', () => {
     state.attachments = Array.from({ length: 12 }, (_, i) => makeFile(`f-${i}.jpg`));
     updateFileCount();
 
     expect(DOM.fileCount.textContent).toBe('12/12');
     expect(DOM.fileCount.classList.contains('is-full')).toBe(true);
-    expect(DOM.fileUploadBtn.disabled).toBe(true);
-    expect(DOM.anexosLimitWarning.classList.contains('hidden')).toBe(false);
+    expect(DOM.fileUploadBtn.disabled).toBe(false);
+    expect(DOM.anexosLimitWarning.classList.contains('hidden')).toBe(true);
 
     const clickSpy = vi.spyOn(DOM.fileInput, 'click');
     handleUploadClick();
-    expect(clickSpy).not.toHaveBeenCalled();
+    expect(clickSpy).toHaveBeenCalledOnce();
 
     handleFileChange({ target: { files: [makeFile('extra.jpg')] } });
-    expect(state.attachments).toHaveLength(12);
-    expect(DOM.errorMsg.textContent).toContain('Máximo de 12 anexos');
+    expect(state.attachments).toHaveLength(13);
+    expect(DOM.fileCount.textContent).toBe('13/12');
+    expect(DOM.anexosLimitWarning.classList.contains('hidden')).toBe(false);
+    expect(DOM.anexosLimitWarning.textContent).toContain(
+      'Limite de 12 anexos excedido. Remova 1 anexo para enviar.'
+    );
+    expect(DOM.errorMsg.style.display).toBe('none');
     expect(DOM.fileUploadBtn.disabled).toBe(true);
 
+    handleUploadClick();
+    expect(clickSpy).toHaveBeenCalledOnce();
+
     removeFile(0);
-    expect(state.attachments).toHaveLength(11);
-    expect(DOM.fileCount.textContent).toBe('11/12');
-    expect(DOM.fileCount.classList.contains('is-full')).toBe(false);
+    expect(state.attachments).toHaveLength(12);
+    expect(DOM.fileCount.textContent).toBe('12/12');
     expect(DOM.fileUploadBtn.disabled).toBe(false);
     expect(DOM.anexosLimitWarning.classList.contains('hidden')).toBe(true);
   });

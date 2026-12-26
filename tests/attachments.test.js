@@ -82,14 +82,17 @@ describe('attachments', () => {
       expect(DOM.fileCount.textContent).toBe('1/12');
     });
 
-    it('should limit to 12 files and warn when files exceed remaining slots', () => {
+    it('keeps all files beyond 12 and warns about the excess without a top error', () => {
       state.attachments.push(createFile('existing.jpg'));
       const files = Array.from({ length: 15 }, (_, i) => createFile(`file-${i}.jpg`));
       handleFileChange(createFileEvent(files));
-      expect(state.attachments).toHaveLength(12);
-      const errorMsg = document.getElementById('error-msg');
-      expect(errorMsg.style.display).not.toBe('none');
-      expect(errorMsg.textContent).toContain('Máximo');
+      expect(state.attachments).toHaveLength(16);
+      expect(DOM.previewGrid.querySelectorAll('.preview-item')).toHaveLength(16);
+      expect(DOM.fileCount.textContent).toBe('16/12');
+      expect(DOM.anexosLimitWarning.classList.contains('hidden')).toBe(false);
+      expect(DOM.anexosLimitWarning.textContent).toContain('Remova 4 anexos para enviar');
+      expect(DOM.errorMsg.style.display).toBe('none');
+      expect(DOM.fileUploadBtn.disabled).toBe(true);
     });
 
     it('should reject non-image and non-pdf files', () => {

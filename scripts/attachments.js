@@ -2,7 +2,7 @@ import { DOM } from './dom.js';
 import { state } from './state.js';
 import { saveState } from './persistence.js';
 import { showError } from './ui.js';
-import { ATTACHMENTS_MIN, ATTACHMENTS_MAX } from './limits.js';
+import { ATTACHMENTS_MIN, ATTACHMENTS_MAX, getAttachmentExcessMessage } from './limits.js';
 import { isPdfFile, isSupportedAttachment } from './attachment-types.js';
 import { renderPdfThumbnail, openPdfViewer } from './pdf-render.js';
 
@@ -21,7 +21,7 @@ function revokePreviewUrls() {
 }
 
 export function handleUploadClick() {
-  if (state.attachments.length >= ATTACHMENTS_MAX) return;
+  if (state.attachments.length > ATTACHMENTS_MAX) return;
   DOM.fileInput.click();
 }
 
@@ -35,16 +35,8 @@ export function handleFileChange(e) {
     showError(`${rejectedCount} arquivo(s) ignorado(s) — apenas imagens e PDFs são permitidos.`);
   }
 
-  const remaining = ATTACHMENTS_MAX - state.attachments.length;
-  const toAdd = acceptedFiles.slice(0, remaining);
-
-  toAdd.forEach(file => state.attachments.push(file));
-
-  if (acceptedFiles.length > remaining) {
-    showError(
-      `Máximo de ${ATTACHMENTS_MAX} anexos. ${acceptedFiles.length - remaining} ignorado(s).`
-    );
-  }
+  // Excedentes entram junto para o usuário ver todas as miniaturas e remover o que sobra.
+  acceptedFiles.forEach(file => state.attachments.push(file));
 
   renderPreviews();
   updateFileCount();
@@ -198,21 +190,22 @@ export function renderPreviews() {
 
 export function updateFileCount() {
   const count = state.attachments.length;
-  const atMax = count >= ATTACHMENTS_MAX;
+  const overMax = count > ATTACHMENTS_MAX;
 
   if (DOM.fileCount) {
     DOM.fileCount.textContent = `${count}/${ATTACHMENTS_MAX}`;
-    if (count >= ATTACHMENTS_MIN) DOM.fileCount.classList.remove('is-warning');
-    DOM.fileCount.classList.toggle('is-full', atMax);
+    if (count >= ATTACHMENTS_MIN && !overMax) DOM.fileCount.classList.remove('is-warning');
+    DOM.fileCount.classList.toggle('is-full', count >= ATTACHMENTS_MAX);
   }
   if (DOM.fileUploadBtn) {
-    DOM.fileUploadBtn.disabled = atMax;
+    DOM.fileUploadBtn.disabled = overMax;
   }
   if (DOM.anexosEmpty) {
     DOM.anexosEmpty.classList.toggle('hidden', count > 0);
   }
   if (DOM.anexosLimitWarning) {
-    DOM.anexosLimitWarning.classList.toggle('hidden', !atMax);
+    DOM.anexosLimitWarning.classList.toggle('hidden', !overMax);
+    if (overMax) DOM.anexosLimitWarning.textContent = getAttachmentExcessMessage(count);
   }
 }
 
