@@ -70,6 +70,13 @@ describe('UI refinement — index.html estático', () => {
     });
   });
 
+  it('labels estáticos não exibem asterisco', () => {
+    const doc = staticDocument();
+    doc.querySelectorAll('label').forEach(label => {
+      expect(label.textContent).not.toContain('*');
+    });
+  });
+
   it('sidebar começa oculta e hamburger controla a sidebar', () => {
     const doc = staticDocument();
     const sidebar = doc.getElementById('sidebar');

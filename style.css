@@ -530,20 +530,25 @@ body {
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
 }
 
-/* Foco forte e consistente (vence outline-none do Tailwind) */
-.sec-card input:not([type='checkbox']):focus-visible,
-.sec-card select:focus-visible,
-.sec-card textarea:focus-visible,
+/* Foco aplicado na própria borda do campo, sem anel externo */
+.sec-card input:not([type='checkbox']):focus,
+.sec-card select:focus,
+.sec-card textarea:focus {
+  outline: none !important;
+  outline-offset: 0 !important;
+  border-color: var(--color-primary-hover) !important;
+  box-shadow: inset 0 0 0 1px var(--color-primary-hover) !important;
+}
+.sec-card input:not([type='checkbox']).error:focus,
+.sec-card select.error:focus,
+.sec-card textarea.error:focus {
+  border-color: var(--color-danger) !important;
+  box-shadow: inset 0 0 0 1px var(--color-danger) !important;
+}
 #sidebar-filter:focus-visible {
   outline: 3px solid var(--color-primary-hover) !important;
   outline-offset: 1px !important;
   box-shadow: var(--focus-ring) !important;
-}
-.sec-card input:not([type='checkbox']).error:focus-visible,
-.sec-card select.error:focus-visible,
-.sec-card textarea.error:focus-visible {
-  outline-color: var(--color-danger) !important;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18) !important;
 }
 .sec-card input:disabled,
 .sec-card select:disabled,
@@ -1451,11 +1456,12 @@ input[type='date']:not(.is-filled) {
   display: block;
 }
 
-/* === Floating labels (outlined / border cutout) === */
-/* O container atrás dos campos (.sec-card) tem fundo sólido (--color-surface);
-   o rótulo usa esse fundo como máscara para recortar a borda superior. */
+/* === Floating labels === */
+/* O rótulo sobe acima da borda superior com respiro, usando o fundo sólido
+   do container atrás do campo. */
 .sec-card .field-group {
   position: relative;
+  margin-top: var(--space-2);
 }
 
 .sec-card label.floating-label {
@@ -1519,15 +1525,12 @@ input[type='date']:not(.is-filled) {
 .sec-card textarea:not(:placeholder-shown) + .floating-label,
 .sec-card textarea:-webkit-autofill + .floating-label,
 .sec-card textarea.is-filled + .floating-label {
-  top: 0;
-  transform: translateY(-50%);
+  /* Acima da borda superior, com 4px de respiro. */
+  top: -4px;
+  transform: translateY(-100%);
   font-size: 0.75rem;
   color: var(--color-text-secondary);
-  /* Máscara cobre a borda de 2px até a base interna (~67% dos 12px do label). */
-  background-image: linear-gradient(var(--color-surface), var(--color-surface));
-  background-repeat: no-repeat;
-  background-position: left top;
-  background-size: 100% 67%;
+  background-color: var(--color-surface);
 }
 
 .sec-card input:focus + .floating-label,
@@ -1675,19 +1678,12 @@ h3 {
     border-color var(--transition-fast);
 }
 .equip-checkbox:checked {
-  background: var(--color-primary);
+  background-color: var(--color-primary);
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 12l4.5 4.5L19 7.5'/></svg>");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 14px 14px;
   border-color: var(--color-primary);
-}
-.equip-checkbox:checked::after {
-  content: '';
-  position: absolute;
-  top: 1px;
-  left: 5px;
-  width: 4px;
-  height: 8px;
-  border: solid #fff;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
 }
 .equip-option-label {
   min-width: 0;
@@ -1713,11 +1709,8 @@ h3 {
     height: 18px;
     border-radius: 4px;
   }
-  .equip-checkbox:checked::after {
-    top: 1px;
-    left: 4px;
-    width: 4px;
-    height: 7px;
+  .equip-checkbox:checked {
+    background-size: 12px 12px;
   }
   .equip-option-label {
     font-size: 0.6875rem;

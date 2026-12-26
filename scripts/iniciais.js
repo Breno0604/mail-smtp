@@ -266,8 +266,7 @@ export function renderIniciais() {
     const label = document.createElement('label');
     label.setAttribute('for', field.nome);
     label.className = 'floating-label';
-    label.innerHTML =
-      field.label + (field.obrigatorio ? ' <span class="text-red-600">*</span>' : '');
+    label.textContent = field.label;
 
     // Tipo especial: coordenadas tem layout próprio
     if (field.tipo === 'coordinates') {
