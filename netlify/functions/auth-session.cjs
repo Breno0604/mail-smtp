@@ -25,15 +25,16 @@ function parseLoginConfig(raw) {
   const accounts = [];
   const seenNames = new Set();
   const seenMatriculas = new Set();
-  if (typeof raw !== 'string') return accounts;
+  if (typeof raw !== 'string' || !raw) return accounts;
 
-  for (const line of raw.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    const separator = trimmed.indexOf('=');
-    if (separator <= 0) continue;
-    const nome = trimmed.slice(0, separator).trim();
-    const matricula = trimmed.slice(separator + 1).trim();
+  // Aceita uma linha por técnico e também uma linha só com ; , espaço ou pares
+  // colados (o campo de segredo da Netlify é de linha única e pode remover as
+  // quebras de linha ao colar). Escapes literais \n também são tratados.
+  const normalized = raw.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\r/g, '\n');
+  const pattern = /([^=;,\r\n]+?)=\s*(\d{4,6})(?=\s*(?:[;,]|\p{L}|$))/gu;
+  for (const match of normalized.matchAll(pattern)) {
+    const nome = match[1].trim();
+    const matricula = match[2].trim();
     if (!nome || !MATRICULA_RE.test(matricula)) continue;
     const nameKey = nome.toUpperCase();
     if (seenNames.has(nameKey) || seenMatriculas.has(matricula)) continue;

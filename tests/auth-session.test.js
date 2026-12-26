@@ -38,6 +38,18 @@ describe('auth-session — cadastro de matrículas', () => {
     ]);
   });
 
+  it('aceita formatos de uma linha só: ponto e vírgula, vírgula, espaço, pares colados e \\n literal', () => {
+    const esperado = [
+      { nome: 'Ana', matricula: '1234' },
+      { nome: 'Bruno', matricula: '654321' },
+      { nome: 'Carla', matricula: '98765' },
+    ];
+    expect(parseLoginConfig('Ana=1234; Bruno=654321, Carla=98765')).toEqual(esperado);
+    expect(parseLoginConfig('Ana=1234 Bruno=654321 Carla=98765')).toEqual(esperado);
+    expect(parseLoginConfig('Ana=1234Bruno=654321Carla=98765')).toEqual(esperado);
+    expect(parseLoginConfig('Ana=1234\\nBruno=654321\\nCarla=98765')).toEqual(esperado);
+  });
+
   it('descarta linhas inválidas, matrículas fora de 4–6 dígitos e duplicados', () => {
     const raw = [
       'sem igual',
