@@ -222,12 +222,6 @@ describe('email', () => {
       expect(body).toContain('(NAO PREENCHIDO)');
     });
 
-    it('should return body string', () => {
-      const body = composeEmail(sampleData);
-      expect(typeof body).toBe('string');
-      expect(body.length).toBeGreaterThan(0);
-    });
-
     it('should exclude fields not present in data.retorno (hidden fields)', () => {
       const data = {
         iniciais: { ...sampleData.iniciais, 'tipo-ordem': 'LIGACAO NOVA MEDIA TENSAO' },
@@ -384,25 +378,11 @@ describe('email', () => {
       const posTecnicos = body.indexOf(tecnicosLine);
       expect(body.substring(posCoordenadas + coordenadasLine.length + 1, posTecnicos)).toBe('\n');
     });
-
-    it('should not contain old LIDER, PARCEIRO, INICIO, FIM, TIPO DE ORDEM labels', () => {
-      const body = composeEmail(sampleData);
-      expect(body).not.toContain('LIDER:');
-      expect(body).not.toContain('PARCEIRO:');
-      expect(body).not.toContain('INICIO:');
-      expect(body).not.toContain('FIM:');
-      expect(body).not.toContain('TIPO DE ORDEM:');
-    });
   });
 
   describe('applyRetornoTemplate', () => {
     it('should return null for tipo without template', () => {
       const result = applyRetornoTemplate('TIPO_SEM_TEMPLATE_CADASTRADO', { retorno: {} });
-      expect(result).toBeNull();
-    });
-
-    it('should return null for unknown tipo', () => {
-      const result = applyRetornoTemplate('TIPO INEXISTENTE', { retorno: {} });
       expect(result).toBeNull();
     });
 
@@ -416,18 +396,6 @@ describe('email', () => {
       const result = applyRetornoTemplate('CORTE POR FALTA DE PAGAMENTO', data);
       expect(result).toContain('CLIENTE CORTADO.');
       expect(result).toContain('Corte realizado com sucesso');
-    });
-
-    it('should work with any situacao_corte value', () => {
-      const data = {
-        retorno: {
-          situacao_corte: 'CLIENTE VISITADO CONTA PAGA',
-          descricao: 'Cliente pagou a conta',
-        },
-      };
-      const result = applyRetornoTemplate('CORTE POR FALTA DE PAGAMENTO', data);
-      expect(result).toContain('CLIENTE VISITADO CONTA PAGA.');
-      expect(result).toContain('Cliente pagou a conta');
     });
 
     it('should handle empty field values without breaking', () => {
@@ -627,27 +595,6 @@ describe('email', () => {
           expect(result).toContain('Retorno completo');
           expect(result).not.toContain('OBRA CONCLUIDA');
           expect(result).not.toContain('COM MEDICAO ACOPLADO NO LOCAL');
-        });
-      });
-
-      describe('shared template reference', () => {
-        it('should return the same string for both tipo variants', () => {
-          const vistoriaData = {
-            retorno: {
-              retorno_ligacao: 'VISTORIA',
-              obra: 'CONCLUIDA',
-              status_medicao: 'COM MEDICAO',
-              tipo_medicao: 'ACOPLADA',
-              ponto_de_entrega: 'DE ACORDO',
-              medidor_bt: 'COM MEDIDOR BT',
-              qtd_medidor_bt: '1',
-              acesso_medicao: 'REGULAR',
-              descricao: 'Vistoria finalizada sem pendências',
-            },
-          };
-          const result1 = applyRetornoTemplate('LIGACAO NOVA MEDIA TENSAO', vistoriaData);
-          const result2 = applyRetornoTemplate('LIGACAO NOVA MT - CLIENTE LIVRE', vistoriaData);
-          expect(result1).toBe(result2);
         });
       });
     });

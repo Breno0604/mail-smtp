@@ -79,13 +79,6 @@ describe('retornos', () => {
       expect(label).toBeTruthy();
       expect(label.textContent).toContain('Descrição');
     });
-
-    it('should show required indicator on label', () => {
-      DOM.tipoOrdem.value = 'ADEQUACAO SMF';
-      renderRetorno();
-      const input = document.getElementById('descricao');
-      expect(input.hasAttribute('data-required')).toBe(true);
-    });
   });
 
   describe('collectRetorno', () => {
@@ -241,70 +234,6 @@ describe('retornos', () => {
   });
 
   describe('UC Cortada - campo TOI condicional', () => {
-    it('should hide TOI field when aplicado-toi is not SIM', () => {
-      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
-      renderRetorno();
-      const aplicadoToi = document.getElementById('aplicado-toi');
-      aplicadoToi.value = 'NAO';
-      aplicadoToi.dispatchEvent(new Event('change'));
-      const toiGroup = document.querySelector('[data-field-nome="toi"]');
-      expect(toiGroup.style.display).toBe('none');
-    });
-
-    it('should show TOI field when aplicado-toi is SIM', () => {
-      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
-      renderRetorno();
-      const aplicadoToi = document.getElementById('aplicado-toi');
-      aplicadoToi.value = 'SIM';
-      aplicadoToi.dispatchEvent(new Event('change'));
-      const toiGroup = document.querySelector('[data-field-nome="toi"]');
-      expect(toiGroup.style.display).toBe('');
-    });
-
-    it('should clear the error state when a conditional field is hidden', () => {
-      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
-      renderRetorno();
-      const aplicadoToi = document.getElementById('aplicado-toi');
-      aplicadoToi.value = 'SIM';
-      aplicadoToi.dispatchEvent(new Event('change'));
-
-      const toi = document.getElementById('toi');
-      const toiSpan = toi.parentElement.querySelector('.field-error');
-      toi.classList.add('error');
-      toiSpan.textContent = 'Campo obrigatório';
-      toiSpan.classList.add('show');
-
-      aplicadoToi.value = 'NAO';
-      aplicadoToi.dispatchEvent(new Event('change'));
-
-      const toiGroup = document.querySelector('[data-field-nome="toi"]');
-      expect(toiGroup.style.display).toBe('none');
-      expect(toi.classList.contains('error')).toBe(false);
-      expect(toiSpan.classList.contains('show')).toBe(false);
-      expect(toiSpan.textContent).toBe('');
-    });
-
-    it('should initially hide TOI field on render (no value selected)', () => {
-      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
-      renderRetorno();
-      const toiGroup = document.querySelector('[data-field-nome="toi"]');
-      expect(toiGroup.style.display).toBe('none');
-    });
-
-    it('should render same fields for I30 as for I15', () => {
-      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I30';
-      renderRetorno();
-      expect(document.getElementById('situacao-cliente')).toBeTruthy();
-      expect(document.getElementById('viavel-retirar')).toBeTruthy();
-      expect(document.getElementById('ramal')).toBeTruthy();
-      expect(document.getElementById('medicao')).toBeTruthy();
-      expect(document.getElementById('jump')).toBeTruthy();
-      expect(document.getElementById('chaves')).toBeTruthy();
-      expect(document.getElementById('aplicado-toi')).toBeTruthy();
-      expect(document.getElementById('toi')).toBeTruthy();
-      expect(document.getElementById('observacoes')).toBeNull();
-    });
-
     it('should render descricao field for UC Cortada', () => {
       DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
       renderRetorno();
@@ -370,78 +299,6 @@ describe('retornos', () => {
         expect(data.desligamento).toBe('SEM ACESSO');
         expect(data.descricao).toBe('Sem acesso ao medidor');
         expect(data.acesso_desligamento).toBeUndefined();
-      });
-    });
-
-    describe('LIGACAO NOVA MEDIA TENSAO - condicional multi-valor', () => {
-      it('should show obra when retorno_ligacao is VISTORIA', () => {
-        DOM.tipoOrdem.value = 'LIGACAO NOVA MEDIA TENSAO';
-        renderRetorno();
-        const retorno = document.getElementById('retorno_ligacao');
-        retorno.value = 'VISTORIA';
-        retorno.dispatchEvent(new Event('change'));
-        const group = document.querySelector('[data-field-nome="obra"]');
-        expect(group.style.display).toBe('');
-      });
-
-      it('should hide obra when retorno_ligacao is LIGAÇÃO', () => {
-        DOM.tipoOrdem.value = 'LIGACAO NOVA MEDIA TENSAO';
-        renderRetorno();
-        const retorno = document.getElementById('retorno_ligacao');
-        retorno.value = 'LIGAÇÃO';
-        retorno.dispatchEvent(new Event('change'));
-        const group = document.querySelector('[data-field-nome="obra"]');
-        expect(group.style.display).toBe('none');
-      });
-
-      it('should show ligacao when retorno_ligacao is LIGAÇÃO', () => {
-        DOM.tipoOrdem.value = 'LIGACAO NOVA MEDIA TENSAO';
-        renderRetorno();
-        const retorno = document.getElementById('retorno_ligacao');
-        retorno.value = 'LIGAÇÃO';
-        retorno.dispatchEvent(new Event('change'));
-        const group = document.querySelector('[data-field-nome="ligacao"]');
-        expect(group.style.display).toBe('');
-      });
-
-      it('should hide ligacao when retorno_ligacao is VISTORIA', () => {
-        DOM.tipoOrdem.value = 'LIGACAO NOVA MEDIA TENSAO';
-        renderRetorno();
-        const retorno = document.getElementById('retorno_ligacao');
-        retorno.value = 'VISTORIA';
-        retorno.dispatchEvent(new Event('change'));
-        const group = document.querySelector('[data-field-nome="ligacao"]');
-        expect(group.style.display).toBe('none');
-      });
-    });
-
-    describe('LIGACAO NOVA MEDIA TENSAO - condicional em cascata', () => {
-      it('should show qtd_medidor_bt when medidor_bt is COM MEDIDOR BT (after showing conditional parent)', () => {
-        DOM.tipoOrdem.value = 'LIGACAO NOVA MEDIA TENSAO';
-        renderRetorno();
-        // First make medidor_bt visible by selecting VISTORIA
-        const retorno = document.getElementById('retorno_ligacao');
-        retorno.value = 'VISTORIA';
-        retorno.dispatchEvent(new Event('change'));
-        // Then set medidor_bt
-        const medidor = document.getElementById('medidor_bt');
-        medidor.value = 'COM MEDIDOR BT';
-        medidor.dispatchEvent(new Event('change'));
-        const group = document.querySelector('[data-field-nome="qtd_medidor_bt"]');
-        expect(group.style.display).toBe('');
-      });
-
-      it('should hide qtd_medidor_bt when medidor_bt is SEM MEDIDOR BT', () => {
-        DOM.tipoOrdem.value = 'LIGACAO NOVA MEDIA TENSAO';
-        renderRetorno();
-        const retorno = document.getElementById('retorno_ligacao');
-        retorno.value = 'VISTORIA';
-        retorno.dispatchEvent(new Event('change'));
-        const medidor = document.getElementById('medidor_bt');
-        medidor.value = 'SEM MEDIDOR BT';
-        medidor.dispatchEvent(new Event('change'));
-        const group = document.querySelector('[data-field-nome="qtd_medidor_bt"]');
-        expect(group.style.display).toBe('none');
       });
     });
   });

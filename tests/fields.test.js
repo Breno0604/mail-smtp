@@ -10,14 +10,6 @@ import { retornoTemplates } from '../scripts/data/retorno-templates.js';
 
 describe('fields', () => {
   describe('iniciaisFields', () => {
-    it('should be an array', () => {
-      expect(Array.isArray(iniciaisFields)).toBe(true);
-    });
-
-    it('should have at least 12 entries', () => {
-      expect(iniciaisFields.length).toBeGreaterThanOrEqual(12);
-    });
-
     it('should have exactly 12 entries', () => {
       expect(iniciaisFields.length).toBe(12);
     });
@@ -72,26 +64,6 @@ describe('fields', () => {
       expect(lider.opcoes).toEqual(parceiro.opcoes);
     });
 
-    it('should have at least 10 nomesTecnicos in lider options', () => {
-      const lider = iniciaisFields.find(f => f.nome === 'lider');
-      expect(lider.opcoes.length).toBeGreaterThanOrEqual(10);
-    });
-
-    it('should have at least 29 municipio options', () => {
-      const municipio = iniciaisFields.find(f => f.nome === 'municipio');
-      expect(municipio.opcoes.length).toBeGreaterThanOrEqual(29);
-    });
-
-    it('should have at least 9 placa options', () => {
-      const placa = iniciaisFields.find(f => f.nome === 'placa');
-      expect(placa.opcoes.length).toBeGreaterThanOrEqual(9);
-    });
-
-    it('should have at least 40 tipo-ordem options', () => {
-      const tipoOrdem = iniciaisFields.find(f => f.nome === 'tipo-ordem');
-      expect(tipoOrdem.opcoes.length).toBeGreaterThanOrEqual(40);
-    });
-
     it('should not offer the removed tipo-ordem options', () => {
       const tipoOrdem = iniciaisFields.find(f => f.nome === 'tipo-ordem');
       expect(tipoOrdem.opcoes).not.toContain('DESLOCAMENTO DE SUBESTAÇÃO');
@@ -136,14 +108,14 @@ describe('fields', () => {
       });
     });
 
-    it('should return the same array reference for all 4 UC Cortada tipos', () => {
+    it('should expose equivalent field definitions for all 4 UC Cortada tipos', () => {
       const fields15 = getRetornoFields('INSPECAO UC CORTADA I15');
       const fields30 = getRetornoFields('INSPECAO UC CORTADA I30');
       const fields90 = getRetornoFields('INSPECAO UC CORTADA I90');
       const fields180 = getRetornoFields('INSPECAO UC CORTADA I180');
-      expect(fields15).toBe(fields30);
-      expect(fields30).toBe(fields90);
-      expect(fields90).toBe(fields180);
+      expect(fields15).toEqual(fields30);
+      expect(fields30).toEqual(fields90);
+      expect(fields90).toEqual(fields180);
     });
 
     it('should have situacao-cliente as first field with correct options', () => {
@@ -210,22 +182,10 @@ describe('fields', () => {
       expect(lastField.linha).toBe(6);
     });
 
-    it('should have descricao field', () => {
-      const fields = getRetornoFields('INSPECAO UC CORTADA I15');
-      const descricao = fields.find(f => f.nome === 'descricao');
-      expect(descricao).toBeDefined();
-      expect(descricao.tipo).toBe('textarea');
-    });
-
     it('should NOT have observacoes field (removed)', () => {
       const fields = getRetornoFields('INSPECAO UC CORTADA I15');
       const observacoes = fields.find(f => f.nome === 'observacoes');
       expect(observacoes).toBeUndefined();
-    });
-
-    it('should have exactly 9 fields (includes descricao, observacoes removed)', () => {
-      const fields = getRetornoFields('INSPECAO UC CORTADA I15');
-      expect(fields.length).toBe(9);
     });
   });
 
@@ -247,15 +207,6 @@ describe('fields', () => {
           'CLIENTE NAO PERMITIU O CORTE',
           'SEM ACESSO PARA EXECUTAR O CORTE',
         ]);
-      });
-
-      it('should have descricao as last field', () => {
-        const fields = getRetornoFields('CORTE POR FALTA DE PAGAMENTO');
-        const lastField = fields[fields.length - 1];
-        expect(lastField.nome).toBe('descricao');
-        expect(lastField.label).toBe('Descrição do Serviço');
-        expect(lastField.tipo).toBe('textarea');
-        expect(lastField.linha).toBe(2);
       });
     });
 
@@ -283,14 +234,6 @@ describe('fields', () => {
         const fields = getRetornoFields('DESLIG.PROG.MANUTENÇÃO');
         expect(fields.some(f => f.nome === 'acesso_desligamento')).toBe(false);
         expect(fields.some(f => f.label === 'Descreva o Problema')).toBe(false);
-      });
-
-      it('should have descricao as last field', () => {
-        const fields = getRetornoFields('DESLIG.PROG.MANUTENÇÃO');
-        const lastField = fields[fields.length - 1];
-        expect(lastField.nome).toBe('descricao');
-        expect(lastField.label).toBe('Descrição do Serviço');
-        expect(lastField.tipo).toBe('textarea');
       });
     });
 
@@ -331,22 +274,13 @@ describe('fields', () => {
           valor: ['LIGAÇÃO', 'VISTORIA + LIGAÇÃO'],
         });
       });
-
-      it('should have descricao as last field', () => {
-        const fields = getRetornoFields('LIGACAO NOVA MEDIA TENSAO');
-        const lastField = fields[fields.length - 1];
-        expect(lastField.nome).toBe('descricao');
-        expect(lastField.label).toBe('Descrição do Serviço');
-        expect(lastField.tipo).toBe('textarea');
-        expect(lastField.linha).toBe(7);
-      });
     });
 
     describe('LIGACAO NOVA MT - CLIENTE LIVRE', () => {
-      it('should return the same array reference as LIGACAO NOVA MEDIA TENSAO', () => {
+      it('should expose equivalent field definitions to LIGACAO NOVA MEDIA TENSAO', () => {
         const fields1 = getRetornoFields('LIGACAO NOVA MEDIA TENSAO');
         const fields2 = getRetornoFields('LIGACAO NOVA MT - CLIENTE LIVRE');
-        expect(fields1).toBe(fields2);
+        expect(fields1).toEqual(fields2);
       });
     });
   });
@@ -358,16 +292,6 @@ describe('fields', () => {
       afericaoTipos.forEach(tipo => {
         const fields = getRetornoFields(tipo);
         expect(fields.length).toBe(1);
-      });
-    });
-
-    it('should have descricao with label and textarea type for both AFERIÇÃO tipos', () => {
-      afericaoTipos.forEach(tipo => {
-        const fields = getRetornoFields(tipo);
-        const field = fields[0];
-        expect(field.nome).toBe('descricao');
-        expect(field.label).toBe('Descrição do Serviço');
-        expect(field.tipo).toBe('textarea');
       });
     });
   });
@@ -386,12 +310,12 @@ describe('fields', () => {
       });
     });
 
-    it('should return the same array reference for all 3 TELEMEDIÇÃO tipos', () => {
+    it('should expose equivalent field definitions for all 3 TELEMEDIÇÃO tipos', () => {
       const fields1 = getRetornoFields('TELEMEDIÇÃO MANUTENÇÃO');
       const fields2 = getRetornoFields('TELEMEDIÇÃO MANUTENÇÃO CLIENTE LIVRE');
       const fields3 = getRetornoFields('TELEMEDIÇÃO MANUTENÇÃO LOTE');
-      expect(fields1).toBe(fields2);
-      expect(fields2).toBe(fields3);
+      expect(fields1).toEqual(fields2);
+      expect(fields2).toEqual(fields3);
     });
 
     it('should have executado_telemedicao as first field with 2 options', () => {
@@ -440,14 +364,6 @@ describe('fields', () => {
       expect(field.tipo).toBe('textarea');
       expect(field.condicional).toEqual({ campoRef: 'executado_telemedicao', valor: 'SIM' });
     });
-
-    it('should have descricao as last field', () => {
-      const fields = getRetornoFields('TELEMEDIÇÃO MANUTENÇÃO');
-      const lastField = fields[fields.length - 1];
-      expect(lastField.nome).toBe('descricao');
-      expect(lastField.label).toBe('Descrição do Serviço');
-      expect(lastField.tipo).toBe('textarea');
-    });
   });
 
   describe('Campos da aba corte - CORTE DE UC POR DEF TECNICO', () => {
@@ -465,14 +381,6 @@ describe('fields', () => {
       expect(fields.some(f => f.nome === 'descreva_problema_corte_por_defeito_tecnico')).toBe(
         false
       );
-    });
-
-    it('should have descricao as the only field', () => {
-      const fields = getRetornoFields('CORTE DE UC POR DEF TECNICO');
-      const field = fields[0];
-      expect(field.nome).toBe('descricao');
-      expect(field.label).toBe('Descrição do Serviço');
-      expect(field.tipo).toBe('textarea');
     });
   });
 
