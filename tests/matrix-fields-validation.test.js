@@ -1,5 +1,5 @@
 // tests/matrix-fields-validation.test.js
-// Matriz T05–T18: campos da Seção 1, retorno, equipamentos e anexos.
+// Matriz T08–T11, T13, T14 e T17: cruzamentos entre validação, DOM e persistência.
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createTestDOM } from './helpers/dom-fixture.js';
@@ -7,7 +7,7 @@ import { DOM } from '../scripts/dom.js';
 import { state, createDefaultEquipamentos } from '../scripts/state.js';
 import { renderIniciais } from '../scripts/iniciais.js';
 import { renderRetorno } from '../scripts/retornos.js';
-import { validateSection, validateAll } from '../scripts/validation.js';
+import { validateSection } from '../scripts/validation.js';
 import {
   renderEquipamentos,
   toggleSectionVisibility,
@@ -18,7 +18,6 @@ import { saveState } from '../scripts/persistence.js';
 import { checkInitialPersistence } from '../scripts/app.js';
 import { getAllRecords, deleteRecord } from '../scripts/db.js';
 import { collectIniciais } from '../scripts/collectors.js';
-import { iniciaisFields, retornoFieldsByTipo } from '../scripts/fields.js';
 
 function resetState() {
   state.iniciais = {};
@@ -114,47 +113,6 @@ describe('matrix fields/validation', () => {
 
   afterEach(async () => {
     await clearDB();
-  });
-
-  it('T05 OS aceita A12345, 12345, 1234567890, A123456789 e rejeita formatos inválidos', () => {
-    fillSection1();
-    ['A12345', '12345', '1234567890', 'A123456789'].forEach(os => {
-      setValue('os', os);
-      expect(validateSection(1), `os válida: ${os}`).toBe(true);
-    });
-    ['1234', '12345678901', '123a5', '1A2345', 'a12345'].forEach(os => {
-      setValue('os', os);
-      expect(validateSection(1), `os inválida: ${os}`).toBe(false);
-    });
-  });
-
-  it('T06 descricao respeita mínimo 5 e máximo 2000 na Seção 3', () => {
-    DOM.tipoOrdem.value = 'ADEQUACAO SMF';
-    renderRetorno();
-    const descricao = document.getElementById('descricao');
-    [
-      ['', false],
-      ['    ', false],
-      ['abcd', false],
-      ['abcde', true],
-      ['a'.repeat(2000), true],
-      ['a'.repeat(2001), false],
-    ].forEach(([value, expected]) => {
-      descricao.value = value;
-      expect(validateSection(3), `descricao (${value.length} chars)`).toBe(expected);
-    });
-  });
-
-  it('T07 uc aceita 5-10 dígitos e rejeita curto, longo, letras e espaços', () => {
-    fillSection1();
-    ['12345', '1234567890'].forEach(uc => {
-      setValue('uc', uc);
-      expect(validateSection(1), `uc válida: ${uc}`).toBe(true);
-    });
-    ['1234', '12345678901', '12a45', ' 12345 '].forEach(uc => {
-      setValue('uc', uc);
-      expect(validateSection(1), `uc inválida: ${uc}`).toBe(false);
-    });
   });
 
   it('T08 qtd_medidor_bt exige inteiro positivo e tipo_medicao só aparece com COM MEDICAO', () => {
@@ -259,30 +217,6 @@ describe('matrix fields/validation', () => {
     expect(errorTextFor('hora_fim')).toContain('Horário inválido');
   });
 
-  it('T12 coordenadas aceita 8 casas e rejeita formato/limites inválidos', () => {
-    fillSection1();
-    setValue('coordenadas', '-9.99999999,-99.99999999');
-    expect(validateSection(1)).toBe(true);
-
-    const invalid = [
-      '-90.00000000,-38.4',
-      '-3.123456789,-38.4',
-      '3.1234,-38.4',
-      '-3.1234, -38.4',
-      '',
-    ];
-    invalid.forEach(value => {
-      setValue('coordenadas', value);
-      expect(validateSection(1), `coordenadas: ${value}`).toBe(false);
-    });
-
-    setValue('coordenadas', '3.1234,-38.4');
-    validateSection(1);
-    expect(document.querySelector('.coord-wrapper .field-error').textContent).toContain(
-      'Formato inválido'
-    );
-  });
-
   it('T13 cada select obrigatório vazio reprova a Seção 1', () => {
     const validValues = {
       lider: 'ANDRE DE SOUSA CARVALHO',
@@ -326,68 +260,6 @@ describe('matrix fields/validation', () => {
     expect(validateSection(2)).toBe(true);
   });
 
-  it('T15 nenhum campo usa tipo currency', () => {
-    const allowed = new Set([
-      'select',
-      'number',
-      'date',
-      'time',
-      'text',
-      'textarea',
-      'coordinates',
-    ]);
-    const allTypes = [
-      ...iniciaisFields.map(field => field.tipo),
-      ...Object.values(retornoFieldsByTipo)
-        .flat()
-        .map(field => field.tipo),
-    ];
-    expect(allTypes.length).toBeGreaterThan(0);
-    expect(allTypes.every(tipo => allowed.has(tipo))).toBe(true);
-    expect(allTypes).not.toContain('currency');
-  });
-
-  it('T16 limites de anexos, tamanho e rejeição de não-imagens', () => {
-    state.attachments = [];
-    expect(validateSection(4)).toBe(false);
-    expect(document.getElementById('anexos-modal').classList.contains('hidden')).toBe(false);
-
-    state.attachments = [smallFile('a.jpg'), smallFile('b.jpg')];
-    expect(validateSection(4)).toBe(true);
-
-    state.attachments = Array.from({ length: 12 }, (_, i) => smallFile(`f${i}.jpg`));
-    expect(validateSection(4)).toBe(true);
-    state.attachments = Array.from({ length: 13 }, (_, i) => smallFile(`f${i}.jpg`));
-    expect(validateSection(4)).toBe(false);
-
-    // 2 arquivos: com menos de 2 o modal de contagem dispara antes da checagem de tamanho.
-    state.attachments = [
-      smallFile('ok.jpg'),
-      { name: 'big.jpg', size: 9 * 1024 * 1024, type: 'image/jpeg' },
-    ];
-    expect(validateSection(4)).toBe(false);
-    expect(document.getElementById('error-msg').textContent).toContain('big.jpg');
-  });
-
-  it('T16 handleFileChange aceita imagens e PDFs, rejeita outros tipos e limita a 12 anexos', () => {
-    state.attachments = [];
-    handleFileChange(
-      filesEvent([
-        smallFile('foto.jpg'),
-        new File(['pdf'], 'doc.pdf', { type: 'application/pdf' }),
-        new File(['texto'], 'nota.txt', { type: 'text/plain' }),
-      ])
-    );
-    expect(state.attachments).toHaveLength(2);
-    expect(state.attachments.map(f => f.name)).toEqual(['foto.jpg', 'doc.pdf']);
-    expect(document.getElementById('error-msg').textContent).toContain('ignorado');
-
-    state.attachments = [];
-    const files = Array.from({ length: 13 }, (_, i) => smallFile(`img${i}.jpg`));
-    handleFileChange(filesEvent(files));
-    expect(state.attachments).toHaveLength(12);
-  });
-
   it('T17 anexos antes de UC+OS não são persistidos até checkInitialPersistence', async () => {
     renderIniciais();
     state.iniciaisValido = false;
@@ -406,27 +278,5 @@ describe('matrix fields/validation', () => {
     expect(records).toHaveLength(1);
     expect(records[0].uuid).toBe(state.currentUUID);
     expect(records[0].attachmentCount).toBe(2);
-  });
-
-  it('T18 validateAll vazio mostra resumo e mantém modal de anexos oculto', () => {
-    renderIniciais();
-    expect(validateAll()).toBe(false);
-    expect(document.getElementById('error-msg').textContent).toContain('campo(s) pendente(s)');
-    expect(document.getElementById('anexos-modal').classList.contains('hidden')).toBe(true);
-  });
-
-  it('T18 campo condicional oculto toi não recebe erro no validateAll', () => {
-    fillSection1({ 'tipo-ordem': 'INSPECAO UC CORTADA I15' });
-    DOM.instaladoEquip.value = 'NAO';
-    DOM.retiradoEquip.value = 'NAO';
-    state.equipamentos.instaladoEquip = 'NAO';
-    state.equipamentos.retiradoEquip = 'NAO';
-    renderRetorno();
-    setSelect('aplicado-toi', 'NAO');
-
-    expect(validateAll()).toBe(false);
-    const toi = document.getElementById('toi');
-    expect(groupOf('toi').style.display).toBe('none');
-    expect(toi.classList.contains('error')).toBe(false);
   });
 });
