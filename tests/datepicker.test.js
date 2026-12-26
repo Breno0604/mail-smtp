@@ -189,4 +189,48 @@ describe('datepicker', () => {
     expect(dayButton('2026-01-15').classList.contains('selected')).toBe(true);
     await cancel(promise);
   });
+
+  const appendOpener = () => {
+    const opener = document.createElement('button');
+    opener.type = 'button';
+    document.body.appendChild(opener);
+    opener.focus();
+    expect(document.activeElement).toBe(opener);
+    return opener;
+  };
+
+  const keydown = (key, options = {}) =>
+    document.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })
+    );
+
+  it('devolve foco ao abridor e prende Tab no modal', async () => {
+    const opener = appendOpener();
+    const promise = openDatePicker({ value: '2024-03-15' });
+    const save = action('save');
+    const focusables = Array.from(picker().querySelectorAll('button')).filter(
+      el => !el.disabled && el.tabIndex !== -1
+    );
+    expect(document.activeElement).toBe(save);
+
+    save.focus();
+    keydown('Tab');
+    expect(document.activeElement).toBe(focusables[0]);
+
+    focusables[0].focus();
+    keydown('Tab', { shiftKey: true });
+    expect(document.activeElement).toBe(save);
+
+    action('cancel').click();
+    await expect(promise).resolves.toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('devolve foco ao abridor no Escape', async () => {
+    const opener = appendOpener();
+    const promise = openDatePicker({ value: '2024-03-15' });
+    keydown('Escape');
+    await expect(promise).resolves.toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
 });

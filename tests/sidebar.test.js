@@ -40,10 +40,32 @@ describe('sidebar', () => {
   });
 
   describe('closeSidebar', () => {
-    it('should remove sidebar-open class from body', () => {
+    const markOpen = () => {
       document.body.classList.add('sidebar-open');
-      closeSidebar();
+      document.getElementById('hamburger').setAttribute('aria-expanded', 'true');
+      const sidebar = document.getElementById('sidebar');
+      sidebar.setAttribute('aria-hidden', 'false');
+      sidebar.removeAttribute('inert');
+    };
+
+    const expectClosed = () => {
       expect(document.body.classList.contains('sidebar-open')).toBe(false);
+      expect(document.getElementById('hamburger').getAttribute('aria-expanded')).toBe('false');
+      const sidebar = document.getElementById('sidebar');
+      expect(sidebar.getAttribute('aria-hidden')).toBe('true');
+      expect(sidebar.hasAttribute('inert') || sidebar.inert === true).toBe(true);
+    };
+
+    it('closes sidebar and reflects accessible state', () => {
+      markOpen();
+      closeSidebar();
+      expectClosed();
+    });
+
+    it('closes open sidebar on Escape', () => {
+      markOpen();
+      document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expectClosed();
     });
   });
 
@@ -227,11 +249,24 @@ describe('sidebar', () => {
   });
 
   describe('initSidebarFilter', () => {
-    it('should set up input listener on sidebar filter', () => {
-      const spy = vi.spyOn(DOM.sidebarFilter, 'addEventListener');
+    it('filters records when typing in the sidebar filter', async () => {
+      await saveDraft({
+        uuid: 'filter-record',
+        status: 'draft',
+        iniciais: { uc: '12345', os: '67890' },
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
       initSidebarFilter();
-      expect(spy).toHaveBeenCalledWith('input', expect.any(Function));
-      spy.mockRestore();
+
+      DOM.sidebarFilter.value = '99999';
+      DOM.sidebarFilter.dispatchEvent(new Event('input'));
+
+      await vi.waitFor(() => {
+        expect(DOM.sidebarList.textContent).toContain('Nenhum registro encontrado');
+      });
     });
   });
 
