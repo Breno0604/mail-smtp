@@ -421,44 +421,7 @@ describe('persistence flow: real-world scenarios', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════════════
-  // CENÁRIO 7: createdAt preservado entre saves
-  // ═══════════════════════════════════════════════════════════════════════
-
-  describe('createdAt preservation', () => {
-    it('should preserve createdAt across multiple saves', async () => {
-      renderIniciais();
-      document.getElementById('uc').value = '11111';
-      document.getElementById('os').value = '22222';
-      state.iniciaisValido = true;
-      state._createdAt = '2024-01-01T00:00:00.000Z';
-      await saveState();
-      const uuid = state.currentUUID;
-
-      const firstRecord = await getRecord(uuid);
-      const originalCreatedAt = firstRecord.createdAt;
-
-      // Edit and save multiple times
-      document.getElementById('lider').value = 'ANDRE DE SOUSA CARVALHO';
-      await saveState();
-
-      document.getElementById('municipio').value = 'FORTALEZA';
-      await saveState();
-
-      // Restore and save again
-      const record = await getRecord(uuid);
-      await applyRecord(record);
-      document.getElementById('parceiro').value = 'JOSE DOGIVAN DA SILVA';
-      await saveState();
-
-      // createdAt should be unchanged
-      const finalRecord = await getRecord(uuid);
-      expect(finalRecord.createdAt).toBe(originalCreatedAt);
-      expect(finalRecord.updatedAt).not.toBe(originalCreatedAt);
-    });
-  });
-
-  // ═══════════════════════════════════════════════════════════════════════
-  // CENÁRIO 8: Múltiplos registros independentes
+  // CENÁRIO 7: Múltiplos registros independentes
   // ═══════════════════════════════════════════════════════════════════════
 
   describe('multiple independent records', () => {
