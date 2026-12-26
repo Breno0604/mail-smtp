@@ -15,6 +15,9 @@ import { logClientEvent } from './telemetry.js';
 
 let isSending = false;
 
+const UNCERTAIN_SEND_MESSAGE =
+  'Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.';
+
 function redactAttachmentNames(message) {
   return String(message || '').replace(/"[^"]*"/g, '"anexo"');
 }
@@ -149,9 +152,7 @@ export async function sendEmail() {
           message: fetchErr?.message,
           errCode: fetchErr?.name,
         });
-        showSendModal(
-          'N\u00e3o foi poss\u00edvel confirmar o envio \u2014 o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.'
-        );
+        showSendModal(UNCERTAIN_SEND_MESSAGE);
       }
       return false;
     }
@@ -165,9 +166,7 @@ export async function sendEmail() {
         action: 'aguardando a resposta do envio',
         message: 'O servidor não retornou uma resposta válida.',
       });
-      showSendModal(
-        'N\u00e3o foi poss\u00edvel confirmar o envio \u2014 o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.'
-      );
+      showSendModal(UNCERTAIN_SEND_MESSAGE);
       return false;
     }
 
@@ -225,6 +224,11 @@ export async function sendEmail() {
         }
       }
       return true;
+    }
+
+    if (data.ambiguous) {
+      showSendModal(UNCERTAIN_SEND_MESSAGE);
+      return false;
     }
 
     // Resposta JSON definitiva do servidor: email não foi enviado.

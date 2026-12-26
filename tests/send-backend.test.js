@@ -1,7 +1,7 @@
 // tests/send-backend.test.js
 // Contract tests for the netlify/functions/send.cjs backend.
-// Covers only the paths that do NOT reach real SMTP (GET, 4xx validations),
-// confirming the module loads with the installed nodemailer.
+// Covers validation paths plus the SMTP send success/failure paths with a
+// stubbed transport (never opens a real SMTP connection).
 import { describe, it, beforeAll, expect, vi } from 'vitest';
 import { createRequire } from 'node:module';
 import { isValidCoordinates } from '../scripts/utils.js';
@@ -95,6 +95,7 @@ describe('netlify/functions/send.cjs', () => {
         data: '2026-12-16',
       });
       expect(res.statusCode).toBe(500);
+      expect(JSON.parse(res.body).ambiguous).toBeUndefined();
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       const body = JSON.parse(fetchSpy.mock.calls[0][1].body);
       expect(body).toMatchObject({
@@ -138,6 +139,39 @@ describe('netlify/functions/send.cjs', () => {
     } finally {
       delete process.env.URL;
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('envia a mensagem pelo transporte SMTP e retorna sucesso', async () => {
+    const { getSendTransport } = require('../netlify/functions/smtp-transport.cjs');
+    const transport = getSendTransport();
+    const sendMailSpy = vi.spyOn(transport, 'sendMail').mockResolvedValue({ messageId: 'ok' });
+    try {
+      const res = await invoke({ subject: 'assunto teste', text: 'corpo teste' });
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ success: true });
+      expect(sendMailSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ subject: 'assunto teste', text: 'corpo teste' })
+      );
+    } finally {
+      sendMailSpy.mockRestore();
+    }
+  });
+
+  it('marca falha do envio SMTP como ambígua para não induzir reenvio duplicado', async () => {
+    const { getSendTransport } = require('../netlify/functions/smtp-transport.cjs');
+    const transport = getSendTransport();
+    const sendMailSpy = vi
+      .spyOn(transport, 'sendMail')
+      .mockRejectedValue(Object.assign(new Error('socket timeout'), { code: 'ETIMEDOUT' }));
+    try {
+      const res = await invoke({ subject: 'assunto teste', text: 'corpo teste' });
+      expect(res.statusCode).toBe(500);
+      const body = JSON.parse(res.body);
+      expect(body.ambiguous).toBe(true);
+      expect(body.error).toMatch(/Erro interno ao enviar o email/);
+    } finally {
+      sendMailSpy.mockRestore();
     }
   });
 
