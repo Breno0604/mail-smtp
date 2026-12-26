@@ -198,7 +198,11 @@ describe('netlify/functions/send.cjs', () => {
   it('grava uma linha no histórico somente depois do envio confirmado', async () => {
     process.env.HISTORY_SHEET_URL = 'https://script.google.com/macros/s/hist/exec';
     process.env.HISTORY_SHEET_TOKEN = 'token-historico';
-    const fetchSpy = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve('ok'),
+    });
     vi.stubGlobal('fetch', fetchSpy);
     const { getSendTransport } = require('../netlify/functions/smtp-transport.cjs');
     const transport = getSendTransport();
@@ -245,6 +249,42 @@ describe('netlify/functions/send.cjs', () => {
         ],
       });
     } finally {
+      sendMailSpy.mockRestore();
+      vi.unstubAllGlobals();
+      delete process.env.HISTORY_SHEET_URL;
+      delete process.env.HISTORY_SHEET_TOKEN;
+    }
+  });
+
+  it('não tenta gravar histórico quando o envio consome quase todo o tempo da função', async () => {
+    process.env.HISTORY_SHEET_URL = 'https://script.google.com/macros/s/hist/exec';
+    process.env.HISTORY_SHEET_TOKEN = 'token-historico';
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve('ok'),
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const { getSendTransport } = require('../netlify/functions/smtp-transport.cjs');
+    const transport = getSendTransport();
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    const sendMailSpy = vi.spyOn(transport, 'sendMail').mockImplementation(() => {
+      nowSpy.mockReturnValue(9000);
+      return Promise.resolve({ messageId: 'ok' });
+    });
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const res = await invoke({
+        subject: 'assunto teste',
+        text: 'corpo teste',
+        iniciais: { uc: '12345' },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ success: true });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      nowSpy.mockRestore();
+      logSpy.mockRestore();
       sendMailSpy.mockRestore();
       vi.unstubAllGlobals();
       delete process.env.HISTORY_SHEET_URL;

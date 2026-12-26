@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createRequire } from 'node:module';
+import { iniciaisFields } from '../scripts/fields.js';
 
 const require = createRequire(import.meta.url);
 const {
@@ -48,6 +49,15 @@ describe('netlify/functions/history-sheet.cjs', () => {
       'Tipo de Ordem',
       'Retorno',
     ]);
+  });
+
+  it('mantém as colunas sincronizadas com os campos reais do Setor 1', () => {
+    expect(HISTORY_HEADERS).toEqual([...iniciaisFields.map(field => field.label), 'Retorno']);
+    const iniciais = Object.fromEntries(
+      iniciaisFields.map((field, index) => [field.nome, `valor-${index}`])
+    );
+    const row = buildHistoryRow(iniciais, '');
+    expect(row).toEqual([...iniciaisFields.map((_, index) => `valor-${index}`), '-']);
   });
 
   it('monta a linha na ordem e preenche campos vazios ou ausentes com "-"', () => {
@@ -109,7 +119,11 @@ describe('netlify/functions/history-sheet.cjs', () => {
   });
 
   it('envia token e linha ao webhook configurado com timeout curto', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve('ok'),
+    });
     vi.stubGlobal('fetch', fetchSpy);
 
     const ok = await appendHistoryRow({
@@ -119,7 +133,7 @@ describe('netlify/functions/history-sheet.cjs', () => {
     });
 
     expect(ok).toBe(true);
-    expect(HISTORY_SHEET_TIMEOUT_MS).toBe(5000);
+    expect(HISTORY_SHEET_TIMEOUT_MS).toBe(2000);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, options] = fetchSpy.mock.calls[0];
     expect(url).toBe(SHEET_URL);
@@ -155,7 +169,11 @@ describe('netlify/functions/history-sheet.cjs', () => {
   });
 
   it('ignora resposta de erro do webhook e registra apenas log sem dados sensíveis', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: () => Promise.resolve('erro interno'),
+    });
     vi.stubGlobal('fetch', fetchSpy);
 
     const ok = await appendHistoryRow({
@@ -175,6 +193,50 @@ describe('netlify/functions/history-sheet.cjs', () => {
     });
     expect(logLine).not.toContain(SHEET_URL);
     expect(logLine).not.toContain(SHEET_TOKEN);
+  });
+
+  it('trata resposta HTTP 200 com recusa do script como falha', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve('unauthorized'),
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const ok = await appendHistoryRow({
+      iniciais: { uc: '12345' },
+      review: 'texto',
+      requestId: 'req-4',
+    });
+
+    expect(ok).toBe(false);
+    expect(JSON.parse(logSpy.mock.calls[0][0])).toMatchObject({
+      level: 'warn',
+      code: 'HISTORY_SHEET_FAILED',
+      requestId: 'req-4',
+      status: 200,
+      reason: 'unauthorized',
+    });
+  });
+
+  it('não expõe resposta desconhecida do script no log', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve('<html>falha inesperada</html>'),
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const ok = await appendHistoryRow({
+      iniciais: { uc: '12345' },
+      review: 'texto',
+      requestId: 'req-5',
+    });
+
+    expect(ok).toBe(false);
+    const logLine = logSpy.mock.calls[0][0];
+    expect(JSON.parse(logLine)).not.toHaveProperty('reason');
+    expect(logLine).not.toContain('falha inesperada');
   });
 
   it('ignora falha de rede ou timeout sem lançar exceção nem vazar URL ou token', async () => {
