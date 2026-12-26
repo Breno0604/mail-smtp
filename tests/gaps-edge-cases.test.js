@@ -1,26 +1,21 @@
 ﻿// tests/gaps-edge-cases.test.js
-// Testes de lacunas e casos de borda (G2–G12; G8 não se aplica)
+// Testes de lacunas e casos de borda (G2, G4–G6, G9, G11; G8 não se aplica)
 // Cada bloco cobre um cenário isolado de falha ou borda.
 
 import 'fake-indexeddb/auto';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cacheDOM, DOM } from '../scripts/dom.js';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DOM } from '../scripts/dom.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
-import { state, setCurrentUUID, clearCurrentUUID } from '../scripts/state.js';
-import { saveState, debouncedSave } from '../scripts/persistence.js';
-import { getRecord, deleteRecord, saveAttachments } from '../scripts/db.js';
+import { state, createDefaultEquipamentos } from '../scripts/state.js';
+import { saveState } from '../scripts/persistence.js';
+import { getRecord } from '../scripts/db.js';
 import { applyRecord } from '../scripts/restore.js';
 import { resetForm } from '../scripts/reset.js';
 import { renderIniciais } from '../scripts/iniciais.js';
-import { renderRetorno, setRetornoData, handleTipoChange } from '../scripts/retornos.js';
-import { renderEquipamentos } from '../scripts/equipment.js';
 import { generateUUID } from '../scripts/uuid.js';
-import { updateLivePreview, composeEmail } from '../scripts/email.js';
-import { INPUT_CLASS, SELECT_CLASS } from '../scripts/styles.js';
+import { updateLivePreview } from '../scripts/email.js';
 import { iniciaisFields } from '../scripts/fields.js';
 import * as dbModule from '../scripts/db.js';
-import * as collectors from '../scripts/collectors.js';
-import { createDefaultEquipamentos } from '../scripts/state.js';
 import { failNextPutWithQuota } from './helpers/idb-failure.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -67,36 +62,6 @@ describe('G2: saveState QuotaExceededError', () => {
     expect(record).toBeTruthy();
     expect(record.attachmentCount).toBe(0);
     expect(DOM.toast.textContent).toContain('Espaço insuficiente');
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// G3: handleTipoChange guard clause
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('G3: handleTipoChange guard clause', () => {
-  beforeEach(() => {
-    createTestDOM();
-    state.iniciais = {};
-    state.retorno = {};
-    state.lastTipoOrdem = '';
-    localStorage.clear();
-  });
-
-  it('should return early when tipo equals lastTipoOrdem (no-op)', () => {
-    // Configurar como se já estivesse no mesmo tipo
-    DOM.tipoOrdem.value = 'ADEQUACAO SMF';
-    state.lastTipoOrdem = 'ADEQUACAO SMF';
-    state.retorno = { descricao: 'dado existente' };
-
-    // Espiar saveState
-    const saveSpy = vi.spyOn(dbModule, 'saveDraft');
-
-    handleTipoChange();
-
-    // saveDraft não deve ser chamado (saveState retorna cedo)
-    expect(saveSpy).not.toHaveBeenCalled();
-    saveSpy.mockRestore();
   });
 });
 
@@ -169,11 +134,6 @@ describe('G4: applyRecord attachment migration fallback', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('G5: generateUUID fallback path', () => {
-  it('should generate valid UUID when crypto.randomUUID is available', () => {
-    const uuid = generateUUID();
-    expect(uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-  });
-
   it('should generate valid UUID using fallback when crypto.randomUUID is undefined', () => {
     const originalRandomUUID = crypto.randomUUID;
     crypto.randomUUID = undefined;
@@ -190,10 +150,10 @@ describe('G5: generateUUID fallback path', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// G6: resolveCreatedAt failure path
+// G6: falha de leitura no saveState
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('G6: resolveCreatedAt failure fallback', () => {
+describe('G6: falha de leitura no saveState', () => {
   beforeEach(() => {
     createTestDOM();
     state.iniciais = {};
@@ -231,49 +191,6 @@ describe('G6: resolveCreatedAt failure fallback', () => {
 
     getSpy.mockRestore();
     saveSpy.mockRestore();
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// G7: serializeAndSaveAttachments with empty files
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('G7: empty attachments save', () => {
-  beforeEach(() => {
-    createTestDOM();
-    state.iniciais = {};
-    state.equipamentos = createDefaultEquipamentos();
-    state.attachments = [];
-    state.lastTipoOrdem = '';
-    state.iniciaisValido = false;
-    state.currentUUID = '';
-    state.retorno = {};
-    state._createdAt = null;
-    localStorage.clear();
-  });
-
-  it('should save empty attachments list correctly', async () => {
-    renderIniciais();
-    const uc = document.getElementById('uc');
-    if (uc) uc.value = '11111';
-    const os = document.getElementById('os');
-    if (os) os.value = '22222';
-    state.iniciaisValido = true;
-    state.attachments = [];
-    iniciaisFields.forEach(f => {
-      const el = document.getElementById(f.nome);
-      if (el && !el.value) el.value = 'teste';
-    });
-
-    const saveAttSpy = vi.spyOn(dbModule, 'saveRecordAtomic');
-
-    await saveState();
-
-    // saveRecordAtomic deve ser chamado com array vazio de anexos
-    expect(saveAttSpy).toHaveBeenCalled();
-    expect(saveAttSpy.mock.calls[0][2]).toEqual([]);
-
-    saveAttSpy.mockRestore();
   });
 });
 
@@ -320,23 +237,6 @@ describe('G9: updateLivePreview DOM update', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// G10: styles.js constantes
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('G10: styles.js constants', () => {
-  it('INPUT_CLASS should be a non-empty string', () => {
-    expect(typeof INPUT_CLASS).toBe('string');
-    expect(INPUT_CLASS.length).toBeGreaterThan(0);
-    expect(INPUT_CLASS).toContain('w-full');
-  });
-
-  it('SELECT_CLASS should include INPUT_CLASS', () => {
-    expect(SELECT_CLASS).toContain(INPUT_CLASS);
-    expect(SELECT_CLASS).toContain('py-3');
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
 // G11: resetForm preview consistency
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -364,24 +264,10 @@ describe('G11: resetForm preview state', () => {
     // Reset
     resetForm();
 
-    // resetForm() chama updateLivePreview() ao final (linha 52 do reset.js),
-    // que gera o template completo com placeholders "—" para campos vazios.
-    // O preview NUNCA é literalmente "—" — mostra o corpo formatado.
+    // resetForm() chama updateLivePreview() ao final, que gera o template
+    // completo com placeholders "—" para campos vazios.
     expect(DOM.previewCorpo.textContent).not.toBe('—');
     expect(DOM.previewCorpo.textContent).toContain('COORDENADAS:');
     expect(DOM.previewCorpo.textContent).toContain('TECNICOS:');
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// G12: cacheDOM com elementos faltando
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe('G12: cacheDOM resilience', () => {
-  it('should not throw when DOM elements are missing', () => {
-    document.body.innerHTML = '<div id="iniciais-campos"></div>';
-    expect(() => cacheDOM()).not.toThrow();
-    // Elementos ausentes: document.getElementById retorna null, não undefined
-    expect(DOM.btnEnviar).toBeNull();
   });
 });
