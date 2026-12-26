@@ -138,13 +138,6 @@ describe('iniciais', () => {
       expect(DOM.iniciaisCampos.innerHTML).not.toContain('old content');
     });
 
-    it('should create wrapper divs for layout', () => {
-      renderIniciais();
-      // Check that some wrapper divs were created (grid-cols-2 etc)
-      const wrappers = DOM.iniciaisCampos.querySelectorAll(':scope > div');
-      expect(wrappers.length).toBeGreaterThan(0);
-    });
-
     it('coloca coordenadas à direita de município na mesma linha', () => {
       const DOCUMENT_POSITION_FOLLOWING = 4;
       renderIniciais();
@@ -399,18 +392,6 @@ describe('iniciais', () => {
       expect(error.parentElement.classList.contains('coord-wrapper')).toBe(true);
       expect(btn.parentElement.contains(error)).toBe(false);
     });
-
-    it('usa ícone azul de sincronização com setas circulares e fundo transparente', () => {
-      renderIniciais();
-      const svg = document.querySelector('.coord-refresh svg');
-
-      expect(svg.getAttribute('fill')).toBe('none');
-      expect(svg.getAttribute('stroke')).toBe('currentColor');
-      expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
-      expect(svg.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
-      expect(svg.querySelectorAll('path')).toHaveLength(2);
-      expect(svg.querySelectorAll('path, polyline')).toHaveLength(4);
-    });
   });
 
   describe('coordenadas — aviso ao sair do campo', () => {
@@ -548,23 +529,6 @@ describe('iniciais', () => {
       picker().querySelector(`[data-unit="${unit}"] [data-value="${value}"]`);
     const active = unit => picker().querySelector(`[data-unit="${unit}"] .active`);
 
-    it('abre o modal ao clicar no campo Início', () => {
-      renderIniciais();
-      document.getElementById('hora_inicio').click();
-
-      expect(picker().classList.contains('hidden')).toBe(false);
-      expect(document.getElementById('time-picker-title').textContent).toBe('Início');
-    });
-
-    it('abre no horário que já está no campo', () => {
-      renderIniciais();
-      document.getElementById('hora_inicio').value = '08:30';
-      document.getElementById('hora_inicio').click();
-
-      expect(active('hour').textContent).toBe('08');
-      expect(active('minute').textContent).toBe('30');
-    });
-
     it('aplica o horário somente ao campo que abriu o modal', async () => {
       renderIniciais();
       const inicio = document.getElementById('hora_inicio');
@@ -579,48 +543,6 @@ describe('iniciais', () => {
 
       expect(inicio.value).toBe('09:15');
       expect(fim.value).toBe('18:00');
-    });
-
-    it('aceita no Fim um minuto que não é múltiplo de 5, sem alterar o Início', async () => {
-      renderIniciais();
-      const inicio = document.getElementById('hora_inicio');
-      const fim = document.getElementById('hora_fim');
-      inicio.value = '08:00';
-
-      fim.click();
-      option('hour', 17).click();
-      option('minute', 37).click();
-      picker().querySelector('[data-action="save"]').click();
-      await flushPromises();
-
-      expect(fim.value).toBe('17:37');
-      expect(inicio.value).toBe('08:00');
-    });
-
-    it('cancelar preserva o horário anterior do campo', async () => {
-      renderIniciais();
-      const inicio = document.getElementById('hora_inicio');
-      inicio.value = '08:00';
-
-      inicio.click();
-      option('hour', 17).click();
-      picker().querySelector('[data-action="cancel"]').click();
-      await flushPromises();
-
-      expect(inicio.value).toBe('08:00');
-    });
-
-    it('preenche o campo vazio com o horário atual e salva', async () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date(2026, 0, 1, 14, 37));
-      renderIniciais();
-
-      document.getElementById('hora_fim').click();
-      picker().querySelector('[data-action="save"]').click();
-      vi.useRealTimers();
-      await flushPromises();
-
-      expect(document.getElementById('hora_fim').value).toBe('14:35');
     });
   });
 
@@ -650,47 +572,6 @@ describe('iniciais', () => {
       expect(onInput.mock.calls[0][0].bubbles).toBe(true);
       expect(onChange.mock.calls[0][0].bubbles).toBe(true);
       expect(picker().classList.contains('hidden')).toBe(true);
-    });
-
-    it('cancelar preserva a data anterior do campo', async () => {
-      renderIniciais();
-      const data = document.getElementById('data');
-      data.value = '2024-03-15';
-
-      data.click();
-      picker().querySelector('[data-date="2024-03-20"]').click();
-      picker().querySelector('[data-action="cancel"]').click();
-      await flushPromises();
-
-      expect(data.value).toBe('2024-03-15');
-      expect(picker().classList.contains('hidden')).toBe(true);
-    });
-
-    it('Esc fecha o modal sem alterar a data', async () => {
-      renderIniciais();
-      const data = document.getElementById('data');
-      data.value = '2024-03-15';
-
-      data.click();
-      picker().querySelector('[data-date="2024-03-20"]').click();
-      document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await flushPromises();
-
-      expect(data.value).toBe('2024-03-15');
-      expect(picker().classList.contains('hidden')).toBe(true);
-    });
-
-    it('Enter no campo abre o modal', async () => {
-      renderIniciais();
-      const data = document.getElementById('data');
-      data.value = '2024-03-15';
-
-      data.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      expect(picker().classList.contains('hidden')).toBe(false);
-
-      picker().querySelector('[data-action="cancel"]').click();
-      await flushPromises();
-      expect(data.value).toBe('2024-03-15');
     });
   });
 

@@ -15,10 +15,15 @@ const activeOption = unit => wheel(unit).querySelector('.time-picker-option.acti
 const option = (unit, value) => wheel(unit).querySelector(`[data-value="${value}"]`);
 const isOpen = () => !picker().classList.contains('hidden');
 
-const pressKey = (element, key) => {
-  const event = new Event('keydown', { bubbles: true });
-  Object.defineProperty(event, 'key', { value: key });
-  element.dispatchEvent(event);
+const pressKey = (element, key, options = {}) => {
+  element.dispatchEvent(
+    new window.KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...options,
+    })
+  );
 };
 
 describe('timepicker', () => {
@@ -171,6 +176,45 @@ describe('timepicker', () => {
 
       await expect(result).resolves.toBeNull();
       expect(isOpen()).toBe(false);
+    });
+
+    const appendOpener = () => {
+      const opener = document.createElement('button');
+      opener.type = 'button';
+      document.body.appendChild(opener);
+      opener.focus();
+      expect(document.activeElement).toBe(opener);
+      return opener;
+    };
+
+    it('devolve foco ao abridor e prende Tab no modal', async () => {
+      const opener = appendOpener();
+      const result = openTimePicker({ value: '08:30' });
+      const save = picker().querySelector('[data-action="save"]');
+      const focusables = Array.from(picker().querySelectorAll('button, [tabindex]')).filter(
+        el => !el.disabled && el.tabIndex !== -1
+      );
+      expect(document.activeElement).toBe(save);
+
+      save.focus();
+      pressKey(document, 'Tab');
+      expect(document.activeElement).toBe(focusables[0]);
+
+      focusables[0].focus();
+      pressKey(document, 'Tab', { shiftKey: true });
+      expect(document.activeElement).toBe(save);
+
+      picker().querySelector('[data-action="cancel"]').click();
+      await expect(result).resolves.toBeNull();
+      expect(document.activeElement).toBe(opener);
+    });
+
+    it('devolve foco ao abridor no Escape', async () => {
+      const opener = appendOpener();
+      const result = openTimePicker({ value: '08:30' });
+      pressKey(document, 'Escape');
+      await expect(result).resolves.toBeNull();
+      expect(document.activeElement).toBe(opener);
     });
   });
 });

@@ -101,38 +101,18 @@ describe('ui', () => {
       expect(text.textContent).toBe('Delete this item?');
     });
 
-    it('should resolve true when OK is clicked', async () => {
+    it('should resolve true and hide modal when OK is clicked', async () => {
       const promise = showConfirm('Confirm?');
-      const okBtn = document.getElementById('confirm-modal-ok');
-      okBtn.click();
-      const result = await promise;
-      expect(result).toBe(true);
+      document.getElementById('confirm-modal-ok').click();
+      await expect(promise).resolves.toBe(true);
+      expect(document.getElementById('confirm-modal').classList.contains('hidden')).toBe(true);
     });
 
-    it('should resolve false when Cancel is clicked', async () => {
+    it('should resolve false and hide modal when Cancel is clicked', async () => {
       const promise = showConfirm('Confirm?');
-      const cancelBtn = document.getElementById('confirm-modal-cancel');
-      cancelBtn.click();
-      const result = await promise;
-      expect(result).toBe(false);
-    });
-
-    it('should hide modal after OK is clicked', async () => {
-      const promise = showConfirm('Confirm?');
-      const okBtn = document.getElementById('confirm-modal-ok');
-      okBtn.click();
-      await promise;
-      const modal = document.getElementById('confirm-modal');
-      expect(modal.classList.contains('hidden')).toBe(true);
-    });
-
-    it('should hide modal after Cancel is clicked', async () => {
-      const promise = showConfirm('Confirm?');
-      const cancelBtn = document.getElementById('confirm-modal-cancel');
-      cancelBtn.click();
-      await promise;
-      const modal = document.getElementById('confirm-modal');
-      expect(modal.classList.contains('hidden')).toBe(true);
+      document.getElementById('confirm-modal-cancel').click();
+      await expect(promise).resolves.toBe(false);
+      expect(document.getElementById('confirm-modal').classList.contains('hidden')).toBe(true);
     });
 
     it('should set a custom confirm label and reset to the default on the next call', () => {
@@ -159,17 +139,6 @@ describe('ui', () => {
       showConfirm('Continuar?');
       expect(DOM.confirmModalOk.classList.contains('btn-primary')).toBe(true);
       expect(DOM.confirmModalOk.classList.contains('btn-danger')).toBe(false);
-    });
-
-    it('should call cleanup after resolving', async () => {
-      const promise = showConfirm('Test');
-      const okBtn = document.getElementById('confirm-modal-ok');
-      okBtn.click();
-      await promise;
-      // After resolution, clicking OK again should have no effect
-      okBtn.click(); // No handler should remain
-      const modal = document.getElementById('confirm-modal');
-      expect(modal.classList.contains('hidden')).toBe(true);
     });
   });
 

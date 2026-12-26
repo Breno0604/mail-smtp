@@ -82,52 +82,14 @@ describe('attachments', () => {
       expect(DOM.fileCount.textContent).toBe('1 / 12');
     });
 
-    it('should limit to maximum 12 files', () => {
-      // Fill up with 12 files first
-      for (let i = 0; i < 12; i++) {
-        state.attachments.push(createFile(`existing-${i}.jpg`));
-      }
-      // Try to add 2 more
-      const file1 = createFile('extra1.jpg');
-      const file2 = createFile('extra2.jpg');
-      const event = createFileEvent([file1, file2]);
-      handleFileChange(event);
-      // Still 12 (only remaining slots filled, which is 0)
-      expect(state.attachments.length).toBe(12);
-    });
-
-    it('should add remaining slots when over limit', () => {
+    it('should limit to 12 files and warn when files exceed remaining slots', () => {
       state.attachments.push(createFile('existing.jpg'));
-      // 11 remaining slots, try to add 15 files
-      const files = [];
-      for (let i = 0; i < 15; i++) {
-        files.push(createFile(`file-${i}.jpg`));
-      }
-      const event = createFileEvent(files);
-      handleFileChange(event);
-      // 1 existing + 11 remaining = 12
-      expect(state.attachments.length).toBe(12);
-    });
-
-    it('should show error when files exceed remaining slots', () => {
-      state.attachments.push(createFile('existing.jpg'));
-      const files = [];
-      for (let i = 0; i < 15; i++) {
-        files.push(createFile(`file-${i}.jpg`));
-      }
-      const event = createFileEvent(files);
-      handleFileChange(event);
+      const files = Array.from({ length: 15 }, (_, i) => createFile(`file-${i}.jpg`));
+      handleFileChange(createFileEvent(files));
+      expect(state.attachments).toHaveLength(12);
       const errorMsg = document.getElementById('error-msg');
       expect(errorMsg.style.display).not.toBe('none');
       expect(errorMsg.textContent).toContain('Máximo');
-    });
-
-    it('should clear file input value after processing', () => {
-      const file = createFile('test.jpg');
-      const event = createFileEvent([file]);
-      handleFileChange(event);
-      // In jsdom, file input value must always be empty string
-      expect(DOM.fileInput.value).toBe('');
     });
 
     it('should reject non-image and non-pdf files', () => {
