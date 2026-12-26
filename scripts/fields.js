@@ -3,12 +3,12 @@
 // Static data (arrays, field definitions) lives in scripts/data/fields-data.js.
 
 import {
-  nomesTecnicos,
   municipioOptions,
   placaOptions,
   tipoOrdemOptions,
   retornoFieldsByTipo,
 } from './data/fields-data.js';
+import { getTecnicos } from './tecnicos.js';
 
 export const iniciaisFields = [
   {
@@ -17,15 +17,19 @@ export const iniciaisFields = [
     label: 'Líder',
     tipo: 'select',
     obrigatorio: true,
-    opcoes: nomesTecnicos,
+    get opcoes() {
+      return getTecnicos();
+    },
   },
   {
-    linha: 2,
+    linha: 1,
     nome: 'parceiro',
     label: 'Parceiro',
     tipo: 'select',
     obrigatorio: true,
-    opcoes: nomesTecnicos,
+    get opcoes() {
+      return getTecnicos();
+    },
   },
   {
     linha: 3,

@@ -34,3 +34,8 @@
   from = "/api/report"
   to = "/.netlify/functions/report"
   status = 200
+
+[[redirects]]
+  from = "/api/tecnicos"
+  to = "/.netlify/functions/tecnicos"
+  status = 200

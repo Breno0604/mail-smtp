@@ -183,35 +183,96 @@ export function ensureSelectOption(el, value) {
   }
 }
 
+// Configuração adequada para captura em campo: GPS preciso, leitura recente
+// e tempo suficiente para o primeiro fixo em céu aberto.
+export const GEOLOCATION_OPTIONS = {
+  enableHighAccuracy: true,
+  timeout: 15000,
+  maximumAge: 0,
+};
+
+export function classifyGeolocationError(error) {
+  const code = error?.code;
+  const name = String(error?.name || '').toLowerCase();
+  const message = String(error?.message || '').toLowerCase();
+  if (
+    code === 1 ||
+    name === 'notallowederror' ||
+    name === 'permissiondeniederror' ||
+    /permission|denied|negad|permissão/.test(message)
+  ) {
+    return 'permission-denied';
+  }
+  if (code === 3 || name === 'timeouterror' || /timeout|timed out|tempo esgotado/.test(message)) {
+    return 'timeout';
+  }
+  if (
+    code === 2 ||
+    name === 'positionunavailableerror' ||
+    /unavailable|indispon|sem sinal/.test(message)
+  ) {
+    return 'unavailable';
+  }
+  return 'unknown';
+}
+
+export function geolocationErrorMessage(errorCode) {
+  switch (errorCode) {
+    case 'permission-denied':
+      return 'Não foi possível obter a localização: permissão negada. Libere o acesso ao GPS nas configurações do navegador.';
+    case 'unavailable':
+      return 'Não foi possível obter a localização: sinal de GPS indisponível. Vá para uma área aberta e tente novamente.';
+    case 'timeout':
+      return 'Não foi possível obter a localização: tempo esgotado. Tente novamente.';
+    case 'invalid':
+      return 'Não foi possível obter a localização. Verifique o formato -3.12345678,-38.41567890.';
+    case 'unsupported':
+      return 'Não foi possível obter a localização: este dispositivo não oferece GPS.';
+    default:
+      return 'Não foi possível obter a localização. Verifique a permissão do navegador e o formato -3.12345678,-38.41567890.';
+  }
+}
+
+/**
+ * Solicita a localização atual e devolve o resultado detalhado, sem alterar
+ * o valor existente em caso de falha.
+ * @returns {Promise<{ok: boolean, error?: string}>}
+ */
+export async function captureCoordinatesDetailed() {
+  const coordEl = document.getElementById('coordenadas');
+  if (!coordEl || !navigator.geolocation) return { ok: false, error: 'unsupported' };
+
+  try {
+    const position = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, { ...GEOLOCATION_OPTIONS });
+    });
+
+    const latitude = position?.coords?.latitude;
+    const longitude = position?.coords?.longitude;
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return { ok: false, error: 'unavailable' };
+    }
+
+    const value = `${latitude.toFixed(4)},${longitude.toFixed(4)}`;
+
+    // Só aceita a leitura se ela já estiver no formato e nos limites exigidos
+    // (coordenadas positivas, por exemplo, não são representáveis no formato).
+    if (!isValidCoordinates(value)) return { ok: false, error: 'invalid' };
+
+    coordEl.value = value;
+    coordEl.dispatchEvent(new Event('input', { bubbles: true }));
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: classifyGeolocationError(error) };
+  }
+}
+
 /**
  * Solicita a localização atual ao navegador e, se conseguir, preenche o campo.
  * Nunca sobrescreve o valor existente em caso de falha.
  * @returns {Promise<boolean>} true quando o campo foi preenchido
  */
 export async function captureCoordinates() {
-  const coordEl = document.getElementById('coordenadas');
-  if (!coordEl || !navigator.geolocation) return false;
-
-  try {
-    const position = await new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, {
-        timeout: 10000,
-        enableHighAccuracy: false,
-      });
-    });
-
-    const lat = position.coords.latitude.toFixed(4);
-    const lon = position.coords.longitude.toFixed(4);
-    const value = `${lat},${lon}`;
-
-    // Só aceita a leitura se ela já estiver no formato e nos limites exigidos
-    // (coordenadas positivas, por exemplo, não são representáveis no formato).
-    if (!isValidCoordinates(value)) return false;
-
-    coordEl.value = value;
-    coordEl.dispatchEvent(new Event('input', { bubbles: true }));
-    return true;
-  } catch (_err) {
-    return false;
-  }
+  const result = await captureCoordinatesDetailed();
+  return result.ok;
 }

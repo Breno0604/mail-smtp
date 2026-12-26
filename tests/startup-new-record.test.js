@@ -1,0 +1,91 @@
+import 'fake-indexeddb/auto';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+vi.mock('../scripts/send-warmup.js', () => ({ scheduleSendWarmup: vi.fn() }));
+
+import { createTestDOM } from './helpers/dom-fixture.js';
+import { DOM } from '../scripts/dom.js';
+import { state, setCurrentUUID, createDefaultEquipamentos } from '../scripts/state.js';
+import { getAllRecords, deleteRecord, saveDraft, getRecord } from '../scripts/db.js';
+import { renderSidebar } from '../scripts/sidebar.js';
+import { saveState, cancelDebouncedSave } from '../scripts/persistence.js';
+import '../scripts/app.js';
+
+async function clearDB() {
+  for (const record of await getAllRecords()) await deleteRecord(record.uuid);
+}
+
+describe('abertura em novo registro', () => {
+  beforeEach(async () => {
+    createTestDOM();
+    state.iniciais = {};
+    state.retorno = {};
+    state.equipamentos = createDefaultEquipamentos();
+    state.attachments = [];
+    state.iniciaisValido = false;
+    state.currentUUID = '';
+    state._createdAt = null;
+    localStorage.clear();
+    await clearDB();
+  });
+
+  afterEach(async () => {
+    cancelDebouncedSave();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    await clearDB();
+  });
+
+  it('inicia vazio, limpa o vínculo antigo e mantém o histórico acessível', async () => {
+    await saveDraft({
+      uuid: 'registro-antigo',
+      status: 'draft',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      iniciais: { uc: '99999', os: '88888', lider: 'ANDRE DE SOUSA CARVALHO' },
+      retorno: {},
+      equipamentos: createDefaultEquipamentos(),
+      attachmentCount: 0,
+    });
+    setCurrentUUID('registro-antigo');
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ tecnicos: ['NOVO TECNICO'] }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+
+    expect(state.currentUUID).toBe('');
+    expect(localStorage.getItem('currentUUID')).toBeNull();
+    expect(document.getElementById('uc').value).toBe('');
+    expect(document.getElementById('os').value).toBe('');
+    expect(document.getElementById('lider').value).toBe('');
+
+    await vi.waitFor(async () => {
+      const records = await getAllRecords();
+      expect(records.some(record => record.uuid === 'registro-antigo')).toBe(true);
+    });
+    await renderSidebar();
+    expect(DOM.sidebarList.textContent).toContain('99999');
+
+    await vi.waitFor(() =>
+      expect(
+        Array.from(document.getElementById('lider').options).some(o => o.value === 'NOVO TECNICO')
+      ).toBe(true)
+    );
+
+    // Um novo preenchimento cria outro registro, sem sobrescrever o antigo.
+    document.getElementById('uc').value = '11111';
+    document.getElementById('os').value = '22222';
+    state.iniciais.uc = '11111';
+    state.iniciais.os = '22222';
+    state.iniciaisValido = true;
+    await saveState();
+    expect(state.currentUUID).toBeTruthy();
+    expect(state.currentUUID).not.toBe('registro-antigo');
+    const oldRecord = await getRecord('registro-antigo');
+    expect(oldRecord.iniciais.uc).toBe('99999');
+  });
+});

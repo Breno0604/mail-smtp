@@ -3,12 +3,17 @@ import { debouncedSave } from './persistence.js';
 import { addBlurValidation, validateCoordinates } from './validation.js';
 import { showConfirm, showToast, clearFieldError, setFieldError } from './ui.js';
 import { iniciaisFields } from './fields.js';
-import { captureCoordinates, formatCoordinateInput } from './utils.js';
+import {
+  captureCoordinatesDetailed,
+  formatCoordinateInput,
+  geolocationErrorMessage,
+} from './utils.js';
 import { openTimePicker } from './timepicker.js';
 import { openDatePicker } from './datepicker.js';
 import { INPUT_CLASS, SELECT_CLASS } from './styles.js';
 
 const linhaConfig = {
+  1: 'linha-lider-parceiro grid grid-cols-2 gap-3 mb-4',
   3: 'linha-municipio-coordenadas grid grid-cols-2 gap-3 mb-4',
   4: 'grid grid-cols-2 gap-3 mb-4',
   5: 'grid grid-cols-2 gap-3 mb-4',
@@ -153,25 +158,72 @@ function createCoordinatesGroup(field, label) {
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><polyline points="3 3 3 8 8 8"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><polyline points="16 16 21 16 21 21"/></svg>';
   refreshBtn.title = 'Atualizar coordenadas';
   refreshBtn.setAttribute('aria-label', 'Atualizar coordenadas');
+
+  const coordStatus = document.createElement('span');
+  coordStatus.className = 'coord-status';
+  coordStatus.setAttribute('role', 'status');
+  coordStatus.setAttribute('aria-live', 'polite');
+
+  let captureInFlight = false;
+  let statusTimer = null;
+
+  const showCoordStatus = (text, type = '') => {
+    if (statusTimer) {
+      clearTimeout(statusTimer);
+      statusTimer = null;
+    }
+    coordStatus.textContent = text;
+    coordStatus.classList.remove('success', 'error');
+    if (type) coordStatus.classList.add(type);
+  };
+
+  const clearStatusLater = delay => {
+    statusTimer = setTimeout(() => {
+      coordStatus.textContent = '';
+      coordStatus.classList.remove('success', 'error');
+      statusTimer = null;
+    }, delay);
+  };
+
+  const setCapturing = active => {
+    refreshBtn.disabled = active;
+    refreshBtn.classList.toggle('is-loading', active);
+    if (active) refreshBtn.setAttribute('aria-busy', 'true');
+    else refreshBtn.removeAttribute('aria-busy');
+  };
+
   refreshBtn.addEventListener('click', async e => {
     e.preventDefault();
+    if (captureInFlight || refreshBtn.disabled) return;
+    captureInFlight = true;
+    refreshBtn.disabled = true;
 
-    // Confirma apenas quando há um valor que será substituído.
-    if (input.value.trim() !== '') {
-      const confirmed = await showConfirm(
-        'Deseja atualizar as coordenadas GPS? A localização atual será substituída.',
-        'Atualizar',
-        { title: 'Atualizar coordenadas' }
-      );
-      if (!confirmed) return;
-    }
+    try {
+      // Confirma apenas quando há um valor que será substituído.
+      if (input.value.trim() !== '') {
+        const confirmed = await showConfirm(
+          'Deseja atualizar as coordenadas GPS? A localização atual será substituída.',
+          'Atualizar',
+          { title: 'Atualizar coordenadas' }
+        );
+        if (!confirmed) return;
+      }
 
-    const ok = await captureCoordinates();
-    if (!ok) {
-      showToast(
-        'Não foi possível obter a localização. Verifique a permissão do navegador e o formato -3.12345678,-38.41567890.',
-        false
-      );
+      setCapturing(true);
+      showCoordStatus('Capturando GPS...');
+      const result = await captureCoordinatesDetailed();
+
+      if (result.ok) {
+        showCoordStatus('Coordenadas atualizadas', 'success');
+        showToast('Coordenadas atualizadas com sucesso.', true);
+        clearStatusLater(2500);
+      } else {
+        showCoordStatus('');
+        showToast(geolocationErrorMessage(result.error), false);
+      }
+    } finally {
+      captureInFlight = false;
+      setCapturing(false);
     }
   });
 
@@ -232,6 +284,7 @@ function createCoordinatesGroup(field, label) {
 
   coordWrapper.className = 'coord-wrapper field-group';
   coordWrapper.appendChild(inputWrap);
+  coordWrapper.appendChild(coordStatus);
   coordWrapper.appendChild(coordError);
   return coordWrapper;
 }
