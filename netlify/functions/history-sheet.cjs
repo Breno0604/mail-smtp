@@ -25,9 +25,21 @@ function normalizeCell(value) {
   return text || '-';
 }
 
+function formatDateBr(value) {
+  if (typeof value !== 'string') return value;
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return value;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
 function buildHistoryRow(iniciais, review) {
   const source = iniciais && typeof iniciais === 'object' ? iniciais : {};
-  return [...HISTORY_FIELDS.map(field => normalizeCell(source[field.key])), normalizeCell(review)];
+  return [
+    ...HISTORY_FIELDS.map(field =>
+      normalizeCell(field.key === 'data' ? formatDateBr(source[field.key]) : source[field.key])
+    ),
+    normalizeCell(review),
+  ];
 }
 
 // A gravação no histórico é opcional e best-effort: nenhuma falha pode

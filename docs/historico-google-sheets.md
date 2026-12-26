@@ -82,8 +82,9 @@ Se a conta corporativa bloquear a opção “Qualquer pessoa”, será necessár
 
 1. Faça um envio real pelo sistema.
 2. Confira se a linha apareceu ao final da planilha com as 13 colunas: os 12 campos do Setor 1, na ordem da tela, e **Retorno** com o texto final da Revisão em uma linha só.
-3. Campos vazios aparecem como `-`.
-4. Faça outro envio para confirmar que as linhas anteriores permanecem.
+3. A data aparece no formato `dd/mm/aaaa` (ex.: `25/12/2026`).
+4. Campos vazios aparecem como `-`.
+5. Faça outro envio para confirmar que as linhas anteriores permanecem.
 
 ## Atualizar o script depois
 
