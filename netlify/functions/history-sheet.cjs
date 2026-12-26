@@ -1,0 +1,64 @@
+const { log } = require('./alerting.cjs');
+
+const HISTORY_SHEET_TIMEOUT_MS = 5000;
+
+const HISTORY_FIELDS = [
+  { key: 'lider', label: 'Líder' },
+  { key: 'parceiro', label: 'Parceiro' },
+  { key: 'municipio', label: 'Município' },
+  { key: 'coordenadas', label: 'Coordenadas' },
+  { key: 'uc', label: 'UC' },
+  { key: 'os', label: 'OS' },
+  { key: 'notificado', label: 'Notificado' },
+  { key: 'placa', label: 'Placa' },
+  { key: 'data', label: 'Data' },
+  { key: 'hora_inicio', label: 'Início' },
+  { key: 'hora_fim', label: 'Fim' },
+  { key: 'tipo-ordem', label: 'Tipo de Ordem' },
+];
+
+const HISTORY_HEADERS = [...HISTORY_FIELDS.map(field => field.label), 'Retorno'];
+
+function normalizeCell(value) {
+  if (value === null || value === undefined) return '-';
+  const text = String(value).replace(/\s+/g, ' ').trim();
+  return text || '-';
+}
+
+function buildHistoryRow(iniciais, review) {
+  const source = iniciais && typeof iniciais === 'object' ? iniciais : {};
+  return [...HISTORY_FIELDS.map(field => normalizeCell(source[field.key])), normalizeCell(review)];
+}
+
+// A gravação no histórico é opcional e best-effort: nenhuma falha pode
+// interromper ou alterar a resposta de um envio já confirmado.
+async function appendHistoryRow({ iniciais, review, requestId } = {}) {
+  const url = process.env.HISTORY_SHEET_URL;
+  const token = process.env.HISTORY_SHEET_TOKEN;
+  if (!url || !token) return false;
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, row: buildHistoryRow(iniciais, review) }),
+      signal: AbortSignal.timeout(HISTORY_SHEET_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      log('warn', { code: 'HISTORY_SHEET_FAILED', requestId, status: response.status });
+      return false;
+    }
+    return true;
+  } catch (error) {
+    log('warn', { code: 'HISTORY_SHEET_FAILED', requestId, errCode: error?.name });
+    return false;
+  }
+}
+
+module.exports = {
+  HISTORY_HEADERS,
+  HISTORY_FIELDS,
+  HISTORY_SHEET_TIMEOUT_MS,
+  buildHistoryRow,
+  appendHistoryRow,
+};

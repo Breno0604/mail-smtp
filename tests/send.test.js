@@ -879,7 +879,7 @@ describe('sendEmail', () => {
     expect(callBody.text).toBe('UC: 12345\nOS: 67890');
   });
 
-  it('should include UC, OS and date in /api/send body', async () => {
+  it('should include UC, OS, date and Setor 1 fields in /api/send body', async () => {
     collectAllDataMock.mockImplementationOnce(() => ({
       iniciais: {
         uc: '12345',
@@ -900,7 +900,17 @@ describe('sendEmail', () => {
 
     await sendEmail();
     const callBody = JSON.parse(fetch.mock.calls[0][1].body);
-    expect(callBody).toMatchObject({ uc: '12345', os: '67890', data: '2026-12-16' });
+    expect(callBody).toMatchObject({
+      uc: '12345',
+      os: '67890',
+      data: '2026-12-16',
+      iniciais: {
+        uc: '12345',
+        os: '67890',
+        data: '2026-12-16',
+        'tipo-ordem': 'CORTE POR FALTA DE PAGAMENTO',
+      },
+    });
   });
 
   it('mostra modal e não envia quando a compressão falha', async () => {
