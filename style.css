@@ -117,7 +117,7 @@
    0.75rem   (12px) — meta, erros (.sidebar-item-meta, .field-error)
    0.8125rem (13px) — botões pequenos (.sidebar-btn)
    0.875rem  (14px) — botões padrão, títulos de item (.btn, .sidebar-item-title)
-   0.9rem    (14px) — cabeçalhos de seção (.sec-head)
+   1rem      (16px) — cabeçalhos de seção (.sec-head)
    0.9375rem (15px) — toast, sidebar empty
    1rem      (16px) — botão enviar, campos, base
    1.125rem  (18px) — títulos sidebar (.sidebar-title)
@@ -207,7 +207,7 @@ body {
   z-index: 9;
   padding: var(--space-3) var(--space-2);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 1rem;
   line-height: 1.3;
   color: var(--color-text);
   border-bottom: 2px solid var(--color-primary-border-strong);
