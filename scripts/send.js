@@ -7,6 +7,7 @@ import { compressAttachments, getTotalAttachmentBytes } from './compress.js';
 import { prepareSendAttachments } from './send-attachments.js';
 import { MAX_TOTAL_SIZE_MB, MAX_TOTAL_SIZE_BYTES } from './limits.js';
 import { validateAll, validateCoordinates } from './validation.js';
+import { waitForAttachmentProcessing } from './attachment-processing.js';
 import { collectAllData } from './collectors.js';
 import { composeEmail } from './email.js';
 import { saveState, enqueuePersistence } from './persistence.js';
@@ -34,6 +35,7 @@ export async function sendEmail() {
   const btn = DOM.btnEnviar;
   btn.disabled = true;
   try {
+    await waitForAttachmentProcessing();
     if (!validateAll()) return false;
 
     const canProceed = await checkDuplicate();

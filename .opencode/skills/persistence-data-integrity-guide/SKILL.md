@@ -38,7 +38,7 @@ Para a camada de apresentação/uso dos anexos, use `attachments-pdf-pipeline-gu
 10. **Preservação no save:** `sentData` e `lastAttemptAt` vêm do registro existente; um save concorrente durante o fetch não pode apagá-los.
 11. **Rascunho síncrono:** `persistPendingDraft()` grava `{ uuid, savedAt, iniciais, retorno, equipamentos }` em localStorage antes do debounce de 1s, cobrindo o fechamento da aba nessa janela. `clearPendingDraft(uuid, upTo)` só limpa se o UUID bater e `savedAt <= upTo`.
 12. **Ciclo de vida:** `debouncedSave()` agenda save em 1s; `flushPendingSave()` grava imediatamente no `pagehide`/`visibilitychange` (hidden); `cancelDebouncedSave()` limpa timer e rascunho (usado no reset). O startup lê o rascunho pendente em `app.js`.
-13. **Anexos na gravação:** `serializeAttachments()` passa imagens por `compressImageFile()` (cache compartilhado com o envio), converte para base64 e guarda fora do registro, na store `attachments`. Cache de compressão/serialização usa `WeakMap` e é limpo em rejeição.
+13. **Anexos na gravação:** a compactação acontece na escolha (`attachment-processing.js`, fila silenciosa); `serializeAttachments()` ainda passa imagens por `compressImageFile()` (cache compartilhado, então imagens já prontas ≤670 KB passam intactas), converte para base64 e guarda fora do registro, na store `attachments`, incluindo `lastModified` e `source` (assinatura do arquivo original via `attachment-identity.js`) para detectar duplicatas após restaurar. Cache de compressão/serialização usa `WeakMap` e é limpo em rejeição. `restore.js` registra a assinatura de volta e reenfileira o processamento silencioso para anexos restaurados.
 
 ## Limpeza e manutenção (`db.js` + `app.js`)
 

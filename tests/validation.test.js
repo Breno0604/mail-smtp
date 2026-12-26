@@ -930,14 +930,34 @@ describe('validation', () => {
       expect(result).toBe(false);
     });
 
-    it('should show error with oversized file name', () => {
+    it('mostra no modal o nome do arquivo acima de 8 MB sem banner no topo', () => {
       state.attachments = [
         new File(['x'.repeat(100)], 'normal.jpg', { type: 'image/jpeg' }),
         new File(['x'.repeat(9 * 1024 * 1024)], 'huge-photo.jpg', { type: 'image/jpeg' }),
       ];
       validateSection(4);
-      const errorMsg = document.getElementById('error-msg');
-      expect(errorMsg.textContent).toContain('huge-photo.jpg');
+      expect(document.getElementById('anexos-modal').classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('anexos-modal-text').textContent).toContain('huge-photo.jpg');
+      expect(document.getElementById('anexos-modal-text').textContent).toContain(
+        'Remova-os para enviar'
+      );
+      expect(document.getElementById('error-msg').style.display).toBe('none');
+    });
+
+    it('bloqueia com modal específico quando o total passa de 4 MB', () => {
+      const chunk = new Uint8Array(1500 * 1024);
+      state.attachments = [
+        new File([chunk], 'a.jpg', { type: 'image/jpeg' }),
+        new File([chunk], 'b.jpg', { type: 'image/jpeg' }),
+        new File([chunk], 'c.jpg', { type: 'image/jpeg' }),
+      ];
+      const result = validateSection(4);
+      expect(result).toBe(false);
+      const modalText = document.getElementById('anexos-modal-text').textContent;
+      expect(modalText).toBe(
+        'Os anexos somam 4,4 MB e excedem o limite total de 4 MB. Remova anexos para enviar.'
+      );
+      expect(document.getElementById('error-msg').style.display).toBe('none');
     });
   });
 

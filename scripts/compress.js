@@ -4,21 +4,33 @@ import { attachmentContentType } from './attachment-types.js';
 const JPEG_QUALITIES = [0.85, 0.8, 0.75, 0.7];
 const FALLBACK_QUALITY = 0.75;
 const MAX_DIMENSION_REDUCTIONS = 10;
+// Cache por arquivo e por alvo (bytes/dimensão) para reaproveitar a compactação
+// padrão e as reduções extras de total.
 const compressionCache = new WeakMap();
 
 /**
  * Reduz uma imagem grande (redimensiona/JPEG ou PNG) e devolve um File pronto
  * para armazenamento/envio. Pequenas e não-imagens passam intactas.
  */
-export async function compressImageFile(file) {
-  if (file.size <= SKIP_SIZE || !file.type.startsWith('image/')) return file;
-  if (compressionCache.has(file)) return compressionCache.get(file);
+export async function compressImageFile(file, options = {}) {
+  if (!file || typeof file.type !== 'string' || !file.type.startsWith('image/')) return file;
+  const { maxBytes = MAX_SIZE, maxDimension = MAX_IMAGE_DIMENSION, skipSmall = true } = options;
+  if (skipSmall && file.size <= SKIP_SIZE) return file;
 
-  const promise = compressImage(file).catch(err => {
-    compressionCache.delete(file);
+  const cacheKey = `${maxBytes}:${maxDimension}:${skipSmall ? 1 : 0}`;
+  let byKey = compressionCache.get(file);
+  if (!byKey) {
+    byKey = new Map();
+    compressionCache.set(file, byKey);
+  }
+  if (byKey.has(cacheKey)) return byKey.get(cacheKey);
+
+  const promise = compressImage(file, { maxBytes, maxDimension }).catch(err => {
+    const current = compressionCache.get(file);
+    if (current?.get(cacheKey) === promise) current.delete(cacheKey);
     throw err;
   });
-  compressionCache.set(file, promise);
+  byKey.set(cacheKey, promise);
   return promise;
 }
 
@@ -46,7 +58,7 @@ export function getTotalAttachmentBytes(attachments) {
   return Math.ceil((base64Chars * 3) / 4);
 }
 
-async function compressImage(file) {
+async function compressImage(file, options) {
   let img;
   try {
     img = await loadImage(file);
@@ -62,13 +74,13 @@ async function compressImage(file) {
   if (!ctx) throw new Error(`Não foi possível processar "${file.name}".`);
 
   if (file.type === 'image/png') {
-    return compressPng(file, img, canvas, ctx);
+    return compressPng(file, img, canvas, ctx, options);
   }
-  return compressJpeg(file, img, canvas, ctx);
+  return compressJpeg(file, img, canvas, ctx, options);
 }
 
-function fitWithinMaxDimension(width, height) {
-  const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(width, height));
+function fitWithinMaxDimension(width, height, maxDimension) {
+  const scale = Math.min(1, maxDimension / Math.max(width, height));
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
@@ -106,13 +118,16 @@ function encodeCanvas(canvas, type, quality, fileName) {
 
 function makeCompressedFile(blob, file, extension) {
   const dot = file.name.lastIndexOf('.');
-  const basename = dot > -1 ? file.name.slice(0, dot) : file.name;
+  const rawBasename = dot > -1 ? file.name.slice(0, dot) : file.name;
+  const basename = rawBasename.replace(/_red$/, '');
   const type = extension === 'png' ? 'image/png' : 'image/jpeg';
-  return new File([blob], `${basename}_red.${extension}`, { type });
+  const lastModified = Number.isFinite(file.lastModified) ? file.lastModified : undefined;
+  const options = lastModified === undefined ? { type } : { type, lastModified };
+  return new File([blob], `${basename}_red.${extension}`, options);
 }
 
-async function compressJpeg(file, img, canvas, ctx) {
-  const size = fitWithinMaxDimension(img.naturalWidth, img.naturalHeight);
+async function compressJpeg(file, img, canvas, ctx, { maxBytes, maxDimension }) {
+  const size = fitWithinMaxDimension(img.naturalWidth, img.naturalHeight, maxDimension);
   let { width, height } = size;
   canvas.width = width;
   canvas.height = height;
@@ -120,7 +135,7 @@ async function compressJpeg(file, img, canvas, ctx) {
 
   for (const quality of JPEG_QUALITIES) {
     const blob = await encodeCanvas(canvas, 'image/jpeg', quality, file.name);
-    if (blob.size <= MAX_SIZE) return makeCompressedFile(blob, file, 'jpg');
+    if (blob.size <= maxBytes) return makeCompressedFile(blob, file, 'jpg');
   }
 
   for (let i = 0; i < MAX_DIMENSION_REDUCTIONS; i++) {
@@ -129,21 +144,21 @@ async function compressJpeg(file, img, canvas, ctx) {
     canvas.height = height;
     renderOnCanvas(ctx, img, width, height);
     const blob = await encodeCanvas(canvas, 'image/jpeg', FALLBACK_QUALITY, file.name);
-    if (blob.size <= MAX_SIZE) return makeCompressedFile(blob, file, 'jpg');
+    if (blob.size <= maxBytes) return makeCompressedFile(blob, file, 'jpg');
   }
 
-  throw new Error(`Não foi possível comprimir "${file.name}" para o limite de ${MAX_SIZE} bytes.`);
+  throw new Error(`Não foi possível comprimir "${file.name}" para o limite de ${maxBytes} bytes.`);
 }
 
-async function compressPng(file, img, canvas, ctx) {
-  let { width, height } = fitWithinMaxDimension(img.naturalWidth, img.naturalHeight);
+async function compressPng(file, img, canvas, ctx, { maxBytes, maxDimension }) {
+  let { width, height } = fitWithinMaxDimension(img.naturalWidth, img.naturalHeight, maxDimension);
 
   for (let attempt = 0; attempt <= MAX_DIMENSION_REDUCTIONS; attempt++) {
     canvas.width = width;
     canvas.height = height;
     renderOnCanvas(ctx, img, width, height);
     const blob = await encodeCanvas(canvas, 'image/png', undefined, file.name);
-    if (blob.size <= MAX_SIZE) return makeCompressedFile(blob, file, 'png');
+    if (blob.size <= maxBytes) return makeCompressedFile(blob, file, 'png');
     if (attempt < MAX_DIMENSION_REDUCTIONS) {
       ({ width, height } = nextSmallerSize(img, width));
     }
@@ -153,7 +168,7 @@ async function compressPng(file, img, canvas, ctx) {
   canvas.height = height;
   renderOnCanvas(ctx, img, width, height, '#ffffff');
   const jpegBlob = await encodeCanvas(canvas, 'image/jpeg', FALLBACK_QUALITY, file.name);
-  if (jpegBlob.size <= MAX_SIZE) return makeCompressedFile(jpegBlob, file, 'jpg');
+  if (jpegBlob.size <= maxBytes) return makeCompressedFile(jpegBlob, file, 'jpg');
 
-  throw new Error(`Não foi possível comprimir "${file.name}" para o limite de ${MAX_SIZE} bytes.`);
+  throw new Error(`Não foi possível comprimir "${file.name}" para o limite de ${maxBytes} bytes.`);
 }

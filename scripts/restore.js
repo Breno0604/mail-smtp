@@ -4,13 +4,14 @@ import { renderIniciais } from './iniciais.js';
 import { iniciaisFields } from './fields.js';
 import { renderRetorno, setRetornoData, handleTipoChange } from './retornos.js';
 import { renderEquipamentos } from './equipment.js';
-import { renderPreviews, updateFileCount } from './attachments.js';
+import { renderPreviews, updateFileCount, processAttachmentsInBackground } from './attachments.js';
 import { base64ToBlob, ensureSelectOption } from './utils.js';
 import { getAttachmentsByUuid } from './db.js';
 import { updateLivePreview } from './email.js';
 import { collectIniciais, collectRetorno } from './collectors.js';
 import { updateAllFilledClasses } from './filled-state.js';
 import { logClientEvent } from './telemetry.js';
+import { registerSourceSignature } from './attachment-identity.js';
 
 /**
  * Convert serialized attachments (base64) to File objects.
@@ -19,7 +20,10 @@ import { logClientEvent } from './telemetry.js';
 function filesFromAttachments(list) {
   return list.map(att => {
     const blob = base64ToBlob(att.data, att.type);
-    return new File([blob], att.name, { type: att.type });
+    const lastModified = Number.isFinite(att.lastModified) ? att.lastModified : 0;
+    const file = new File([blob], att.name, { type: att.type, lastModified });
+    if (att.source) registerSourceSignature(file, att.source);
+    return file;
   });
 }
 
@@ -157,6 +161,7 @@ export async function applyRecord(record) {
   }
 
   // ── Render Anexos ───────────────────────────────────────────────────────
+  if (state.attachments.length > 0) processAttachmentsInBackground();
   renderPreviews();
   updateFileCount();
 

@@ -62,27 +62,28 @@ app.js ← dom, state, persistence, fields, iniciais, db, restore, ui, equipment
          sticky-headers, telemetry, pending-draft, orientation, send-warmup, tecnicos
 
 send.js ← dom, state, db, ui, duplicate, compress, send-attachments, limits,
-          validation, collectors, email, persistence, utils, telemetry
+          validation, attachment-processing, collectors, email, persistence, utils, telemetry
 reset.js ← dom, state, persistence, iniciais, retornos, equipment, attachments, ui, email, collectors
-restore.js ← dom, state, iniciais, fields, retornos, equipment, attachments, utils, db,
+restore.js ← dom, state, iniciais, fields, retornos, equipment, attachments, attachment-identity, utils, db,
              email, collectors, filled-state, telemetry
 sidebar.js ← dom, state, db, utils, restore, reset, ui, persistence
 duplicate.js ← dom, state, db, utils, ui, telemetry
 send-warmup.js, pending-draft.js, sticky-headers.js, orientation.js ← (nativo)
 
-persistence.js ← state, db, utils, uuid, collectors, fields, ui, compress, telemetry, pending-draft
+persistence.js ← state, db, utils, uuid, collectors, fields, ui, compress, attachment-identity, telemetry, pending-draft
 email.js ← dom, fields, collectors, equipment-keys, utils, retorno-templates
 validation.js ← dom, state, ui, collectors, fields, utils, limits
 collectors.js ← dom, state, fields
 ui.js ← dom, limits
 compress.js ← utils, attachment-types
+attachment-processing.js ← state, compress, pdf-compress, attachment-types, attachment-identity, utils, limits
 send-attachments.js ← compress, pdf-compress, attachment-types, utils, limits
 telemetry.js ← state
 
 iniciais.js ← dom, persistence, validation, ui, fields, utils, timepicker, datepicker, styles
 retornos.js ← dom, state, persistence, validation, fields, iniciais, utils, ui, filled-state, collectors
 equipment.js ← state, persistence, styles, equipment-keys, filled-state
-attachments.js ← dom, state, persistence, ui, limits, attachment-types, pdf-render
+attachments.js ← dom, state, persistence, ui, limits, attachment-types, pdf-render, attachment-processing, attachment-identity
 tecnicos.js ← fields-data, filled-state
 pdf-compress.js ← pdf-render
 sw-update.js ← dom, telemetry
@@ -424,8 +425,9 @@ Ao mexer em `index.html`, `style.css`, `scripts/attachments.js`, `scripts/ui.js`
 - **Área de toque:** botões visualmente menores mantêm alvo de 44px via `::after` com `inset` negativo — não aumentar o círculo visual.
 - **Popover do `i`:** `#anexos-info-popover` é fixo (`position: fixed`), posicionado por `positionAnexosInfoPopover()` com margem de 8px da viewport (abre abaixo do cabeçalho; acima ou ajustado se não couber). Fecha no botão, clique fora e Esc; reposiciona em resize/scroll. `aria-expanded` acompanha o estado.
 - **Estado vazio:** `#anexos-empty` é um parágrafo curto e centralizado (12px, peso 500, `max-width: 400px`, `text-wrap: balance`), não uma caixa pontilhada. Some quando há anexo.
-- **Limite e excesso:** em 12/12 não há aviso e o clipe continua habilitado. Acima de 12 (`> ATTACHMENTS_MAX`), todos os anexos escolhidos aparecem com miniatura, `#file-count` mostra `N/12`, `#anexos-limit-warning` aparece com a quantidade a remover (`getAttachmentExcessMessage` em `limits.js`), `.file-upload-btn` fica `disabled` e `handleUploadClick()` também bloqueia. Não usar `showError` (banner do topo) para excesso. Remover até 12 limpa o aviso e reabilita o clipe.
-- **Validação:** `showAnexosModal()` (`ui.js`) abre o modal específico para excesso ou o texto padrão para mínimo, e adiciona `is-warning` em `#file-count`; `updateFileCount()` remove o destaque quando a contagem volta à faixa válida.
+- **Compactação silenciosa na escolha:** `attachments.js` enfileira `attachment-processing.js` ao adicionar/restaurar anexos; nenhum spinner, toast ou texto aparece durante o preparo. A fila compacta imagens >670 KB, reduz imagens em lote e PDFs em segundo plano quando o total passa de 4 MB (um arquivo por vez, cedendo a thread). Preview aparece na hora; a cópia pronta substitui a original silenciosamente. Envio aguarda a fila.
+- **Limites e avisos:** 2–12 válidos; até 24 anexos simultâneos (teto da interface; excedente ignorado com aviso); arquivo bruto até 30 MB; 8 MB por arquivo **após** compactação; 4 MB de soma **após** reduções. Avisos de tamanho/quantidade só aparecem em `#anexos-limit-warning` (sem banner no topo) e só depois que a fila termina; em 12/12 não há aviso e o clipe continua habilitado; acima de 12 o clipe bloqueia e todos os anexos aparecem com miniatura. Duplicados são ignorados sem mensagem.
+- **Validação:** `showAnexosModal()` (`ui.js`) abre modal específico para excesso de contagem, arquivo >8 MB ou total >4 MB (texto padrão só para mínimo) e adiciona `is-warning` em `#file-count`; `updateFileCount()` remove o destaque quando contagem e tamanhos voltam à faixa válida.
 - **Reset:** `resetAttachmentUi()` fecha o popover, limpa `fileInput` e remove `is-warning`/`is-full`; é chamado por `resetForm()`.
 - **CSS estático:** o deploy copia `tailwind.css` pronto (não roda build de CSS). Se usar uma classe utilitária do Tailwind que ainda não existe em `tailwind.css`, rode `npm run build:css` ou adicione a regra manualmente.
 - **Testes:** `tests/anexos-ui.test.js` cobre estrutura, popover, posicionamento mobile, limite, validação e reset. O HTML de `tests/helpers/dom-fixture.js` precisa refletir mudanças no `index.html`.
