@@ -14,6 +14,11 @@ Todas ficam em `.opencode/skills/<nome>/SKILL.md`:
 - **feature-development-guide**: feature nova (seção, componente, validação, store IndexedDB, event listener, API) que não se encaixa nas skills específicas.
 - **ui-text-guide**: mudar texto visível na UI (labels, placeholders, mensagens, modais, botões, títulos, estados vazios).
 - **email-composition-guide**: alterar assunto, corpo, template, placeholder, variante ou formatação do e-mail enviado.
+- **pwa-offline-release-guide**: adicionar/remover script, CSS, ícone ou arquivo público; alterar `sw.js`, cache offline, manifest, `netlify.toml`/`prepare-publish.cjs` ou preparar release.
+- **persistence-data-integrity-guide**: alterar schema/state, `db.js`, `persistence.js`, `restore.js`, `reset.js`, rascunho, quota, limpeza de registros ou snapshot/status de envio.
+- **alerting-observability-guide**: criar/alterar código de erro ou evento, telemetria, alertas, cooldowns, mensagens de alerta ou logs estruturados.
+- **ui-design-system-mobile-guide**: criar/ajustar componente visual, CSS/layout, responsividade, área de toque, popover, cabeçalho fixo, modo retrato ou classe Tailwind estática.
+- **attachments-pdf-pipeline-guide**: alterar upload/tipos aceitos, compressão de imagem/PDF, pré-visualização/lightbox, limites de anexo ou preparo de anexos para envio.
 - **pipeline-orquestrador**: atuando como orquestrador delegando tarefas independentes/paralelas para subagentes.
 - **pipeline-subagente**: executando uma task delegada pelo orquestrador (autodescoberta de contexto do projeto).
 
