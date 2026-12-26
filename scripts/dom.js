@@ -52,10 +52,15 @@ export function cacheDOM() {
   fresh.camposRetirados = document.getElementById('campos-retirados');
 
   // Anexos
+  fresh.anexosHeader = document.getElementById('anexos-header');
+  fresh.anexosInfoBtn = document.getElementById('anexos-info-btn');
+  fresh.anexosInfoPopover = document.getElementById('anexos-info-popover');
+  fresh.anexosEmpty = document.getElementById('anexos-empty');
+  fresh.anexosLimitWarning = document.getElementById('anexos-limit-warning');
   fresh.fileInput = document.getElementById('file-input');
   fresh.fileCount = document.getElementById('file-count');
   fresh.previewGrid = document.getElementById('preview-grid');
-  fresh.fileUploadArea = document.getElementById('file-upload-area');
+  fresh.fileUploadBtn = document.getElementById('file-upload-btn');
 
   // Revisão
   fresh.previewCorpo = document.getElementById('preview-corpo');

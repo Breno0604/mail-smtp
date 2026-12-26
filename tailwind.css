@@ -472,6 +472,9 @@ video {
 .flex-1 {
   flex: 1 1 0%;
 }
+.shrink-0 {
+  flex-shrink: 0;
+}
 .resize-y {
   resize: vertical;
 }
@@ -504,6 +507,9 @@ video {
 }
 .gap-3 {
   gap: 0.75rem;
+}
+.whitespace-nowrap {
+  white-space: nowrap;
 }
 .whitespace-pre-wrap {
   white-space: pre-wrap;

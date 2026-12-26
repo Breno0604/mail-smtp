@@ -50,10 +50,15 @@ describe('dom — element caching', () => {
     expect(DOM.camposRetirados).toBeInstanceOf(HTMLElement);
 
     // Anexos
+    expect(DOM.anexosHeader).toBeInstanceOf(HTMLElement);
+    expect(DOM.anexosInfoBtn).toBeInstanceOf(HTMLElement);
+    expect(DOM.anexosInfoPopover).toBeInstanceOf(HTMLElement);
+    expect(DOM.anexosEmpty).toBeInstanceOf(HTMLElement);
+    expect(DOM.anexosLimitWarning).toBeInstanceOf(HTMLElement);
     expect(DOM.fileInput).toBeInstanceOf(HTMLElement);
     expect(DOM.fileCount).toBeInstanceOf(HTMLElement);
     expect(DOM.previewGrid).toBeInstanceOf(HTMLElement);
-    expect(DOM.fileUploadArea).toBeInstanceOf(HTMLElement);
+    expect(DOM.fileUploadBtn).toBeInstanceOf(HTMLElement);
 
     // Revisão
     expect(DOM.previewCorpo).toBeInstanceOf(HTMLElement);

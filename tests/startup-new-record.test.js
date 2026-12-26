@@ -63,6 +63,12 @@ describe('abertura em novo registro', () => {
     expect(document.getElementById('os').value).toBe('');
     expect(document.getElementById('lider').value).toBe('');
 
+    // O popover do Setor 4 fica ligado aos eventos e começa fechado.
+    expect(document.getElementById('anexos-info-popover').classList.contains('hidden')).toBe(true);
+    document.getElementById('anexos-info-btn').click();
+    expect(document.getElementById('anexos-info-popover').classList.contains('hidden')).toBe(false);
+    document.getElementById('anexos-info-btn').click();
+
     await vi.waitFor(async () => {
       const records = await getAllRecords();
       expect(records.some(record => record.uuid === 'registro-antigo')).toBe(true);

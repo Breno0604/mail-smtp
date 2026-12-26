@@ -22,6 +22,7 @@ import {
   handleUploadClick,
   handleFileChange,
   closeLightbox,
+  initAnexosInfoPopover,
   renderPreviews,
 } from './attachments.js';
 import { resetForm } from './reset.js';
@@ -223,15 +224,9 @@ function initEvents() {
     updateLivePreview();
   });
 
-  DOM.fileUploadArea.addEventListener('click', handleUploadClick);
-  DOM.fileUploadArea.addEventListener('keydown', e => {
-    if (e.repeat) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      handleUploadClick();
-    }
-  });
+  DOM.fileUploadBtn.addEventListener('click', handleUploadClick);
   DOM.fileInput.addEventListener('change', handleFileChange);
+  initAnexosInfoPopover();
 
   // Fecha o teclado virtual antes do envio (o clique no botão continua normal).
   DOM.btnEnviar.addEventListener('pointerdown', () => {

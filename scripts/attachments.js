@@ -2,7 +2,7 @@ import { DOM } from './dom.js';
 import { state } from './state.js';
 import { saveState } from './persistence.js';
 import { showError } from './ui.js';
-import { ATTACHMENTS_MAX } from './limits.js';
+import { ATTACHMENTS_MIN, ATTACHMENTS_MAX } from './limits.js';
 import { isPdfFile, isSupportedAttachment } from './attachment-types.js';
 import { renderPdfThumbnail, openPdfViewer } from './pdf-render.js';
 
@@ -21,6 +21,7 @@ function revokePreviewUrls() {
 }
 
 export function handleUploadClick() {
+  if (state.attachments.length >= ATTACHMENTS_MAX) return;
   DOM.fileInput.click();
 }
 
@@ -196,7 +197,123 @@ export function renderPreviews() {
 }
 
 export function updateFileCount() {
-  DOM.fileCount.textContent = `${state.attachments.length} / ${ATTACHMENTS_MAX}`;
+  const count = state.attachments.length;
+  const atMax = count >= ATTACHMENTS_MAX;
+
+  if (DOM.fileCount) {
+    DOM.fileCount.textContent = `${count}/${ATTACHMENTS_MAX}`;
+    if (count >= ATTACHMENTS_MIN) DOM.fileCount.classList.remove('is-warning');
+    DOM.fileCount.classList.toggle('is-full', atMax);
+  }
+  if (DOM.fileUploadBtn) {
+    DOM.fileUploadBtn.disabled = atMax;
+  }
+  if (DOM.anexosEmpty) {
+    DOM.anexosEmpty.classList.toggle('hidden', count > 0);
+  }
+  if (DOM.anexosLimitWarning) {
+    DOM.anexosLimitWarning.classList.toggle('hidden', !atMax);
+  }
+}
+
+export function resetAttachmentUi() {
+  closeAnexosInfoPopover();
+  if (DOM.fileInput) DOM.fileInput.value = '';
+  if (DOM.fileCount) DOM.fileCount.classList.remove('is-warning', 'is-full');
+  updateFileCount();
+}
+
+function isAnexosInfoOpen() {
+  const popover = DOM.anexosInfoPopover;
+  return Boolean(popover && !popover.classList.contains('hidden'));
+}
+
+function positionAnexosInfoPopover() {
+  const popover = DOM.anexosInfoPopover;
+  const header = DOM.anexosHeader || DOM.secAnexos?.querySelector('.sec-head');
+  const infoBtn = DOM.anexosInfoBtn;
+  if (!popover || !header || !infoBtn) return;
+
+  const margin = 8;
+  const gap = 6;
+  const headerRect = header.getBoundingClientRect();
+  const btnRect = infoBtn.getBoundingClientRect();
+  const popRect = popover.getBoundingClientRect();
+  const popWidth = popover.offsetWidth || popRect.width;
+  const popHeight = popover.offsetHeight || popRect.height;
+  const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+  const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+
+  // Abaixo do cabeçalho evita cobrir contador/clipe; se não couber, abre acima.
+  let top = headerRect.bottom + gap;
+  if (viewportHeight && top + popHeight > viewportHeight - margin) {
+    const above = headerRect.top - popHeight - gap;
+    if (above >= margin) {
+      top = above;
+    } else if (viewportHeight) {
+      top = Math.max(margin, Math.min(top, viewportHeight - popHeight - margin));
+    }
+  }
+
+  const maxLeft = Math.max(margin, viewportWidth - popWidth - margin);
+  const left = Math.max(margin, Math.min(btnRect.left, maxLeft));
+
+  popover.style.left = `${Math.round(left)}px`;
+  popover.style.top = `${Math.round(top)}px`;
+}
+
+export function openAnexosInfoPopover() {
+  const popover = DOM.anexosInfoPopover;
+  const infoBtn = DOM.anexosInfoBtn;
+  if (!popover || !infoBtn) return;
+  popover.classList.remove('hidden');
+  infoBtn.setAttribute('aria-expanded', 'true');
+  positionAnexosInfoPopover();
+}
+
+export function closeAnexosInfoPopover({ restoreFocus = false } = {}) {
+  const popover = DOM.anexosInfoPopover;
+  const infoBtn = DOM.anexosInfoBtn;
+  if (!popover) return;
+  const wasOpen = !popover.classList.contains('hidden');
+  popover.classList.add('hidden');
+  if (infoBtn) infoBtn.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && wasOpen && infoBtn && typeof infoBtn.focus === 'function') {
+    infoBtn.focus();
+  }
+}
+
+export function toggleAnexosInfoPopover() {
+  if (isAnexosInfoOpen()) closeAnexosInfoPopover();
+  else openAnexosInfoPopover();
+}
+
+let anexosPopoverGlobalListenersBound = false;
+
+export function initAnexosInfoPopover() {
+  const infoBtn = DOM.anexosInfoBtn;
+  if (infoBtn) infoBtn.addEventListener('click', toggleAnexosInfoPopover);
+  if (anexosPopoverGlobalListenersBound) return;
+  anexosPopoverGlobalListenersBound = true;
+
+  document.addEventListener('click', event => {
+    if (!isAnexosInfoOpen()) return;
+    const target = event.target;
+    if (DOM.anexosInfoBtn?.contains(target) || DOM.anexosInfoPopover?.contains(target)) return;
+    closeAnexosInfoPopover();
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !isAnexosInfoOpen()) return;
+    event.preventDefault();
+    closeAnexosInfoPopover({ restoreFocus: true });
+  });
+
+  const reposition = () => {
+    if (isAnexosInfoOpen()) positionAnexosInfoPopover();
+  };
+  window.addEventListener('resize', reposition);
+  window.addEventListener('scroll', reposition, true);
 }
 
 export function closeLightbox() {
