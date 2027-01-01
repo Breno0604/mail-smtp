@@ -38,7 +38,9 @@ export function resetForm() {
   // Retorno starts empty (placeholder visible)
   DOM.retornoCampos.innerHTML = '';
   DOM.retornoPlaceholder.style.display = '';
+  DOM.retornoInfo.classList.add('hidden');
   DOM.retornoDesc.innerHTML = '—';
+  DOM.revisaoCampos.innerHTML = '';
 
   // Reset equipment control fields
   DOM.instaladoEquip.value = '';

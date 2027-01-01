@@ -107,6 +107,61 @@ describe('matrix review/send', () => {
     expect(DOM.previewCorpo.textContent).toContain('LEGADO');
   });
 
+  it('T04b reabrir registro já enviado com descricao antiga mantém sent e o mesmo e-mail', async () => {
+    const iniciais = {
+      lider: 'TECNICO UM',
+      parceiro: 'TECNICO DOIS',
+      municipio: 'FORTALEZA',
+      coordenadas: '-3.12345678,-38.41567890',
+      uc: '12345',
+      os: '67890',
+      notificado: 'SIM',
+      placa: 'ABC1D23',
+      data: '2026-12-01',
+      hora_inicio: '08:00',
+      hora_fim: '09:00',
+      'tipo-ordem': 'ADEQUACAO SMF',
+    };
+    const retorno = { descricao: 'Servico executado no local' };
+    const equipamentos = createDefaultEquipamentos();
+    const now = new Date().toISOString();
+    const record = {
+      uuid: 'legacy-sent-desc',
+      status: 'sent',
+      tipoOrdem: 'ADEQUACAO SMF',
+      iniciais,
+      retorno,
+      equipamentos,
+      attachments: [],
+      attachmentCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      sentData: {
+        subject: 'RETORNO',
+        sentAt: now,
+        snapshot: {
+          iniciais,
+          retorno,
+          equipamentos,
+          attachments: fingerprintAttachments([]),
+        },
+      },
+    };
+    await saveDraft(record);
+
+    await applyRecord(record);
+
+    const textarea = document.getElementById('descricao');
+    expect(textarea.closest('#revisao-campos')).toBeTruthy();
+    expect(textarea.value).toBe('Servico executado no local');
+    expect(state.retorno.descricao).toBe('Servico executado no local');
+    // Pré-visualização gerada a partir do registro reaberto = e-mail original.
+    expect(DOM.previewCorpo.textContent).toBe(composeEmail({ iniciais, retorno, equipamentos }));
+
+    await saveState();
+    expect((await getRecord('legacy-sent-desc')).status).toBe('sent');
+  });
+
   it('T30 revisão vazia mostra travessões e nenhum placeholder cru', () => {
     updateLivePreview();
 

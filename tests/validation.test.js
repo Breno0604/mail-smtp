@@ -880,6 +880,26 @@ describe('validation', () => {
       const errorSpan = errorSpanFor(textarea);
       expect(errorSpan.textContent).toContain('Campo obrigatório');
     });
+
+    it('should mark the retorno field and the Revisão descricao with their own messages', () => {
+      DOM.tipoOrdem.value = 'CORTE POR FALTA DE PAGAMENTO';
+      renderRetorno();
+      const situacao = document.getElementById('situacao_corte');
+      const textarea = document.getElementById('descricao');
+      expect(textarea.closest('#revisao-campos')).toBeTruthy();
+
+      expect(validateSection(3)).toBe(false);
+      expect(errorSpanFor(situacao).textContent).toBe('Campo obrigatório');
+      expect(errorSpanFor(textarea).textContent).toBe('Campo obrigatório');
+
+      // Com a situação preenchida, um min curto na descrição continua nela —
+      // e não apaga o erro do outro campo.
+      situacao.value = 'CLIENTE CORTADO';
+      textarea.value = 'abc';
+      expect(validateSection(3)).toBe(false);
+      expect(situacao.classList.contains('error')).toBe(false);
+      expect(errorSpanFor(textarea).textContent).toContain('no mínimo 5');
+    });
   });
 
   describe('validateSection(4) - Anexos', () => {
@@ -1171,6 +1191,24 @@ describe('validation', () => {
       expect(scrollSpy).toHaveBeenCalledTimes(1);
       expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
 
+      scrollSpy.mockRestore();
+    });
+
+    it('should focus and scroll to the descricao field in the Revisão section when only it is missing', () => {
+      fillAllRequiredFields();
+      renderRetorno();
+      setEquipmentNAO();
+      const scrollSpy = vi
+        .spyOn(HTMLElement.prototype, 'scrollIntoView')
+        .mockImplementation(() => {});
+
+      expect(validateAll()).toBe(false);
+
+      const descricao = document.getElementById('descricao');
+      expect(descricao.closest('#revisao-campos')).toBeTruthy();
+      expect(descricao.classList.contains('error')).toBe(true);
+      expect(document.activeElement).toBe(descricao);
+      expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
       scrollSpy.mockRestore();
     });
 

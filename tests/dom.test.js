@@ -37,6 +37,7 @@ describe('dom — element caching', () => {
     // Retorno
     expect(DOM.retornoDesc).toBeInstanceOf(HTMLElement);
     expect(DOM.retornoPlaceholder).toBeInstanceOf(HTMLElement);
+    expect(DOM.retornoInfo).toBeInstanceOf(HTMLElement);
     expect(DOM.retornoCampos).toBeInstanceOf(HTMLElement);
 
     // Equipamentos
@@ -61,6 +62,7 @@ describe('dom — element caching', () => {
     expect(DOM.fileUploadBtn).toBeInstanceOf(HTMLElement);
 
     // Revisão
+    expect(DOM.revisaoCampos).toBeInstanceOf(HTMLElement);
     expect(DOM.previewCorpo).toBeInstanceOf(HTMLElement);
 
     // Send

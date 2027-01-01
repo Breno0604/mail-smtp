@@ -21,7 +21,7 @@ IDs disponíveis: `alerting-observability-guide`, `attachments-pdf-pipeline-guid
 - Frontend: vanilla HTML/CSS/JS (ES6 modules), Tailwind CSS (static), no bundler
 - Backend: Netlify Functions (CommonJS) em `netlify/functions/`: `send.cjs` (envio de e-mail com nodemailer), `auth.cjs` (login/sessão por matrícula), `auth-session.cjs` (helpers de sessão), `validate-coordinates.cjs` (validação de coordenadas), `report.cjs` (relatos de alertas do cliente), `alert-background.cjs` (alertas do servidor), `history-background.cjs` (histórico no Sheets em background), `history-sheet.cjs` (monta/envia a linha ao Apps Script), `alerting.cjs` (throttle/envio de alertas) e `alert-messages.cjs` (textos dos alertas)
 - Persistence: IndexedDB (`mail-mvp` DB v3: stores `records` e `attachments`) + localStorage (UUID do registro aberto, rascunho pendente, marcas de deduplicação da telemetria e nome do técnico logado `auth_tecnico`)
-- Tests: Vitest + jsdom, 66 arquivos de teste em `tests/` (977 testes no total)
+- Tests: Vitest + jsdom, 66 arquivos de teste em `tests/` (990 testes no total)
 - Deploy: merge to `main` → Netlify auto-deploys (`npm install` runs on build)
 
 ## Dev workflow

@@ -68,6 +68,7 @@ Quando um Tipo de Ordem recebe campos específicos pela primeira vez:
 
 - **Remover** o `FIELD_DESCRICAO` (placeholder do `default`)
 - O novo array **não** deve incluir `FIELD_DESCRICAO` a menos que a planilha o liste
+- A descrição continua obrigatória em todo tipo (é exibida na seção Revisão): o campo `descricao` deve existir no array do tipo — via `FIELD_DESCRICAO` ou inline, como em `UC_CORTADA_FIELDS`. Sem ele o formulário fica sem o campo e `{descricao}` vira `(NAO PREENCHIDO)` no email
 
 ### 6. Ordenação
 
@@ -137,10 +138,10 @@ scripts/fields.js  →  scripts/retornos.js  →  scripts/collectors.js  →  st
 ```
 
 1. **`scripts/fields.js`** — Define `iniciaisFields` (com `tipo-ordem` dropdown), reexporta `retornoFieldsByTipo` e oferece `getRetornoFields(tipo)`; o mapeamento tipo → array de campos fica em `scripts/data/fields-data.js`
-2. **`scripts/retornos.js`** — `renderRetorno()` usa `getRetornoFields(tipo)` + `agruparPorLinha()` para renderizar campos; `updateConditionalFields()` gerencia visibilidade condicional
-3. **`scripts/collectors.js`** — `collectRetorno()` percorre apenas campos visíveis (`display !== 'none'`) e coleta para o state
+2. **`scripts/retornos.js`** — `renderRetorno()` usa `getRetornoFields(tipo)` + `agruparPorLinha()` para renderizar campos, separando os de `REVISAO_FIELD_NAMES` em `#revisao-campos` (seção Revisão) dos demais em `#retorno-campos`; `updateConditionalFields()` gerencia visibilidade condicional
+3. **`scripts/collectors.js`** — `collectRetorno()` percorre apenas campos visíveis (`display !== 'none'`) e coleta para o state, usando `getRetornoFieldGroups()` (grupos de `DOM.retornoCampos` + `DOM.revisaoCampos`)
 4. **`scripts/email.js`** — `composeEmail()` primeiro tenta `applyRetornoTemplate(tipo, data)`; se não houver template, faz fallback iterando `getRetornoFields(tipo)` campo a campo
-5. **`scripts/validation.js`** — Valida apenas campos visíveis (pula grupos com `display: none`)
+5. **`scripts/validation.js`** — Valida apenas campos visíveis (pula grupos com `display: none`), também via `getRetornoFieldGroups()`
 
 ### Renderização de layout (agruparPorLinha)
 
@@ -153,6 +154,8 @@ Campos com mesmo valor de `linha` são renderizados lado a lado em um container 
 ```
 
 Campos que omitem `linha` recebem fallback para sua posição no array (cada um em linha própria).
+
+A **Descrição do Serviço** (`descricao`) é a exceção: `renderRetorno()` mantém no container `#revisao-campos` (seção 5 — Revisão, acima da pré-visualização do e-mail) os campos listados em `REVISAO_FIELD_NAMES` (hoje só `descricao`), em todos os Tipos de Ordem. A seção Retorno renderiza os demais campos do tipo e, quando não sobra nenhum, mostra o aviso `#retorno-info` (`A descrição do serviço está na seção Revisão. Preencha-a somente com informações adicionais.`). `collectRetorno()` e `validateSection3()` usam `getRetornoFieldGroups()` (`collectors.js`), que lê os grupos dos dois containers. O valor continua em `state.retorno.descricao` (obrigatório, 5 a 2000 caracteres); e-mail, histórico e registros salvos não mudam.
 
 ### Sistema de condicionais (updateConditionalFields)
 
@@ -185,7 +188,7 @@ Estado atual (conferir com o código antes de usar):
 
 - **40 tipos** no dropdown `tipo-ordem` (`tipoOrdemOptions` em `fields-data.js`)
 - **44 chaves** em `retornoFieldsByTipo`: as 40 + 3 **históricas** (`DESLOCAMENTO DE SUBESTAÇÃO`, `LIGAÇÃO NOVA ISOLADA`, `LIGAÇÃO NOVA SIMULTÂNEA`), mantidas para abrir registros antigos, + `default`
-- **11 tipos** com campos próprios; **29** usam apenas `FIELD_DESCRICAO`
+- **11 tipos** com campos próprios; **29** usam apenas `FIELD_DESCRICAO` (nesses 29 a seção Retorno mostra só o aviso da descrição, que fica na seção Revisão)
 - **43 templates** em `retornoTemplates` (32 são o template mínimo de descrição)
 - **Nenhum** campo usa `condicional.negado` hoje
 

@@ -4,6 +4,7 @@ import { renderRetorno, setRetornoData, handleTipoChange } from '../scripts/reto
 import { DOM } from '../scripts/dom.js';
 import { state } from '../scripts/state.js';
 import { collectRetorno } from '../scripts/collectors.js';
+import { composeEmail } from '../scripts/email.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 
 describe('retornos', () => {
@@ -42,8 +43,10 @@ describe('retornos', () => {
     it('should clear existing content before rendering', () => {
       DOM.tipoOrdem.value = 'ADEQUACAO SMF';
       DOM.retornoCampos.innerHTML = '<div>old content</div>';
+      DOM.revisaoCampos.innerHTML = '<div>old revisao</div>';
       renderRetorno();
-      expect(DOM.retornoCampos.children.length).toBe(1); // just the new field
+      expect(DOM.retornoCampos.children.length).toBe(0);
+      expect(DOM.revisaoCampos.children.length).toBe(1); // just the new field
     });
 
     it('should update retorno-desc with the current tipo label', () => {
@@ -281,10 +284,8 @@ describe('retornos', () => {
         DOM.tipoOrdem.value = 'DESLIG.PROG.MANUTENÇÃO';
         renderRetorno();
         const grupos = DOM.retornoCampos.querySelectorAll('[data-field-nome]');
-        expect(Array.from(grupos).map(group => group.dataset.fieldNome)).toEqual([
-          'desligamento',
-          'descricao',
-        ]);
+        expect(Array.from(grupos).map(group => group.dataset.fieldNome)).toEqual(['desligamento']);
+        expect(document.getElementById('descricao').closest('#revisao-campos')).toBeTruthy();
         expect(document.getElementById('acesso_desligamento')).toBeNull();
       });
 
@@ -464,7 +465,11 @@ describe('retornos', () => {
       DOM.tipoOrdem.value = 'CORTE DE UC POR DEF TECNICO';
       renderRetorno();
       const grupos = DOM.retornoCampos.querySelectorAll('[data-field-nome]');
-      expect(Array.from(grupos).map(group => group.dataset.fieldNome)).toEqual(['descricao']);
+      expect(grupos.length).toBe(0);
+      const revisaoGrupos = DOM.revisaoCampos.querySelectorAll('[data-field-nome]');
+      expect(Array.from(revisaoGrupos).map(group => group.dataset.fieldNome)).toEqual([
+        'descricao',
+      ]);
       expect(document.getElementById('corte_por_defeito_tecnico')).toBeNull();
       expect(document.getElementById('motivo_cancelamento_corte_por_defeito_tecnico')).toBeNull();
       expect(document.getElementById('descreva_problema_corte_por_defeito_tecnico')).toBeNull();
@@ -476,6 +481,150 @@ describe('retornos', () => {
       document.getElementById('descricao').value = 'Corte executado pela equipe';
       const data = collectRetorno();
       expect(data).toEqual({ descricao: 'Corte executado pela equipe' });
+    });
+  });
+
+  describe('descrição na seção Revisão', () => {
+    const RETORNO_INFO_TEXT =
+      'A descrição do serviço está na seção Revisão. Preencha-a somente com informações adicionais.';
+
+    it('should render descricao inside #revisao-campos for a tipo with other fields', () => {
+      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
+      renderRetorno();
+      const textarea = document.getElementById('descricao');
+      expect(textarea.closest('#revisao-campos')).toBe(DOM.revisaoCampos);
+      expect(textarea.closest('[data-field-nome="descricao"]').parentElement.parentElement).toBe(
+        DOM.revisaoCampos
+      );
+      expect(DOM.retornoCampos.querySelector('[data-field-nome="descricao"]')).toBeNull();
+      expect(DOM.retornoInfo.classList.contains('hidden')).toBe(true);
+    });
+
+    it('should collect descricao from the Revisão field along with the other fields', () => {
+      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
+      renderRetorno();
+      document.getElementById('situacao-cliente').value = 'CORTADO';
+      document.getElementById('descricao').value = 'Corte efetuado';
+      const data = collectRetorno();
+      expect(data['situacao-cliente']).toBe('CORTADO');
+      expect(data.descricao).toBe('Corte efetuado');
+    });
+
+    it('should show the info text when the retorno has only descricao', () => {
+      DOM.tipoOrdem.value = 'ADEQUACAO SMF';
+      renderRetorno();
+      expect(DOM.retornoInfo.classList.contains('hidden')).toBe(false);
+      expect(DOM.retornoInfo.textContent.replace(/\s+/g, ' ').trim()).toBe(RETORNO_INFO_TEXT);
+      expect(DOM.retornoCampos.children.length).toBe(0);
+    });
+
+    it('should show the info text for historical tipos with only descricao', () => {
+      const opt = document.createElement('option');
+      opt.value = 'DESLOCAMENTO DE SUBESTAÇÃO';
+      opt.textContent = 'DESLOCAMENTO DE SUBESTAÇÃO';
+      DOM.tipoOrdem.appendChild(opt);
+      DOM.tipoOrdem.value = 'DESLOCAMENTO DE SUBESTAÇÃO';
+      renderRetorno();
+      expect(DOM.retornoInfo.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('descricao').closest('#revisao-campos')).toBeTruthy();
+      expect(DOM.retornoCampos.querySelector('[data-field-nome="descricao"]')).toBeNull();
+      expect(DOM.retornoCampos.children.length).toBe(0);
+    });
+
+    it('should use the default descricao in Revisão (with the info text) for an unknown tipo', () => {
+      const opt = document.createElement('option');
+      opt.value = 'TIPO LEGADO DESCONHECIDO';
+      opt.textContent = 'TIPO LEGADO DESCONHECIDO';
+      DOM.tipoOrdem.appendChild(opt);
+      DOM.tipoOrdem.value = 'TIPO LEGADO DESCONHECIDO';
+      renderRetorno();
+      expect(document.getElementById('descricao').closest('#revisao-campos')).toBe(
+        DOM.revisaoCampos
+      );
+      expect(DOM.retornoCampos.querySelector('[data-field-nome="descricao"]')).toBeNull();
+      expect(DOM.retornoInfo.classList.contains('hidden')).toBe(false);
+    });
+
+    it('should keep descricao when switching to a tipo with the same schema', () => {
+      state.iniciaisValido = false;
+      state.lastTipoOrdem = 'INSPECAO UC CORTADA I15';
+      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
+      renderRetorno();
+      document.getElementById('situacao-cliente').value = 'CORTADO';
+      document.getElementById('descricao').value = 'Corte efetuado';
+      collectRetorno();
+
+      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I30';
+      handleTipoChange();
+
+      expect(state.retorno.descricao).toBe('Corte efetuado');
+      expect(document.getElementById('descricao').value).toBe('Corte efetuado');
+      expect(document.getElementById('descricao').closest('#revisao-campos')).toBe(
+        DOM.revisaoCampos
+      );
+    });
+
+    it('should clear descricao and warn when switching to a tipo with a different schema', () => {
+      state.iniciaisValido = false;
+      state.lastTipoOrdem = 'INSPECAO UC CORTADA I15';
+      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
+      renderRetorno();
+      document.getElementById('situacao-cliente').value = 'CORTADO';
+      document.getElementById('descricao').value = 'Corte efetuado';
+      collectRetorno();
+
+      DOM.tipoOrdem.value = 'ADEQUACAO SMF';
+      handleTipoChange();
+
+      expect(document.getElementById('descricao').value).toBe('');
+      expect(state.retorno.descricao).toBeUndefined();
+      expect(DOM.toast.textContent).toContain('retorno anterior foi limpo');
+
+      // Troca rápida de volta: continua vazia, sem ressuscitar o texto anterior.
+      DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I30';
+      handleTipoChange();
+      expect(document.getElementById('descricao').value).toBe('');
+      expect(state.retorno.descricao).toBeUndefined();
+    });
+
+    it('should keep a hidden (display:none) group value out of the collected data and the email', () => {
+      DOM.tipoOrdem.value = 'TELEMEDIÇÃO MANUTENÇÃO';
+      renderRetorno();
+      const executado = document.getElementById('executado_telemedicao');
+      executado.value = 'SIM';
+      executado.dispatchEvent(new Event('change'));
+      // Valor obsoleto num grupo oculto: não pode vazar para coleta/e-mail.
+      document.getElementById('motivo_cancelamento_telemedicao').value = 'SEM ACESSO';
+      document.getElementById('atentende_com').value = 'Carlos';
+      document.getElementById('realizado_telemedicao').value = 'Troca realizada';
+      document.getElementById('descricao').value = 'Modem trocado';
+
+      const data = collectRetorno();
+      expect(data.motivo_cancelamento_telemedicao).toBeUndefined();
+
+      const body = composeEmail({
+        iniciais: { 'tipo-ordem': 'TELEMEDIÇÃO MANUTENÇÃO' },
+        retorno: data,
+        equipamentos: {
+          instaladoEquip: 'NAO',
+          retiradoEquip: 'NAO',
+          instalados: {},
+          retirados: {},
+        },
+      });
+      expect(body).not.toContain('SEM ACESSO');
+      expect(body).toContain('MODEM TROCADO');
+    });
+
+    it('should hide the info text and clear both containers when no tipo is selected', () => {
+      DOM.tipoOrdem.value = 'ADEQUACAO SMF';
+      renderRetorno();
+      DOM.tipoOrdem.value = '';
+      renderRetorno();
+      expect(DOM.retornoInfo.classList.contains('hidden')).toBe(true);
+      expect(DOM.retornoCampos.children.length).toBe(0);
+      expect(DOM.revisaoCampos.children.length).toBe(0);
+      expect(DOM.retornoPlaceholder.style.display).toBe('');
     });
   });
 });

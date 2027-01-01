@@ -19,10 +19,10 @@ Antes de tocar código, responda **2 perguntas** consultando o código (`scripts
 
 ### Pergunta 1: O tipo tem campos de retorno customizados na planilha?
 
-| Resposta                          | Impacto                                         |
-| --------------------------------- | ----------------------------------------------- |
-| **Sim** define campos específicos | Cria array customizado em `retornoFieldsByTipo` |
-| **Não** só descrição              | Usa `FIELD_DESCRICAO`                           |
+| Resposta                          | Impacto                                              |
+| --------------------------------- | ---------------------------------------------------- |
+| **Sim** define campos específicos | Cria array customizado em `retornoFieldsByTipo`      |
+| **Não** só descrição              | Usa `FIELD_DESCRICAO` (exibido na seção 5 — Revisão) |
 
 **Regra:** se nem o código nem a planilha listam campos para o tipo, assumir `FIELD_DESCRICAO`.
 
@@ -76,6 +76,8 @@ Adicionar entrada apontando para `FIELD_DESCRICAO`:
 "NOME DO TIPO": [FIELD_DESCRICAO],
 ```
 
+Na tela, a Descrição do Serviço fica na seção 5 (Revisão) e a seção Retorno mostra o aviso `A descrição do serviço está na seção Revisão. Preencha-a somente com informações adicionais.` — `renderRetorno()` já cuida disso; nada a implementar.
+
 ### Cenário B: Campos customizados
 
 Criar array de campos:
@@ -96,6 +98,7 @@ Regras de estrutura do campo:
 - `opcoes` como array de strings (para SELECT)
 - Campo pai antes do filho no array (cascata)
 - Não incluir "Selecione" manualmente (sistema adiciona)
+- A `descricao` (`Descrição do Serviço`, textarea) é exibida na seção 5 (Revisão) em todos os tipos, nunca em Retorno — o array precisa incluí-la (`FIELD_DESCRICAO` no Cenário A ou `{ nome: 'descricao', label: 'Descrição do Serviço', tipo: 'textarea' }` inline)
 
 **Campos condicionais:**
 

@@ -72,12 +72,12 @@ Labels são os nomes visíveis dos campos do formulário. Dependendo da seção,
 - Líder e Parceiro buscam as opções em `getTecnicos()` (`scripts/tecnicos.js`), que usa `/api/tecnicos` + cache local com fallback em `nomesTecnicos`
 - Estes labels **não** são usados como placeholder: `iniciais.js` usa o mapa `FIELD_PLACEHOLDERS` (data, hora, UC, OS) e `' '` nos demais campos; o label aparece flutuante
 
-### Labels da seção Retorno
+### Labels da seção Retorno e da Descrição do Serviço
 
 **Arquivo:** `scripts/data/fields-data.js` — busca por `export const FIELD_DESCRICAO = {` e `export const retornoFieldsByTipo = {`
 
 ```js
-// FIELD_DESCRICAO (usado por 32 tipos)
+// FIELD_DESCRICAO (usado por 32 tipos) — exibido na seção 5 (Revisão), não em Retorno
 export const FIELD_DESCRICAO = {
   nome: 'descricao',
   label: 'Descrição do Serviço',
@@ -94,6 +94,7 @@ export const FIELD_DESCRICAO = {
 - **Nunca** editar labels em `retornos.js` — ele só renderiza, não define
 - Se um label aparece em múltiplos Tipos de Ordem, verificar se é constante compartilhada (editar 1x) ou duplicado inline (editar em cada)
 - Mudar label de retorno pode exigir atualizar placeholder no template de email em `retorno-templates.js`
+- **A Descrição do Serviço (`descricao`) fica na seção 5 (Revisão)**, no container `#revisao-campos` (`index.html`), acima da pré-visualização do e-mail, em todos os Tipos de Ordem — nunca na seção Retorno; o label continua em `FIELD_DESCRICAO` e o valor em `state.retorno.descricao`
 
 ### Labels de equipamentos
 
@@ -517,19 +518,21 @@ export const TELEMEDICAO_TEMPLATE = [
 
 ### Estados vazios
 
-| Texto                                                                  | Busca por                                                     |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `Nenhum registro encontrado.`                                          | `'Nenhum registro encontrado'` em `renderSidebar()`           |
-| `` `Nenhum registro encontrado para "${filterTerm}".` ``               | `'Nenhum registro encontrado para'`                           |
-| `(rascunho vazio)`                                                     | `'rascunho vazio'`                                            |
-| `Selecione o Tipo de Ordem na seção "Início"...`                       | `'Selecione o Tipo de Ordem'`                                 |
-| `Nenhum anexo adicionado. Use o clipe para adicionar imagens ou PDFs.` | `'Nenhum anexo adicionado'` em `index.html` (`#anexos-empty`) |
-| `—` (em dash)                                                          | `DOM.retornoDesc.innerHTML = '—'` em `reset.js`               |
+| Texto                                                                                          | Busca por                                                                          |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `Nenhum registro encontrado.`                                                                  | `'Nenhum registro encontrado'` em `renderSidebar()`                                |
+| `` `Nenhum registro encontrado para "${filterTerm}".` ``                                       | `'Nenhum registro encontrado para'`                                                |
+| `(rascunho vazio)`                                                                             | `'rascunho vazio'`                                                                 |
+| `Selecione o Tipo de Ordem na seção "Início"...`                                               | `'Selecione o Tipo de Ordem'`                                                      |
+| `A descrição do serviço está na seção Revisão. Preencha-a somente com informações adicionais.` | `'A descrição do serviço está na seção Revisão'` em `index.html` (`#retorno-info`) |
+| `Nenhum anexo adicionado. Use o clipe para adicionar imagens ou PDFs.`                         | `'Nenhum anexo adicionado'` em `index.html` (`#anexos-empty`)                      |
+| `—` (em dash)                                                                                  | `DOM.retornoDesc.innerHTML = '—'` em `reset.js`                                    |
 
 **Regras:**
 
 - `(rascunho vazio)`: fallback para registros sem UC+OS no sidebar
 - Mensagem de retorno prompt — busca por `'Selecione o Tipo de Ordem'` em `index.html` — aparece quando nenhum Tipo de Ordem está selecionado
+- Aviso da descrição na seção Retorno — `#retorno-info` em `index.html` — `renderRetorno()` (`retornos.js`) exibe quando o tipo não tem campos próprios de retorno (só a descrição), que é preenchida na seção 5 (Revisão); tipos com campos próprios continuam exibindo os campos
 
 ### Setor 4 (Anexos)
 
@@ -584,3 +587,4 @@ Não existe texto de progresso/compactação: a compactação na escolha é sile
 - ❌ Mudar nome em `tipoOrdemOptions` sem atualizar chaves em `retornoFieldsByTipo` e `retornoTemplates`
 - ❌ Quebrar template literals removendo `${var}` ou `{campo}`
 - ❌ Assumir que o label vira placeholder automaticamente — Iniciais usa `FIELD_PLACEHOLDERS`/espaço e Retorno usa label flutuante; o placeholder não é o label
+- ❌ Procurar o campo `descricao` na seção Retorno — ele é exibido na seção 5 (Revisão)
