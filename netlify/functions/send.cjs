@@ -29,12 +29,13 @@ async function reportFailure({
 // confirmado em erro nem atrasar a resposta ao usuário.
 async function dispatchHistoryRow({ iniciais, review, requestId }) {
   const baseUrl = process.env.URL;
-  if (!baseUrl) {
+  const alertKey = process.env.ALERT_KEY || '';
+  if (!baseUrl || !alertKey) {
     log('warn', {
       code: 'HISTORY_SHEET_FAILED',
       requestId,
       reason: 'missing_config',
-      field: 'URL',
+      field: !baseUrl ? 'URL' : 'ALERT_KEY',
     });
     return false;
   }
@@ -53,7 +54,7 @@ async function dispatchHistoryRow({ iniciais, review, requestId }) {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-alert-key': process.env.ALERT_KEY || process.env.SMTP_PASS || '',
+          'x-alert-key': alertKey,
         },
         body: JSON.stringify({ iniciais, review, requestId }),
       }),
@@ -284,7 +285,7 @@ exports.handler = async event => {
         // ── Segurança: sanitiza nome do arquivo ─────────────────
         att.filename = att.filename.replace(/[^a-zA-Z0-9._-]/g, '_');
 
-        const size = Buffer.from(att.content, 'base64').length;
+        const size = Buffer.byteLength(att.content, 'base64');
         if (size > 8 * 1024 * 1024) {
           const message = 'Um anexo excede o limite de 8 MB.';
           await reportFailure({

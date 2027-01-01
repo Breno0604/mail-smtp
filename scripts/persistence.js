@@ -30,7 +30,7 @@ function sortKeysDeep(value) {
   return value;
 }
 
-function comparableJson(value) {
+export function comparableJson(value) {
   return JSON.stringify(sortKeysDeep(value));
 }
 

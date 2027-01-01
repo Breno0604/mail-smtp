@@ -10,7 +10,7 @@ import { validateAll, validateCoordinates } from './validation.js';
 import { waitForAttachmentProcessing } from './attachment-processing.js';
 import { collectAllData } from './collectors.js';
 import { composeEmail } from './email.js';
-import { saveState, enqueuePersistence } from './persistence.js';
+import { saveState, enqueuePersistence, comparableJson } from './persistence.js';
 import { fingerprintAttachments } from './utils.js';
 import { logClientEvent } from './telemetry.js';
 import { expireSession } from './auth.js';
@@ -135,6 +135,7 @@ export async function sendEmail() {
       }
     }
 
+    const sentUuid = state.currentUUID;
     let res;
     try {
       res = await fetch('/api/send', {
@@ -192,13 +193,16 @@ export async function sendEmail() {
 
     if (res.ok && data.success) {
       showSendModal('Email enviado com sucesso!', { offerNew: true });
-      if (state.currentUUID) {
-        for (const { original, optimized } of prepared.replacements) {
-          const index = state.attachments.indexOf(original);
-          if (index !== -1) state.attachments[index] = optimized;
+      if (sentUuid) {
+        const isSameRecord = state.currentUUID === sentUuid;
+        if (isSameRecord) {
+          for (const { original, optimized } of prepared.replacements) {
+            const index = state.attachments.indexOf(original);
+            if (index !== -1) state.attachments[index] = optimized;
+          }
         }
         let currentFingerprint = '';
-        if (state.attachments.length > 0) {
+        if (isSameRecord && state.attachments.length > 0) {
           try {
             currentFingerprint = fingerprintAttachments(
               await compressAttachments(state.attachments)
@@ -207,29 +211,33 @@ export async function sendEmail() {
             currentFingerprint = null;
           }
         }
-        const currentJson = JSON.stringify({
-          iniciais: state.iniciais,
-          retorno: state.retorno,
-          equipamentos: state.equipamentos,
-          attachments: currentFingerprint,
-        });
+        const stillSameRecord = state.currentUUID === sentUuid;
         const finalStatus =
-          currentFingerprint !== null && currentJson === JSON.stringify(sentSnapshot)
+          stillSameRecord &&
+          currentFingerprint !== null &&
+          comparableJson({
+            iniciais: state.iniciais,
+            retorno: state.retorno,
+            equipamentos: state.equipamentos,
+            attachments: currentFingerprint,
+          }) === comparableJson(sentSnapshot)
             ? 'sent'
-            : 'changed';
+            : stillSameRecord
+              ? 'changed'
+              : 'sent';
         try {
           const updated = await enqueuePersistence(() =>
             updateRecordStatus(
-              state.currentUUID,
+              sentUuid,
               { subject, sentAt: new Date().toISOString(), snapshot: sentSnapshot },
               finalStatus
             )
           );
-          if (updated) {
+          if (updated && state.currentUUID === sentUuid) {
             state.status = updated.status;
             state._lastSeenUpdatedAt = updated.updatedAt;
           }
-          if (prepared.replacements.length > 0) {
+          if (prepared.replacements.length > 0 && state.currentUUID === sentUuid) {
             await saveState();
           }
         } catch (err) {

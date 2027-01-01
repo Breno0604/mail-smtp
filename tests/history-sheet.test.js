@@ -107,6 +107,27 @@ describe('netlify/functions/history-sheet.cjs', () => {
     expect(row[12]).toBe('UC: 12345 RETORNO FINAL FIM');
   });
 
+  it('neutraliza formula injection sem alterar coordenadas negativas nem "-"', () => {
+    const row = buildHistoryRow(
+      {
+        lider: '=CMD|calc!A0',
+        parceiro: '+1+1',
+        municipio: '@SUM(A1:A2)',
+        coordenadas: '-3.12345678,-38.41567890',
+        os: '-SUM(A1:A2)',
+      },
+      '=HYPERLINK("https://evil.example","clique")'
+    );
+
+    expect(row[0]).toBe("'=CMD|calc!A0");
+    expect(row[1]).toBe("'+1+1");
+    expect(row[2]).toBe("'@SUM(A1:A2)");
+    expect(row[3]).toBe('-3.12345678,-38.41567890');
+    expect(row[4]).toBe('-');
+    expect(row[5]).toBe("'-SUM(A1:A2)");
+    expect(row[12]).toBe('\'=HYPERLINK("https://evil.example","clique")');
+  });
+
   it('trata campos ausentes e revisão vazia como "-"', () => {
     const row = buildHistoryRow({}, '  \n ');
     expect(row).toEqual(Array(13).fill('-'));

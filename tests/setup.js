@@ -41,6 +41,11 @@ class MockImage {
 }
 globalThis.Image = MockImage;
 
+// Define segredo padrão apenas no ambiente de testes (produção exige SESSION_SECRET real)
+if (!process.env.SESSION_SECRET) {
+  process.env.SESSION_SECRET = 'test-session-secret';
+}
+
 // Clear localStorage before each test
 beforeEach(() => {
   localStorage.clear();

@@ -17,7 +17,7 @@ exports.handler = async event => {
   try {
     if (event.httpMethod !== 'POST') return { statusCode: 405, body: '' };
 
-    const expected = process.env.SMTP_PASS || '';
+    const expected = process.env.ALERT_KEY || '';
     const provided = headerOf(event, 'x-alert-key');
     if (!expected || !safeEqual(provided, expected)) {
       log('warn', { code: 'ALERT_UNAUTHORIZED' });

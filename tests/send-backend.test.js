@@ -117,6 +117,7 @@ describe('netlify/functions/send.cjs', () => {
     const previousFrom = process.env.SMTP_FROM;
     process.env.SMTP_FROM = '';
     process.env.URL = 'https://example.com';
+    process.env.ALERT_KEY = 'alert-key-test';
     const fetchSpy = vi.fn().mockResolvedValue({});
     vi.stubGlobal('fetch', fetchSpy);
     try {
@@ -142,12 +143,14 @@ describe('netlify/functions/send.cjs', () => {
     } finally {
       process.env.SMTP_FROM = previousFrom;
       delete process.env.URL;
+      delete process.env.ALERT_KEY;
       vi.unstubAllGlobals();
     }
   });
 
   it('envia UC, OS, data e mensagem no alerta de coordenadas rejeitadas', async () => {
     process.env.URL = 'https://example.com';
+    process.env.ALERT_KEY = 'alert-key-test';
     const fetchSpy = vi.fn().mockResolvedValue({});
     vi.stubGlobal('fetch', fetchSpy);
     try {
@@ -171,6 +174,7 @@ describe('netlify/functions/send.cjs', () => {
       });
     } finally {
       delete process.env.URL;
+      delete process.env.ALERT_KEY;
       vi.unstubAllGlobals();
     }
   });

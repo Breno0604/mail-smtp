@@ -77,10 +77,14 @@ vi.mock('../scripts/send-attachments.js', () => ({
   prepareSendAttachments: prepareSendAttachmentsMock,
 }));
 
-vi.mock('../scripts/persistence.js', () => ({
-  saveState: saveStateMock,
-  enqueuePersistence: enqueuePersistenceMock,
-}));
+vi.mock('../scripts/persistence.js', async importOriginal => {
+  const actual = await importOriginal();
+  return {
+    saveState: saveStateMock,
+    enqueuePersistence: enqueuePersistenceMock,
+    comparableJson: actual.comparableJson,
+  };
+});
 
 vi.mock('../scripts/ui.js', () => ({
   showSendModal: showSendModalMock,

@@ -25,6 +25,7 @@ beforeEach(() => {
   process.env.SMTP_FROM = 'from@example.com';
   process.env.email_admin = 'admin@example.com';
   delete process.env.URL;
+  process.env.ALERT_KEY = 'alert-secret';
   process.env.SMTP_PASS = 'secret-pass';
 });
 
@@ -34,6 +35,7 @@ afterEach(() => {
   delete process.env.EMAIL_ADMIN;
   delete process.env.URL;
   delete process.env.SMTP_FROM;
+  delete process.env.ALERT_KEY;
   delete process.env.SMTP_PASS;
 });
 
@@ -438,8 +440,18 @@ describe('notifyServerError', () => {
     const [url, options] = fetchFn.mock.calls[0];
     expect(url).toBe('https://example.com/.netlify/functions/alert-background');
     expect(options.method).toBe('POST');
-    expect(options.headers['x-alert-key']).toBe('secret-pass');
+    expect(options.headers['x-alert-key']).toBe('alert-secret');
     expect(JSON.parse(options.body).code).toBe('CONFIG');
+  });
+
+  it('returns false without fetch when ALERT_KEY is missing (no SMTP_PASS fallback)', async () => {
+    process.env.URL = 'https://example.com/';
+    delete process.env.ALERT_KEY;
+    const fetchFn = vi.fn().mockResolvedValue({});
+    await expect(
+      notifyServerError({ code: 'CONFIG', requestId: 'r1' }, { fetch: fetchFn })
+    ).resolves.toBe(false);
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it('returns false without fetch for log-only SEND_SLOW', async () => {
