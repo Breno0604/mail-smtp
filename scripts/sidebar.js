@@ -116,7 +116,9 @@ export async function renderSidebar(filterTerm = '') {
     return;
   }
 
-  records.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  records.sort(
+    (a, b) => (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0)
+  );
 
   if (filterTerm) {
     const term = filterTerm.toString().toLowerCase();

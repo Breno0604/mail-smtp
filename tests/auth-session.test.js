@@ -80,6 +80,19 @@ describe('auth-session — token e cookie', () => {
   const contas = parseLoginConfig('Ana=001234\nBruno=654321');
   const ana = contas[0];
 
+  it('recusa criar ou verificar token quando SESSION_SECRET está ausente', () => {
+    const previous = process.env.SESSION_SECRET;
+    const validToken = createSessionToken(ana);
+    delete process.env.SESSION_SECRET;
+    try {
+      expect(() => createSessionToken(ana)).toThrow(/SESSION_SECRET/);
+      expect(verifySessionToken(validToken, contas)).toBeNull();
+    } finally {
+      if (previous === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = previous;
+    }
+  });
+
   it('cria token verificável e rejeita payload ou assinatura adulterados', () => {
     const now = 1_800_000_000_000;
     const token = createSessionToken(ana, now);

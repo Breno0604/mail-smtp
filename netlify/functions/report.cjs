@@ -30,6 +30,30 @@ const CLIENT_CODES = new Set([
 ]);
 
 const throttle = createThrottle();
+const REPORT_WINDOW_MS = 60 * 1000;
+const REPORT_MAX_PER_IP = 10;
+const ipHits = new Map();
+
+function clientIp(event) {
+  const headers = event?.headers || {};
+  for (const key of ['x-nf-client-connection-ip', 'client-ip', 'x-forwarded-for']) {
+    const match = Object.keys(headers).find(h => h.toLowerCase() === key);
+    if (match && headers[match]) return String(headers[match]).split(',')[0].trim();
+  }
+  return 'local';
+}
+
+function allowIp(ip, now = Date.now()) {
+  const entry = ipHits.get(ip);
+  if (!entry || now - entry.start >= REPORT_WINDOW_MS) {
+    if (ipHits.size > 2000) ipHits.delete(ipHits.keys().next().value);
+    ipHits.set(ip, { start: now, count: 1 });
+    return true;
+  }
+  if (entry.count >= REPORT_MAX_PER_IP) return false;
+  entry.count += 1;
+  return true;
+}
 
 exports.handler = async event => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: '' };
@@ -60,6 +84,8 @@ exports.handler = async event => {
       log('info', { code: 'ALERT_EMAIL_SUPPRESSED', alertCode: code, reason: 'log_only' });
       return { statusCode: 204, body: '' };
     }
+
+    if (!allowIp(clientIp(event))) return { statusCode: 204, body: '' };
 
     if (!throttle.allow(code, details)) return { statusCode: 204, body: '' };
 

@@ -1,13 +1,12 @@
 // Sessão de login por matrícula (técnicos) e identificação do acesso admin.
 // Funções puras para facilitar testes e reaproveitamento (ex.: migração Cloudflare).
 const crypto = require('node:crypto');
-const { headerOf } = require('./alerting.cjs');
+const { headerOf, log } = require('./alerting.cjs');
 
 const LOGIN_COOKIE = 'mail_sessao';
 const SESSION_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 const MATRICULA_RE = /^\d{4,6}$/;
 const SESSION_VERSION = 'v1';
-const SESSION_KEY_PURPOSE = 'mail-mvp-session-v1';
 
 function digest(value) {
   return crypto.createHash('sha256').update(String(value ?? ''), 'utf8').digest();
@@ -54,8 +53,17 @@ function findAccountByMatricula(accounts, matricula) {
   return found;
 }
 
+function getSessionSecret() {
+  const secret = process.env.SESSION_SECRET;
+  return typeof secret === 'string' && secret.trim() ? secret : '';
+}
+
 function signPayload(payloadPart, matricula) {
-  const secret = process.env.SESSION_SECRET || SESSION_KEY_PURPOSE;
+  const secret = getSessionSecret();
+  if (!secret) {
+    log('error', { code: 'SESSION_SECRET_MISSING' });
+    throw new Error('SESSION_SECRET não configurado.');
+  }
   const key = crypto
     .createHmac('sha256', secret)
     .update(String(matricula))
@@ -88,6 +96,10 @@ function verifySessionToken(token, accounts, now = Date.now()) {
 
   const account = (accounts || []).find(item => item.nome === payload.n);
   if (!account) return null;
+  if (!getSessionSecret()) {
+    log('error', { code: 'SESSION_SECRET_MISSING' });
+    return null;
+  }
   const expected = signPayload(payloadPart, account.matricula);
   return safeEqualText(expected, signature) ? account : null;
 }

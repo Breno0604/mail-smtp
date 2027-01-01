@@ -170,13 +170,9 @@ describe('netlify/functions/history-background.cjs', () => {
     expectNoSecretsInLogs();
   });
 
-  it('accepts SMTP_PASS as fallback key when ALERT_KEY is not configured', async () => {
+  it('returns 401 when ALERT_KEY is missing (does not fall back to SMTP_PASS)', async () => {
     delete process.env.ALERT_KEY;
-    const fetchSpy = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: () => Promise.resolve('ok'),
-    });
+    const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
     const res = await handler(
@@ -186,8 +182,8 @@ describe('netlify/functions/history-background.cjs', () => {
       )
     );
 
-    expect(res.statusCode).toBe(202);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(res.statusCode).toBe(401);
+    expect(fetchSpy).not.toHaveBeenCalled();
     expectNoSecretsInLogs();
   });
 

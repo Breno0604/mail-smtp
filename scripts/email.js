@@ -130,7 +130,9 @@ export function composeEmail(data, { onlyFilled = false } = {}) {
       .filter(
         key => data.equipamentos.instalados[key] && data.equipamentos.instalados[key].trim() !== ''
       )
-      .map(key => `${EQUIP_LABELS[key]}: ${normalizeText(data.equipamentos.instalados[key])}`);
+      .map(
+        key => `${EQUIP_LABELS[key] || key}: ${normalizeText(data.equipamentos.instalados[key])}`
+      );
 
     if (installedItems.length > 0) {
       body += '\nEQUIPAMENTOS INSTALADOS:';
@@ -143,7 +145,9 @@ export function composeEmail(data, { onlyFilled = false } = {}) {
       .filter(
         key => data.equipamentos.retirados[key] && data.equipamentos.retirados[key].trim() !== ''
       )
-      .map(key => `${EQUIP_LABELS[key]}: ${normalizeText(data.equipamentos.retirados[key])}`);
+      .map(
+        key => `${EQUIP_LABELS[key] || key}: ${normalizeText(data.equipamentos.retirados[key])}`
+      );
 
     if (removedItems.length > 0) {
       body += '\n\nEQUIPAMENTOS RETIRADOS:';

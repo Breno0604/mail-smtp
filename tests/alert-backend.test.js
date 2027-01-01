@@ -9,7 +9,8 @@ let logSpy;
 beforeEach(() => {
   logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
   delete process.env.EMAIL_ADMIN;
-  process.env.SMTP_PASS = 'secret-key';
+  process.env.ALERT_KEY = 'secret-key';
+  process.env.SMTP_PASS = 'smtp-pass-should-not-match';
   process.env.SMTP_FROM = 'from@example.com';
   process.env.email_admin = '';
   delete process.env.URL;
@@ -34,6 +35,23 @@ describe('netlify/functions/alert-background.cjs', () => {
   it('returns 401 with wrong key', async () => {
     const res = await handler(event({ code: 'CONFIG' }, { 'x-alert-key': 'wrong' }));
     expect(res.statusCode).toBe(401);
+  });
+
+  it('returns 401 when ALERT_KEY is missing (does not fall back to SMTP_PASS)', async () => {
+    delete process.env.ALERT_KEY;
+    const res = await handler(
+      event({ code: 'CONFIG' }, { 'x-alert-key': 'smtp-pass-should-not-match' })
+    );
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('returns 202 with ALERT_KEY when configured', async () => {
+    process.env.ALERT_KEY = 'dedicated-alert-key';
+    const wrong = await handler(event({ code: 'CONFIG' }, { 'x-alert-key': 'secret-key' }));
+    expect(wrong.statusCode).toBe(401);
+
+    const ok = await handler(event({ code: 'CONFIG' }, { 'x-alert-key': 'dedicated-alert-key' }));
+    expect(ok.statusCode).toBe(202);
   });
 
   it('returns 202 with correct key and unknown code', async () => {

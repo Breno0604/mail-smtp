@@ -209,8 +209,8 @@ function validateSection1() {
     return false;
   }
 
-  // Update state
-  state.iniciais = data;
+  // Update state preservando chaves legadas
+  state.iniciais = { ...state.iniciais, ...data };
   return true;
 }
 
@@ -272,8 +272,8 @@ function validateSection2() {
     clearError(retiradoSelect);
   }
 
-  const instalado = state.equipamentos.instaladoEquip;
-  const retirado = state.equipamentos.retiradoEquip;
+  const instalado = instaladoSelect.value || state.equipamentos.instaladoEquip;
+  const retirado = retiradoSelect.value || state.equipamentos.retiradoEquip;
 
   // If both NAO or empty (not selected yet), no further validation needed for equipment fields
   if ((instalado === 'NAO' || instalado === '') && (retirado === 'NAO' || retirado === '')) {

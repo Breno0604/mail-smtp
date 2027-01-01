@@ -22,10 +22,19 @@ const HISTORY_FIELDS = [
 
 const HISTORY_HEADERS = [...HISTORY_FIELDS.map(field => field.label), 'Retorno'];
 
+// Neutraliza fórmulas (Sheets/CSV injection) sem alterar coordenadas negativas
+// legítimas (ex.: -3.12345678,-38.41567890) nem o placeholder "-".
+function escapeFormulaInjection(text) {
+  if (/^[=+@]/.test(text) || /^-(?![\d.])/.test(text)) {
+    return text === '-' ? text : `'${text}`;
+  }
+  return text;
+}
+
 function normalizeCell(value) {
   if (value === null || value === undefined) return '-';
   const text = String(value).replace(/\s+/g, ' ').trim();
-  return text || '-';
+  return text ? escapeFormulaInjection(text) : '-';
 }
 
 function formatDateBr(value) {

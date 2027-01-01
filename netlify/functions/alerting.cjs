@@ -326,6 +326,11 @@ async function notifyServerError(payload, deps = {}) {
     return false;
   }
   if (!process.env.URL) return false;
+  const alertKey = process.env.ALERT_KEY || '';
+  if (!alertKey) {
+    log('warn', { code: 'ALERT_DISPATCH_FAILED', reason: 'missing_config', field: 'ALERT_KEY' });
+    return false;
+  }
   if (!payload || !ALLOWED_CODES.has(payload.code)) return false;
   let timer;
   try {
@@ -340,7 +345,7 @@ async function notifyServerError(payload, deps = {}) {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-alert-key': process.env.ALERT_KEY || process.env.SMTP_PASS || '',
+          'x-alert-key': alertKey,
         },
         body: JSON.stringify({
           code: payload.code,

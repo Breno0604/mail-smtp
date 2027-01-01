@@ -4,7 +4,31 @@ import { ATTACHMENTS_MIN, ATTACHMENTS_MAX } from './limits.js';
 let toastTimer = null;
 let errorSpanSeq = 0;
 let activeModalKeydown = null;
+let activeAnexosModalKeydown = null;
 let activeSendModalKeydown = null;
+
+const MODAL_FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function trapModalFocus(event, container) {
+  if (event.key !== 'Tab' || !container) return;
+  const items = Array.from(container.querySelectorAll(MODAL_FOCUSABLE)).filter(
+    el => !el.hidden && !el.classList?.contains('hidden')
+  );
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey) {
+    if (active === first || !container.contains(active)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (active === last || !container.contains(active)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
 
 export function showError(msg) {
   DOM.errorMsg.textContent = msg;
@@ -94,26 +118,13 @@ export function clearFieldError(el) {
  * @param {HTMLElement} bodyEl - Element to set message content on
  * @param {HTMLElement} confirmBtn - Confirm button element
  * @param {HTMLElement} cancelBtn - Cancel button element
- * @param {string} bodyContent - Message content (textContent by default)
- * @param {object} [options]
- * @param {boolean} [options.useHtml=false] - Use innerHTML instead of textContent
+ * @param {string} bodyContent - Message content (textContent)
  * @returns {Promise<boolean>}
  */
-export function showModalElements(
-  overlay,
-  bodyEl,
-  confirmBtn,
-  cancelBtn,
-  bodyContent,
-  options = {}
-) {
+export function showModalElements(overlay, bodyEl, confirmBtn, cancelBtn, bodyContent) {
   return new Promise(resolve => {
     const previousFocus = document.activeElement;
-    if (options.useHtml) {
-      bodyEl.innerHTML = bodyContent;
-    } else {
-      bodyEl.textContent = bodyContent;
-    }
+    bodyEl.textContent = bodyContent;
     overlay.classList.remove('hidden');
     confirmBtn?.focus?.();
 
@@ -127,9 +138,12 @@ export function showModalElements(
     };
 
     const onKeydown = event => {
-      if (event.key !== 'Escape') return;
-      cleanup();
-      resolve(false);
+      if (event.key === 'Escape') {
+        cleanup();
+        resolve(false);
+        return;
+      }
+      trapModalFocus(event, overlay);
     };
 
     confirmBtn.onclick = () => {
@@ -173,7 +187,11 @@ export function showAnexosModal(
   DOM.anexosModalClose?.focus?.();
 
   const onKeydown = event => {
-    if (event.key === 'Escape') close();
+    if (event.key === 'Escape') {
+      close();
+      return;
+    }
+    trapModalFocus(event, DOM.anexosModal);
   };
 
   const close = () => {
@@ -181,15 +199,20 @@ export function showAnexosModal(
     DOM.anexosModalClose.onclick = null;
     DOM.anexosModal.onclick = null;
     document.removeEventListener('keydown', onKeydown);
-    DOM.secAnexos.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    // Pequeno delay para garantir que o scroll terminou antes de focar
-    setTimeout(() => {
-      DOM.secAnexos.setAttribute('tabindex', '-1');
-      DOM.secAnexos.focus();
-    }, 400);
-    if (!DOM.secAnexos) previousFocus?.focus?.();
+    if (activeAnexosModalKeydown === onKeydown) activeAnexosModalKeydown = null;
+    if (DOM.secAnexos) {
+      DOM.secAnexos.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => {
+        DOM.secAnexos.setAttribute('tabindex', '-1');
+        DOM.secAnexos.focus();
+      }, 400);
+    } else {
+      previousFocus?.focus?.();
+    }
   };
 
+  if (activeAnexosModalKeydown) document.removeEventListener('keydown', activeAnexosModalKeydown);
+  activeAnexosModalKeydown = onKeydown;
   DOM.anexosModalClose.onclick = close;
   DOM.anexosModal.onclick = e => {
     if (e.target === DOM.anexosModal) close();
@@ -208,7 +231,11 @@ export function showSendModal(msg, { offerNew = false, title = 'Envio de email' 
   (offerNew ? DOM.sendModalNew : DOM.sendModalClose)?.focus?.();
 
   const onKeydown = event => {
-    if (event.key === 'Escape') close();
+    if (event.key === 'Escape') {
+      close();
+      return;
+    }
+    trapModalFocus(event, DOM.sendModal);
   };
 
   const close = () => {
