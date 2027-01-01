@@ -10,19 +10,14 @@
     <meta name="apple-mobile-web-app-title" content="Retorno" />
     <link rel="manifest" href="manifest.json" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-    />
+    <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="tailwind.css" />
     <script type="module" src="scripts/app.js"></script>
     <script type="module" src="scripts/sw-update.js"></script>
   </head>
   <body
-    class="font-sans bg-gradient-to-br from-slate-100 to-blue-50 flex justify-center items-start min-h-screen p-0"
+    class="font-sans bg-gradient-to-br from-surface-subtle to-primary-soft flex justify-center items-start min-h-screen p-0"
   >
     <main class="login-screen" id="login-screen">
       <div class="login-card">
@@ -52,12 +47,12 @@
     </main>
 
     <div
-      class="container bg-white rounded-container shadow-sm border border-slate-200/50 w-full max-w-[640px] relative"
+      class="container bg-surface rounded-container shadow-sm border border-border/50 w-full max-w-[640px] relative"
       id="app-container"
       hidden
     >
       <div
-        class="app-header flex justify-between items-center px-3 pt-3.5 pb-2.5 sticky top-0 z-10 bg-white border-b border-slate-200/50"
+        class="app-header flex justify-between items-center px-3 pt-3.5 pb-2.5 sticky top-0 z-10 bg-surface border-b border-border/50"
       >
         <button
           class="hamburger"
@@ -81,7 +76,7 @@
             <line x1="4" y1="17" x2="20" y2="17" />
           </svg>
         </button>
-        <h1 class="text-lg text-slate-900 font-bold m-0 tracking-tight">Retorno de Ordens</h1>
+        <h1 class="text-lg text-text font-bold m-0 tracking-tight">Retorno de Ordens</h1>
         <button
           class="btn-new-form"
           id="btn-novo-form"
@@ -94,7 +89,7 @@
       </div>
 
       <div
-        class="bg-red-50 text-red-600 px-4 py-3 rounded-field text-xs font-semibold border border-red-200 mx-2.5 mt-3"
+        class="bg-danger-soft text-danger px-4 py-3 rounded-field text-xs font-semibold border border-danger-border mx-2.5 mt-3"
         id="error-msg"
         role="alert"
         aria-live="assertive"
@@ -111,7 +106,7 @@
       <section class="sec-card mx-2.5 mt-4" id="sec-retorno">
         <div class="sec-head"><span class="sec-num">2</span> Retorno</div>
         <div class="sec-body">
-          <p class="text-base font-bold text-slate-900 mb-4" id="retorno-desc">—</p>
+          <p class="text-base font-bold text-text mb-4" id="retorno-desc">—</p>
           <div id="retorno-placeholder" class="ret-placeholder">
             <span class="ret-icon" aria-hidden="true">
               <svg
@@ -150,7 +145,7 @@
             <div class="field-group mb-4">
               <select
                 id="instalado-equip"
-                class="w-full px-3.5 py-3 border rounded-field text-field font-sans outline-none transition-all duration-200 focus:ring-4 focus:ring-blue-500/10"
+                class="w-full px-3.5 py-3 border rounded-field text-field font-sans outline-none transition-all duration-200 focus:ring-4 focus:ring-primary/10"
                 data-required
               >
                 <option value="">Selecione</option>
@@ -164,7 +159,7 @@
 
             <!-- EQUIPAMENTOS INSTALADOS section (logo abaixo do select) -->
             <div id="sec-equip-instalados" class="equip-section hidden mb-6">
-              <h4 class="text-sm font-bold text-slate-800 mb-3">EQUIPAMENTOS INSTALADOS</h4>
+              <h4 class="text-sm font-bold text-text mb-3">EQUIPAMENTOS INSTALADOS</h4>
               <div
                 class="grid grid-cols-3 max-sm:grid-cols-2 gap-3 mb-4"
                 id="checkboxes-instalados"
@@ -176,7 +171,7 @@
             <div class="field-group mb-4">
               <select
                 id="retirado-equip"
-                class="w-full px-3.5 py-3 border rounded-field text-field font-sans outline-none transition-all duration-200 focus:ring-4 focus:ring-blue-500/10"
+                class="w-full px-3.5 py-3 border rounded-field text-field font-sans outline-none transition-all duration-200 focus:ring-4 focus:ring-primary/10"
                 data-required
               >
                 <option value="">Selecione</option>
@@ -188,7 +183,7 @@
 
             <!-- EQUIPAMENTOS RETIRADOS section (logo abaixo do select) -->
             <div id="sec-equip-retirados" class="equip-section hidden mb-6">
-              <h4 class="text-sm font-bold text-slate-800 mb-3">EQUIPAMENTOS RETIRADOS</h4>
+              <h4 class="text-sm font-bold text-text mb-3">EQUIPAMENTOS RETIRADOS</h4>
               <div
                 class="grid grid-cols-3 max-sm:grid-cols-2 gap-3 mb-4"
                 id="checkboxes-retirados"
@@ -281,11 +276,11 @@
         <div class="sec-body">
           <div id="revisao-campos"></div>
           <div
-            class="email-preview hidden bg-slate-50/70 border border-slate-200 rounded-field p-5"
+            class="email-preview hidden bg-surface-muted/70 border border-border rounded-field p-5"
             id="email-preview"
           >
             <div
-              class="preview-value text-sm text-slate-800 whitespace-pre-wrap leading-relaxed"
+              class="preview-value text-sm text-text whitespace-pre-wrap leading-relaxed"
               id="preview-corpo"
             ></div>
           </div>
@@ -332,7 +327,7 @@
             &times;
           </button>
         </div>
-        <label for="sidebar-filter" class="block text-sm font-bold text-slate-700 mb-1.5 mt-5"
+        <label for="sidebar-filter" class="block text-sm font-bold text-text-secondary mb-1.5 mt-5"
           >BUSCAR UC, OS OU TIPO</label
         >
         <input

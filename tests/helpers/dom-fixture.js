@@ -16,7 +16,7 @@ export function createTestDOM(opts = {}) {
 
   const tipoOrdemHTML = withTipoOrdem
     ? `
-    <select id="tipo-ordem" class="w-full px-3.5 py-3 border rounded-[10px] text-[15px] font-sans outline-none transition-all duration-200 focus:ring-4 focus:ring-blue-500/10">
+    <select id="tipo-ordem" class="w-full px-3.5 py-3 border rounded-field text-field font-sans outline-none transition-all duration-200 focus:ring-4 focus:ring-primary/10">
       <option value="">Selecione</option>
       <option value="ADEQUACAO SMF">ADEQUACAO SMF</option>
       <option value="CORTE POR FALTA DE PAGAMENTO">CORTE POR FALTA DE PAGAMENTO</option>
@@ -44,11 +44,11 @@ export function createTestDOM(opts = {}) {
       </div>
     </main>
 
-    <div class="container bg-white rounded-[20px] shadow-sm border border-slate-200/50 w-full max-w-[640px] relative" id="app-container" hidden>
+    <div class="container bg-surface rounded-container shadow-sm border border-border/50 w-full max-w-[640px] relative" id="app-container" hidden>
 
       <div class="flex justify-between items-center px-5 pt-3.5 pb-2.5">
         <button class="hamburger" id="hamburger" aria-label="Abrir menu de registros">☰</button>
-        <h1 class="text-xl text-slate-900 font-bold m-0 tracking-tight">Retorno de Ordens</h1>
+        <h1 class="text-xl text-text font-bold m-0 tracking-tight">Retorno de Ordens</h1>
         <button class="btn-new-form" id="btn-novo-form" title="Novo formulário">+</button>
       </div>
 

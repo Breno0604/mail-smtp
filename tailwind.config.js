@@ -5,7 +5,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: 'var(--color-primary)',
+        primary: 'rgb(var(--color-primary-rgb) / <alpha-value>)',
         'primary-hover': 'var(--color-primary-hover)',
         'primary-active': 'var(--color-primary-active)',
         'primary-soft': 'var(--color-primary-soft)',
@@ -32,9 +32,9 @@ export default {
         'text-muted': 'var(--color-text-muted)',
         'text-placeholder': 'var(--color-text-placeholder)',
         surface: 'var(--color-surface)',
-        'surface-muted': 'var(--color-surface-muted)',
+        'surface-muted': 'rgb(var(--color-surface-muted-rgb) / <alpha-value>)',
         'surface-subtle': 'var(--color-surface-subtle)',
-        border: 'var(--color-border)',
+        border: 'rgb(var(--color-border-rgb) / <alpha-value>)',
         'border-strong': 'var(--color-border-strong)',
         overlay: 'var(--color-overlay)',
         'field-empty-bg': 'var(--color-field-empty-bg)',
@@ -52,6 +52,19 @@ export default {
         card: 'var(--radius-lg)',
         container: 'var(--radius-container)',
         pill: 'var(--radius-pill)',
+      },
+      // Espelha a pilha de fontes do body em style.css.
+      fontFamily: {
+        sans: [
+          'Inter',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'Segoe UI',
+          'Roboto',
+          'Helvetica',
+          'Arial',
+          'sans-serif',
+        ],
       },
       // O :root não define tokens de fonte; 15px é o tamanho de texto dos campos do formulário.
       fontSize: {

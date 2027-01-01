@@ -21,7 +21,7 @@ IDs disponíveis: `alerting-observability-guide`, `attachments-pdf-pipeline-guid
 - Frontend: vanilla HTML/CSS/JS (ES6 modules), Tailwind CSS (static), no bundler
 - Backend: Netlify Functions (CommonJS) em `netlify/functions/`: `send.cjs` (envio de e-mail com nodemailer), `auth.cjs` (login/sessão por matrícula), `auth-session.cjs` (helpers de sessão), `validate-coordinates.cjs` (validação de coordenadas), `report.cjs` (relatos de alertas do cliente), `alert-background.cjs` (alertas do servidor), `history-background.cjs` (histórico no Sheets em background), `history-sheet.cjs` (monta/envia a linha ao Apps Script), `alerting.cjs` (throttle/envio de alertas) e `alert-messages.cjs` (textos dos alertas)
 - Persistence: IndexedDB (`mail-mvp` DB v3: stores `records` e `attachments`) + localStorage (UUID do registro aberto, rascunho pendente, marcas de deduplicação da telemetria e nome do técnico logado `auth_tecnico`)
-- Tests: Vitest + jsdom, 66 arquivos de teste em `tests/` (1009 testes no total)
+- Tests: Vitest + jsdom, 66 arquivos de teste em `tests/` (1043 testes no total)
 - Deploy: merge to `main` → Netlify auto-deploys (`npm install` runs on build)
 
 ## Dev workflow
@@ -58,6 +58,7 @@ IDs disponíveis: `alerting-observability-guide`, `attachments-pdf-pipeline-guid
 - **DOM cache** (`scripts/dom.js`): All static DOM lookups happen once in `cacheDOM()`. Import `DOM` from `dom.js`; `getElementById` só para campos dinâmicos criados após `cacheDOM()` (`validation.js`, `collectors.js`, `equipment.js`, `restore.js`, `retornos.js`, `utils.js`).
 - **DOM.tipoOrdem uses a getter** (`scripts/dom.js`): `Object.defineProperty` getter always queries DOM live via `document.getElementById('tipo-ordem')`. This avoids stale references when `renderIniciais()` recreates the element. No manual assignment needed.
 - **CACHE_NAME** in `sw.js`: Bump this number every time static assets (HTML, CSS, JS) change. Backend-only changes skip this. **Auto-bumped by Husky pre-commit hook**.
+- **Fonte local e tokens** (`fonts/inter-latin.woff2`): a Inter é um único arquivo variável servido localmente — `@font-face` em `style.css` (peso `100 900`), preload em `index.html`, precacheado em `sw.js` (`STATIC_ASSETS`) e copiado por `netlify/prepare-publish.cjs` (`PUBLIC_DIRS` inclui `fonts`). `tailwind.config.js` apenas espelha os tokens de `:root` do `style.css`, incluindo os tokens `-rgb` (`--color-primary-rgb`, `--color-border-rgb`, `--color-surface-muted-rgb`) usados nos modificadores de opacidade do Tailwind.
 - **Tipo de Ordem names** in `scripts/fields.js` must match **exactly** between `iniciaisFields` dropdown options and `retornoFieldsByTipo` keys.
 - **Hidden fields excluded from email**: `collectRetorno()` and `collectAllData()` filter `display: none` fields. `composeEmail()` double-checks field exists in data. Both layers protect against sending hidden field values.
 - **Validation skips hidden fields**: `validateSection3` checks `group.style.display === "none"` before validating.
