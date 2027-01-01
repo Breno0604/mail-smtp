@@ -8,11 +8,8 @@ const {
 } = require('./alerting.cjs');
 const { getSendTransport } = require('./smtp-transport.cjs');
 const { getSessionAccount, isAdminAccount } = require('./auth-session.cjs');
-const { appendHistoryRow } = require('./history-sheet.cjs');
 
-// O Netlify encerra funções síncronas em 10s; a folga mantém a resposta de
-// sucesso dentro do limite mesmo se o Google travar.
-const HISTORY_SHEET_START_LIMIT_MS = 7000;
+const HISTORY_DISPATCH_TIMEOUT_MS = 1500;
 
 async function reportFailure({
   level,
@@ -25,6 +22,68 @@ async function reportFailure({
   const details = { action: 'enviando o email', ...fields, ...recordDetails };
   log(level, { code: logCode, requestId, ...details });
   await notifyServerError({ code: alertCode, requestId, ...details });
+}
+
+// Despacho best-effort para a função background (mesmo padrão de
+// notifyServerError): nunca lança, para não transformar um envio já
+// confirmado em erro nem atrasar a resposta ao usuário.
+async function dispatchHistoryRow({ iniciais, review, requestId }) {
+  const baseUrl = process.env.URL;
+  if (!baseUrl) {
+    log('warn', {
+      code: 'HISTORY_SHEET_FAILED',
+      requestId,
+      reason: 'missing_config',
+      field: 'URL',
+    });
+    return false;
+  }
+
+  let timer;
+  try {
+    const url = `${String(baseUrl).replace(/\/+$/, '')}/.netlify/functions/history-background`;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error('History dispatch timed out')),
+        HISTORY_DISPATCH_TIMEOUT_MS
+      );
+    });
+    const response = await Promise.race([
+      fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-alert-key': process.env.ALERT_KEY || process.env.SMTP_PASS || '',
+        },
+        body: JSON.stringify({ iniciais, review, requestId }),
+      }),
+      timeout,
+    ]);
+    if (
+      response &&
+      (response.ok === false ||
+        (typeof response.status === 'number' && response.status >= 400))
+    ) {
+      log('warn', {
+        code: 'HISTORY_SHEET_FAILED',
+        requestId,
+        reason: 'dispatch_failed',
+        status: response.status,
+      });
+      return false;
+    }
+    return true;
+  } catch (error) {
+    log('warn', {
+      code: 'HISTORY_SHEET_FAILED',
+      requestId,
+      reason: 'dispatch_failed',
+      errCode: error?.name,
+    });
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 exports.handler = async event => {
@@ -269,10 +328,9 @@ exports.handler = async event => {
       ...recordDetails,
     });
 
-    // Só chega aqui depois do envio confirmado pelo SMTP; a função nunca lança.
-    if (Date.now() - startedAt < HISTORY_SHEET_START_LIMIT_MS) {
-      await appendHistoryRow({ iniciais: body.iniciais, review: text, requestId });
-    }
+    // Só despacha depois do envio confirmado pelo SMTP; a gravação na
+    // planilha acontece em background e nunca muda esta resposta.
+    await dispatchHistoryRow({ iniciais: body.iniciais, review: text, requestId });
 
     const responseBody = JSON.stringify({ success: true });
     return {
