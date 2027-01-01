@@ -118,7 +118,7 @@ describe('netlify/functions/history-sheet.cjs', () => {
     expect(buildHistoryRow({ data: '' }, '')[8]).toBe('-');
   });
 
-  it('envia token e linha ao webhook configurado com timeout curto', async () => {
+  it('envia token e linha ao webhook configurado com timeout de 20s', async () => {
     const fetchSpy = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -133,7 +133,7 @@ describe('netlify/functions/history-sheet.cjs', () => {
     });
 
     expect(ok).toBe(true);
-    expect(HISTORY_SHEET_TIMEOUT_MS).toBe(2000);
+    expect(HISTORY_SHEET_TIMEOUT_MS).toBe(20000);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, options] = fetchSpy.mock.calls[0];
     expect(url).toBe(SHEET_URL);
@@ -146,26 +146,56 @@ describe('netlify/functions/history-sheet.cjs', () => {
     });
   });
 
-  it('não chama o webhook quando a URL não está configurada', async () => {
+  it('não chama o webhook quando a URL não está configurada e loga missing_config sem vazar o token', async () => {
     delete process.env.HISTORY_SHEET_URL;
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
-    const ok = await appendHistoryRow({ iniciais: {}, review: 'texto' });
+    const ok = await appendHistoryRow({
+      iniciais: {},
+      review: 'texto',
+      requestId: 'req-missing-url',
+    });
 
     expect(ok).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    const logLine = logSpy.mock.calls[0][0];
+    expect(JSON.parse(logLine)).toMatchObject({
+      level: 'warn',
+      code: 'HISTORY_SHEET_FAILED',
+      requestId: 'req-missing-url',
+      reason: 'missing_config',
+      field: 'HISTORY_SHEET_URL',
+    });
+    expect(logLine).not.toContain(SHEET_TOKEN);
+    expect(logLine).not.toContain(SHEET_URL);
   });
 
-  it('não chama o webhook quando o token não está configurado', async () => {
+  it('não chama o webhook quando o token não está configurado e loga missing_config sem vazar a URL', async () => {
     delete process.env.HISTORY_SHEET_TOKEN;
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
-    const ok = await appendHistoryRow({ iniciais: {}, review: 'texto' });
+    const ok = await appendHistoryRow({
+      iniciais: {},
+      review: 'texto',
+      requestId: 'req-missing-token',
+    });
 
     expect(ok).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    const logLine = logSpy.mock.calls[0][0];
+    expect(JSON.parse(logLine)).toMatchObject({
+      level: 'warn',
+      code: 'HISTORY_SHEET_FAILED',
+      requestId: 'req-missing-token',
+      reason: 'missing_config',
+      field: 'HISTORY_SHEET_TOKEN',
+    });
+    expect(logLine).not.toContain(SHEET_TOKEN);
+    expect(logLine).not.toContain(SHEET_URL);
   });
 
   it('ignora resposta de erro do webhook e registra apenas log sem dados sensíveis', async () => {

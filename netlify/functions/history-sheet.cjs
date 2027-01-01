@@ -1,6 +1,8 @@
 const { log } = require('./alerting.cjs');
 
-const HISTORY_SHEET_TIMEOUT_MS = 2000;
+// 20s cobre o cold start do Apps Script e a espera do lock (5s). Sem retry:
+// uma requisição abortada pode ter sido gravada pelo Google e duplicaria a linha.
+const HISTORY_SHEET_TIMEOUT_MS = 20000;
 const KNOWN_SCRIPT_REASONS = new Set(['unauthorized', 'invalid row', 'error']);
 
 const HISTORY_FIELDS = [
@@ -48,7 +50,15 @@ function buildHistoryRow(iniciais, review) {
 async function appendHistoryRow({ iniciais, review, requestId } = {}) {
   const url = process.env.HISTORY_SHEET_URL;
   const token = process.env.HISTORY_SHEET_TOKEN;
-  if (!url || !token) return false;
+  if (!url || !token) {
+    log('warn', {
+      code: 'HISTORY_SHEET_FAILED',
+      requestId,
+      reason: 'missing_config',
+      field: !url ? 'HISTORY_SHEET_URL' : 'HISTORY_SHEET_TOKEN',
+    });
+    return false;
+  }
 
   try {
     const response = await fetch(url, {
