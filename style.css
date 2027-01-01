@@ -69,6 +69,7 @@
   --color-field-error-border: #dc2626;
 
   /* ── Radius tokens ──────────────────────────────────────────────────────── */
+  --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 12px;
@@ -112,9 +113,10 @@
 }
 
 /* ── Escala tipográfica (base 16px) ────────────────────────────────────────
-   0.6875rem (11px) — badges (.sidebar-status)
-   0.7rem    (11px) — números de seção (.sec-num)
-   0.75rem   (12px) — meta, erros (.sidebar-item-meta, .field-error)
+   0.6875rem (11px) — rótulo do equipamento em telas ≤340px (.equip-option-label)
+   0.7rem    (11px) — ícone de informação de anexos (.anexos-info-btn)
+   0.75rem   (12px) — meta, erros, badges e números de seção
+                       (.sidebar-item-meta, .field-error, .sidebar-status, .sec-num)
    0.8125rem (13px) — botões pequenos (.sidebar-btn)
    0.875rem  (14px) — botões padrão, títulos de item (.btn, .sidebar-item-title)
    1rem      (16px) — cabeçalhos de seção (.sec-head)
@@ -233,7 +235,7 @@ body {
   border-radius: var(--radius-sm);
   background: var(--color-primary);
   color: #fff;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .sec-body {
@@ -826,10 +828,10 @@ body {
   outline: var(--focus-outline);
   outline-offset: var(--focus-outline-offset);
 }
-#sidebar-filter {
+.sidebar #sidebar-filter {
   background: var(--color-surface) !important;
   border: 1px solid var(--color-border-strong) !important;
-  border-radius: var(--radius-md) !important;
+  border-radius: var(--radius-md);
   color: var(--color-text) !important;
   font-size: 1rem !important;
   min-height: 44px;
@@ -885,7 +887,7 @@ body {
   margin-right: var(--space-2);
 }
 .sidebar-status {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 0.125rem 0.5rem;
   border-radius: var(--radius-pill);
@@ -1397,7 +1399,7 @@ body {
   top: var(--space-1);
   left: var(--space-1);
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: rgba(15, 23, 42, 0.78);
   color: #fff;
   font-size: 10px;
@@ -1829,7 +1831,7 @@ h3 {
   flex-shrink: 0;
   margin: 0;
   border: 2px solid var(--color-border-strong);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--color-surface);
   cursor: pointer;
   transition:
@@ -1866,7 +1868,7 @@ h3 {
   .equip-checkbox {
     width: 18px;
     height: 18px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
   }
   .equip-checkbox:checked {
     background-size: 12px 12px;
