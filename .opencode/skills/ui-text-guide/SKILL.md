@@ -248,18 +248,19 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 
 **Arquivo:** `scripts/send.js`
 
-| Mensagem                                                                                                              | Busca por                                                                       |
-| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `Este registro já foi enviado anteriormente e sofreu alterações...`                                                   | `'Este registro já foi enviado anteriormente'` em `sendEmail()`                 |
-| `Enviando...` (botão)                                                                                                 | `'Enviando...'` em `sendEmail()`                                                |
-| `Otimizando PDF...` (botão)                                                                                           | `'Otimizando PDF...'` em `sendEmail()`                                          |
-| `Sem internet — dados salvos. Conecte-se e clique Enviar novamente.`                                                  | `'Sem internet'` em `sendEmail()`                                               |
-| `Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.` | `UNCERTAIN_SEND_MESSAGE` em `send.js` (envio ambíguo, sem JSON ou erro de rede) |
-| `Os anexos somam X MB após a compressão e excedem o limite total de Y MB...`                                          | `'excedem o limite total'` em `sendEmail()`                                     |
-| `Não foi possível processar os anexos. Tente novamente.`                                                              | `'processar os anexos'` em `sendEmail()`                                        |
-| `Email enviado com sucesso!`                                                                                          | `'Email enviado com sucesso'`                                                   |
-| `data.error \|\| 'Erro ao enviar email.'`                                                                             | `'Erro ao enviar email'`                                                        |
-| `Enviar` (botão pós-envio)                                                                                            | `setSendButtonLabel(btn, 'Enviar')` em `sendEmail()`                            |
+| Mensagem                                                                                                               | Busca por                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `Este registro já foi enviado anteriormente e sofreu alterações...`                                                    | `'Este registro já foi enviado anteriormente'` em `sendEmail()`                 |
+| `Enviando...` (botão)                                                                                                  | `'Enviando...'` em `sendEmail()`                                                |
+| `Otimizando PDF...` (botão)                                                                                            | `'Otimizando PDF...'` em `sendEmail()`                                          |
+| `Sem internet — dados salvos. Conecte-se e clique Enviar novamente.`                                                   | `'Sem internet'` em `sendEmail()`                                               |
+| `Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.`  | `UNCERTAIN_SEND_MESSAGE` em `send.js` (envio ambíguo, sem JSON ou erro de rede) |
+| `O registro aberto foi trocado durante o envio — nenhum email foi enviado. Abra o registro novamente e clique Enviar.` | `RECORD_CHANGED_MESSAGE` em `send.js` (registro trocado durante o envio)        |
+| `Os anexos somam X MB após a compressão e excedem o limite total de Y MB...`                                           | `'excedem o limite total'` em `sendEmail()`                                     |
+| `Não foi possível processar os anexos. Tente novamente.`                                                               | `'processar os anexos'` em `sendEmail()`                                        |
+| `Email enviado com sucesso!`                                                                                           | `'Email enviado com sucesso'`                                                   |
+| `data.error \|\| 'Erro ao enviar email.'`                                                                              | `'Erro ao enviar email'`                                                        |
+| `Enviar` (botão pós-envio)                                                                                             | `setSendButtonLabel(btn, 'Enviar')` em `sendEmail()`                            |
 
 ### Sidebar
 

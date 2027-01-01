@@ -69,6 +69,39 @@ describe('netlify/functions/auth.cjs', () => {
     expect(big.statusCode).toBe(400);
   });
 
+  it('responde erro em JSON sem lançar quando SESSION_SECRET não está configurado', async () => {
+    process.env.TECNICOS_MATRICULAS = 'Ana Souza=001234\nBruno Lima=654321';
+    const anterior = process.env.SESSION_SECRET;
+    delete process.env.SESSION_SECRET;
+    try {
+      const res = await call('POST', { body: { matricula: '001234' } });
+      expect(res.statusCode).toBe(500);
+      expect(JSON.parse(res.body)).toEqual({ error: 'Não foi possível iniciar a sessão.' });
+      expect(res.headers['Set-Cookie']).toBeUndefined();
+    } finally {
+      if (anterior === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = anterior;
+    }
+  });
+
+  it('não limpa o limitador de tentativas quando a sessão não é criada', async () => {
+    process.env.TECNICOS_MATRICULAS = 'Ana Souza=001234\nBruno Lima=654321';
+    const ip = '203.0.113.210';
+    for (let i = 0; i < 4; i++) {
+      expect((await call('POST', { body: { matricula: '111111' }, ip })).statusCode).toBe(401);
+    }
+    const anterior = process.env.SESSION_SECRET;
+    delete process.env.SESSION_SECRET;
+    try {
+      expect((await call('POST', { body: { matricula: '001234' }, ip })).statusCode).toBe(500);
+    } finally {
+      if (anterior === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = anterior;
+    }
+    expect((await call('POST', { body: { matricula: '111111' }, ip })).statusCode).toBe(401);
+    expect((await call('POST', { body: { matricula: '001234' }, ip })).statusCode).toBe(429);
+  });
+
   it('bloqueia temporariamente após 5 tentativas erradas da mesma origem', async () => {
     const ip = '203.0.113.200';
     for (let i = 0; i < 5; i++) {

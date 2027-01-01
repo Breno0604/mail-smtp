@@ -210,6 +210,36 @@ describe('email', () => {
       expect(body).toContain('MEDIDOR: XYZ789\n\n');
     });
 
+    it('should fall back to the raw key when an equipment key has no known label', () => {
+      const data = {
+        ...sampleData,
+        equipamentos: {
+          instaladoEquip: 'SIM',
+          retiradoEquip: 'SIM',
+          instalados: { medidor: '123', equipamento_novo: '55' },
+          retirados: { outro_equipamento: '66' },
+        },
+      };
+      const body = composeEmail(data);
+      expect(body).toContain('MEDIDOR: 123');
+      expect(body).toContain('equipamento_novo: 55');
+      expect(body).toContain('outro_equipamento: 66');
+    });
+
+    it('should keep the raw key fallback in the progressive preview (onlyFilled)', () => {
+      const data = {
+        ...sampleData,
+        equipamentos: {
+          instaladoEquip: 'SIM',
+          retiradoEquip: 'NAO',
+          instalados: { equipamento_novo: '55' },
+          retirados: {},
+        },
+      };
+      const preview = composeEmail(data, { onlyFilled: true });
+      expect(preview).toContain('equipamento_novo: 55');
+    });
+
     it('should include retorno fields without header', () => {
       const data = { ...sampleData, retorno: { descricao: 'Retorno test description' } };
       const body = composeEmail(data);

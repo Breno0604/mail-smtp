@@ -79,13 +79,15 @@ exports.handler = async event => {
       requestId: referenceIdOf(event, payload.requestId),
     });
 
+    // O limite por IP vem antes do caminho somente-log: senão um flood de
+    // códigos somente-log (ex.: SEND_SLOW) nunca seria limitado.
+    if (!allowIp(clientIp(event))) return { statusCode: 204, body: '' };
+
     if (isLogOnlyCode(code)) {
       log('error', { code: 'CLIENT_ALERT', alertCode: code, ...details });
       log('info', { code: 'ALERT_EMAIL_SUPPRESSED', alertCode: code, reason: 'log_only' });
       return { statusCode: 204, body: '' };
     }
-
-    if (!allowIp(clientIp(event))) return { statusCode: 204, body: '' };
 
     if (!throttle.allow(code, details)) return { statusCode: 204, body: '' };
 

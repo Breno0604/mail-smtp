@@ -82,6 +82,8 @@ Se a conta corporativa bloquear a opção “Qualquer pessoa”, será necessár
 3. Crie `HISTORY_SHEET_TOKEN` com a mesma senha do script e marque **Contains secret values**.
 4. Salve e faça um novo deploy (**Implantações → Disparar implantação → Implantar site**).
 
+A gravação depende também de `ALERT_KEY`, a chave que a função de envio manda no header `x-alert-key` (não há fallback para outra variável). Sem `ALERT_KEY`, o envio de e-mail continua normal, mas a linha não é gravada e o log registra `HISTORY_SHEET_FAILED`.
+
 ## 5. Testar
 
 1. Faça um envio real pelo sistema.

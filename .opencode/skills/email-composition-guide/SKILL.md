@@ -393,7 +393,7 @@ export function updateLivePreview() {
 ### Regras
 
 - 99% das alterações de email são frontend — backend raramente muda
-- Variáveis de ambiente: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TO`
+- Variáveis de ambiente: no envio, `SMTP_HOST`, `SMTP_PORT` (padrão 465), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` e `SMTP_TO` — sem `SMTP_FROM`/`SMTP_TO` válidos o envio responde 500 `CONFIG`; `SESSION_SECRET` é obrigatória para login/sessão (sem ela o envio responde 401); `ALERT_KEY` só afeta alertas e histórico (sem ela o envio continua funcionando) — lista completa em `AGENTS.md` e `.env.example`
 - `SMTP_TO` aceita múltiplos destinatários separados por vírgula
 
 ---

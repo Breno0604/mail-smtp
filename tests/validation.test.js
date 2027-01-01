@@ -646,6 +646,18 @@ describe('validation', () => {
   });
 
   describe('validateSection(2) - Equipamentos', () => {
+    const emptyGroup = {
+      medidor: '',
+      conjunto: '',
+      display: '',
+      tc_fase_a: '',
+      tc_fase_b: '',
+      tc_fase_c: '',
+      tp_fase_a: '',
+      tp_fase_b: '',
+      tp_fase_c: '',
+    };
+
     it('should return true when both control fields are NAO', () => {
       setupEquipmentDOM('NAO', 'NAO');
       const result = validateSection(2);
@@ -775,6 +787,33 @@ describe('validation', () => {
       );
       const result = validateSection(2);
       expect(result).toBe(true);
+    });
+
+    // O select manda: o estado pode estar defasado entre a troca do select e o
+    // próximo collectEquipamentos().
+    it('should use the select value over a stale state value (NAO wins over old SIM)', () => {
+      setupEquipmentDOM('NAO', 'NAO');
+      state.equipamentos.instaladoEquip = 'SIM';
+
+      expect(validateSection(2)).toBe(true);
+      expect(DOM.instaladoEquip.classList.contains('error')).toBe(false);
+    });
+
+    it('should require equipment fields when the select is SIM even if state still says NAO', () => {
+      setupEquipmentDOM('SIM', 'NAO', emptyGroup);
+      state.equipamentos.instaladoEquip = 'NAO';
+
+      expect(validateSection(2)).toBe(false);
+      expect(DOM.instaladoEquip.classList.contains('error')).toBe(true);
+    });
+
+    it('should keep an empty ("Selecione") select invalid even when the old state says SIM', () => {
+      setupEquipmentDOM('', 'NAO', emptyGroup);
+      state.equipamentos.instaladoEquip = 'SIM';
+
+      expect(validateSection(2)).toBe(false);
+      expect(DOM.instaladoEquip.classList.contains('error')).toBe(true);
+      expect(DOM.retiradoEquip.classList.contains('error')).toBe(false);
     });
   });
 

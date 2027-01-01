@@ -35,8 +35,8 @@ Para erro funcional do app (bug de tela, validação, envio), use `debugging-gui
 ### Servidor → `alert-background`
 
 - Functions chamam `reportFailure({ level, logCode, alertCode, ...details })` em `send.cjs`: faz `log(level, { code: logCode, ... })` e `notifyServerError({ code: alertCode, ... })`.
-- `notifyServerError()` só dispara se `process.env.URL` existir, se o código estiver em `ALLOWED_CODES`, e faz POST para `${URL}/.netlify/functions/alert-background` com header `x-alert-key: SMTP_PASS`, timeout de 1s.
-- `alert-background.cjs`: exige POST, valida `x-alert-key` com `safeEqual` em tempo constante (401 se inválido), payload ≤ 4096 bytes, `code` em `ALLOWED_CODES`; aplica throttle, loga `SERVER_ALERT` e chama `sendAlert`.
+- `notifyServerError()` só dispara se `process.env.URL` e `process.env.ALERT_KEY` existirem (sem `ALERT_KEY` loga `ALERT_DISPATCH_FAILED`, `reason: 'missing_config'`, e não envia) e se o código estiver em `ALLOWED_CODES`; faz POST para `${URL}/.netlify/functions/alert-background` com header `x-alert-key: ALERT_KEY` (não há fallback para `SMTP_PASS`), timeout de 1s.
+- `alert-background.cjs`: exige POST, valida `x-alert-key` contra `ALERT_KEY` com `safeEqual` em tempo constante (401 e log `ALERT_UNAUTHORIZED` se não bater ou se `ALERT_KEY` não estiver definida), payload ≤ 4096 bytes, `code` em `ALLOWED_CODES`; aplica throttle, loga `SERVER_ALERT` e chama `sendAlert`.
 
 ### Regras centrais em `alerting.cjs`
 
@@ -77,4 +77,5 @@ Para erro funcional do app (bug de tela, validação, envio), use `debugging-gui
 - ❌ Incluir nome real de anexo, conteúdo base64, stack completa ou dados sensíveis no payload do alerta
 - ❌ Remover `LOG_ONLY_CODES`/`isLogOnlyCode` das defesas centrais (elas são a barreira contra e-mail indevido)
 - ❌ Confiar em `alerting.cjs` para estado compartilhado entre instâncias ou execuções
-- ❌ Expor `SMTP_PASS`/`x-alert-key` em logs, respostas ou no frontend
+- ❌ Expor `SMTP_PASS`, `ALERT_KEY` ou o header `x-alert-key` em logs, respostas ou no frontend
+- ❌ Usar `SMTP_PASS` (ou outra variável) como valor do `x-alert-key`: a chave é `ALERT_KEY` e não tem fallback — sem ela o alerta do servidor é suprimido com log

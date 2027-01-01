@@ -20,6 +20,14 @@ let isSending = false;
 const UNCERTAIN_SEND_MESSAGE =
   'Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.';
 
+const RECORD_CHANGED_MESSAGE =
+  'O registro aberto foi trocado durante o envio \u2014 nenhum email foi enviado. Abra o registro novamente e clique Enviar.';
+
+function clearAttemptBestEffort(uuid) {
+  if (!uuid) return;
+  enqueuePersistence(() => clearSendAttempt(uuid)).catch(() => {});
+}
+
 function redactAttachmentNames(message) {
   return String(message || '').replace(/"[^"]*"/g, '"anexo"');
 }
@@ -64,6 +72,10 @@ export async function sendEmail() {
     const subject = `RETORNO DE ORDEM UC ${uc} OS ${os} - ${tipoLabel}`;
 
     const collectedData = collectAllData();
+    // Registro efetivamente enviado: capturado junto com os dados, antes dos
+    // awaits seguintes (preparo dos anexos, persistência), para que tentativa,
+    // status e snapshot nunca sejam gravados no registro que o usuário abrir depois.
+    const sentUuid = state.currentUUID;
     const text = composeEmail(collectedData);
     const recordContext = {
       uc: collectedData.iniciais?.uc || '',
@@ -105,6 +117,13 @@ export async function sendEmail() {
       return false;
     }
 
+    // Troca de registro durante o preparo: aborta antes de marcar tentativa e
+    // de chamar o servidor (nenhum dos dois registros fica com marca pendente).
+    if (state.currentUUID !== sentUuid) {
+      showSendModal(RECORD_CHANGED_MESSAGE);
+      return false;
+    }
+
     const sentSnapshot = { ...snapshotSections, attachments: fingerprintAttachments(attachments) };
 
     const totalBytes = getTotalAttachmentBytes(attachments);
@@ -122,9 +141,9 @@ export async function sendEmail() {
 
     // Persiste a tentativa antes do fetch: um reload no meio do envio deixa
     // lastAttemptAt, e o próximo envio avisa sobre a possível duplicata.
-    if (state.currentUUID) {
+    if (sentUuid) {
       try {
-        await enqueuePersistence(() => markSendAttempt(state.currentUUID));
+        await enqueuePersistence(() => markSendAttempt(sentUuid));
       } catch (err) {
         console.warn('[send] Falha ao registrar tentativa de envio:', err);
         logClientEvent('SEND_ATTEMPT_FAILED', {
@@ -135,7 +154,14 @@ export async function sendEmail() {
       }
     }
 
-    const sentUuid = state.currentUUID;
+    // A gravação da tentativa também é assíncrona: se o registro mudou nesse
+    // intervalo, desfaz a marca e aborta antes do fetch.
+    if (state.currentUUID !== sentUuid) {
+      clearAttemptBestEffort(sentUuid);
+      showSendModal(RECORD_CHANGED_MESSAGE);
+      return false;
+    }
+
     let res;
     try {
       res = await fetch('/api/send', {
@@ -153,8 +179,7 @@ export async function sendEmail() {
       console.error('[send] Fetch error:', fetchErr.message);
       if (!navigator.onLine) {
         // Offline: o request nunca saiu — definitivamente não enviado.
-        if (state.currentUUID)
-          enqueuePersistence(() => clearSendAttempt(state.currentUUID)).catch(() => {});
+        clearAttemptBestEffort(sentUuid);
         showSendModal('Sem internet \u2014 dados salvos. Conecte-se e clique Enviar novamente.');
       } else {
         logClientEvent('SEND_NETWORK', {
@@ -185,8 +210,7 @@ export async function sendEmail() {
     if (res.status === 401) {
       // Sessão inválida: o servidor recusou antes de tentar enviar. Mantém o
       // formulário preenchido e volta para a tela de entrada.
-      if (state.currentUUID)
-        enqueuePersistence(() => clearSendAttempt(state.currentUUID)).catch(() => {});
+      clearAttemptBestEffort(sentUuid);
       expireSession();
       return false;
     }
@@ -258,8 +282,7 @@ export async function sendEmail() {
     }
 
     // Resposta JSON definitiva do servidor: email não foi enviado.
-    if (state.currentUUID)
-      enqueuePersistence(() => clearSendAttempt(state.currentUUID)).catch(() => {});
+    clearAttemptBestEffort(sentUuid);
     showSendModal(data.error || 'Erro ao enviar email.');
     return false;
   } finally {

@@ -1,11 +1,23 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { showError, hideError, showToast, showConfirm, showSendModal } from '../scripts/ui.js';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  showError,
+  hideError,
+  showToast,
+  showConfirm,
+  showAnexosModal,
+  showSendModal,
+} from '../scripts/ui.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 
 describe('ui', () => {
   beforeEach(() => {
     createTestDOM();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   describe('showError', () => {
@@ -196,6 +208,140 @@ describe('ui', () => {
       expect(DOM.sendModal.onclick).toBeNull();
       expect(DOM.sendModalClose.onclick).toBeNull();
       expect(DOM.sendModalNew.onclick).toBeNull();
+    });
+  });
+
+  describe('focus trap nos modais', () => {
+    const pressTab = (options = {}) => {
+      const event = new window.KeyboardEvent('keydown', {
+        key: 'Tab',
+        bubbles: true,
+        cancelable: true,
+        ...options,
+      });
+      document.dispatchEvent(event);
+      return event;
+    };
+
+    it('showModalElements (via showConfirm) prende o foco entre cancelar e confirmar', async () => {
+      const promise = showConfirm('Confirmar?');
+      expect(document.activeElement).toBe(DOM.confirmModalOk);
+
+      // Tab no último focável volta ao primeiro
+      const forward = pressTab();
+      expect(forward.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(DOM.confirmModalCancel);
+
+      // Dentro do modal o Tab comum não é interceptado
+      expect(pressTab().defaultPrevented).toBe(false);
+
+      // Shift+Tab no primeiro focável volta ao último
+      const backward = pressTab({ shiftKey: true });
+      expect(backward.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(DOM.confirmModalOk);
+
+      DOM.confirmModalCancel.click();
+      await expect(promise).resolves.toBe(false);
+    });
+
+    it('showAnexosModal prende o foco no conteúdo do modal', () => {
+      vi.useFakeTimers();
+      const extra = document.createElement('button');
+      extra.type = 'button';
+      extra.id = 'anexos-modal-extra';
+      DOM.anexosModal.querySelector('.modal').appendChild(extra);
+
+      showAnexosModal('Mensagem');
+      expect(document.activeElement).toBe(DOM.anexosModalClose);
+
+      const backward = pressTab({ shiftKey: true });
+      expect(backward.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(extra);
+
+      const forward = pressTab();
+      expect(forward.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(DOM.anexosModalClose);
+
+      DOM.anexosModalClose.click();
+      expect(DOM.anexosModal.classList.contains('hidden')).toBe(true);
+      vi.advanceTimersByTime(400);
+    });
+
+    it('showSendModal prende o foco entre Fechar e Novo registro', () => {
+      showSendModal('Email enviado com sucesso!', { offerNew: true });
+      expect(document.activeElement).toBe(DOM.sendModalNew);
+
+      const forward = pressTab();
+      expect(forward.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(DOM.sendModalClose);
+
+      const backward = pressTab({ shiftKey: true });
+      expect(backward.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(DOM.sendModalNew);
+
+      DOM.sendModalClose.click();
+      expect(DOM.sendModal.classList.contains('hidden')).toBe(true);
+
+      // Sem "Novo registro" o único focável é Fechar: o Tab fica preso nele
+      showSendModal('Erro ao enviar');
+      expect(document.activeElement).toBe(DOM.sendModalClose);
+      const only = pressTab();
+      expect(only.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(DOM.sendModalClose);
+      DOM.sendModalClose.click();
+    });
+  });
+
+  describe('reabertura de modal não acumula listeners de keydown', () => {
+    const countKeydown = calls => calls.filter(([type]) => type === 'keydown').length;
+    let addSpy;
+    let removeSpy;
+
+    const keydownCounts = () => ({
+      adds: countKeydown(addSpy.mock.calls),
+      removes: countKeydown(removeSpy.mock.calls),
+    });
+
+    beforeEach(() => {
+      addSpy = vi.spyOn(document, 'addEventListener');
+      removeSpy = vi.spyOn(document, 'removeEventListener');
+    });
+
+    it('showModalElements (via showConfirm)', async () => {
+      void showConfirm('Primeiro');
+      const before = keydownCounts();
+      const second = showConfirm('Segundo');
+
+      // A reabertura descarta o listener anterior antes de registrar o novo
+      expect(countKeydown(addSpy.mock.calls) - before.adds).toBe(1);
+      expect(countKeydown(removeSpy.mock.calls) - before.removes).toBe(1);
+
+      DOM.confirmModalOk.click();
+      await expect(second).resolves.toBe(true);
+    });
+
+    it('showAnexosModal', () => {
+      vi.useFakeTimers();
+      showAnexosModal('Primeiro');
+      const before = keydownCounts();
+      showAnexosModal('Segundo');
+
+      expect(countKeydown(addSpy.mock.calls) - before.adds).toBe(1);
+      expect(countKeydown(removeSpy.mock.calls) - before.removes).toBe(1);
+
+      DOM.anexosModalClose.click();
+      vi.advanceTimersByTime(400);
+    });
+
+    it('showSendModal', () => {
+      showSendModal('Primeiro');
+      const before = keydownCounts();
+      showSendModal('Segundo');
+
+      expect(countKeydown(addSpy.mock.calls) - before.adds).toBe(1);
+      expect(countKeydown(removeSpy.mock.calls) - before.removes).toBe(1);
+
+      DOM.sendModalClose.click();
     });
   });
 });
