@@ -294,7 +294,7 @@ mvn checkstyle:check 2>&1
 
 ---
 
-#### Testador (qualquer stack)
+#### Testador-Revisor (testes, qualquer stack)
 
 **Execução dos Testes:**
 
@@ -343,7 +343,7 @@ flutter test --reporter expanded 2>&1
 
 ---
 
-#### Revisor
+#### Testador-Revisor (revisão)
 
 - [ ] **Hierarquia respeitada**: bug funcional > segurança > lógica > performance > manutenibilidade > estilo
 - [ ] **Evidência**: cada alegação tem arquivo + linha + impacto
@@ -375,7 +375,7 @@ Devolva o resultado usando **exatamente este formato** (markdown estruturado):
 ```markdown
 ## Resumo da Execução
 
-**Agente:** [implementador | testador | revisor | detetive]
+**Agente:** [implementador | testador-revisor | detetive]
 **Tarefa:** [descrição resumida]
 
 ### Arquivos Alterados
