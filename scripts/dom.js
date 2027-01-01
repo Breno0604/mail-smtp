@@ -73,6 +73,7 @@ export function cacheDOM() {
 
   // Revisão
   fresh.revisaoCampos = document.getElementById('revisao-campos');
+  fresh.emailPreview = document.getElementById('email-preview');
   fresh.previewCorpo = document.getElementById('preview-corpo');
 
   // Send

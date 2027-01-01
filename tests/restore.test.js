@@ -112,6 +112,18 @@ describe('restore', () => {
       expect(state.equipamentos).toEqual(sampleRecord.equipamentos);
     });
 
+    it('should clear equipment control select errors on restore', () => {
+      DOM.instaladoEquip.classList.add('error');
+      DOM.retiradoEquip.classList.add('error');
+      DOM.instaladoEquip.setAttribute('aria-invalid', 'true');
+
+      applyRecord(sampleRecord);
+
+      expect(DOM.instaladoEquip.classList.contains('error')).toBe(false);
+      expect(DOM.retiradoEquip.classList.contains('error')).toBe(false);
+      expect(DOM.instaladoEquip.hasAttribute('aria-invalid')).toBe(false);
+    });
+
     it('should restore lastTipoOrdem', () => {
       applyRecord(sampleRecord);
       expect(state.lastTipoOrdem).toBe('ADEQUACAO SMF');

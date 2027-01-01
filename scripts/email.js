@@ -41,28 +41,51 @@ export function matchCondition(condicao, data) {
   return condicao.negado ? !result : result;
 }
 
+// Valor preenchido = tem conteúdo após remover espaços (pré-visualização). A
+// validação estrita continua acontecendo só no envio.
+function isFilled(value) {
+  return value !== undefined && value !== null && String(value).trim() !== '';
+}
+
+function lookupPlaceholder(nome, data) {
+  return data.retorno?.[nome] ?? data.iniciais?.[nome];
+}
+
 function resolvePlaceholders(texto, data) {
   return texto.replace(/\{([^{}]+)\}/g, (_match, nome) => {
-    const valor = data.retorno?.[nome] ?? data.iniciais?.[nome];
+    const valor = lookupPlaceholder(nome, data);
     if (valor === undefined || valor === null || valor === '') return '(nao preenchido)';
     return String(valor);
   });
 }
 
-export function applyRetornoTemplate(tipo, data) {
+// Blocos com vários placeholders (frases montadas com vários campos) só aparecem
+// quando todos eles estão preenchidos.
+function blockIsFilled(texto, data) {
+  return [...texto.matchAll(/\{([^{}]+)\}/g)].every(([, nome]) =>
+    isFilled(lookupPlaceholder(nome, data))
+  );
+}
+
+export function applyRetornoTemplate(tipo, data, { onlyFilled = false } = {}) {
   const template = retornoTemplates[tipo];
   if (!template) return null;
 
   const variante = template.find(v => matchCondition(v.condicao, data));
   if (!variante) return null;
 
-  return variante.blocos
+  const texto = variante.blocos
     .filter(bloco => matchCondition(bloco.condicao, data))
+    .filter(bloco => !onlyFilled || blockIsFilled(bloco.texto, data))
     .map(bloco => resolvePlaceholders(bloco.texto, data))
     .join('\n');
+
+  return onlyFilled ? texto.trim() : texto;
 }
 
-export function composeEmail(data) {
+// onlyFilled: modo pré-visualização — omite estruturalmente os itens não preenchidos.
+// Sem a opção, o corpo do e-mail enviado é gerado exatamente como antes.
+export function composeEmail(data, { onlyFilled = false } = {}) {
   let body = '';
 
   const headerFields = [
@@ -77,22 +100,30 @@ export function composeEmail(data) {
 
   headerFields.forEach(field => {
     const raw = data.iniciais?.[field.nome] || '';
+    if (onlyFilled && !isFilled(raw)) return;
     body += `${field.label}: ${normalizeText(raw || '\u2014')}\n`;
   });
 
   body += '\n';
 
+  const partFilter = onlyFilled ? isFilled : Boolean;
+
   const lider = data.iniciais?.lider || '';
   const parceiro = data.iniciais?.parceiro || '';
-  const tecnicos = [lider, parceiro].filter(Boolean).join(' E ');
-  body += `TECNICOS: ${normalizeText(tecnicos || '\u2014')}\n`;
+  const tecnicos = [lider, parceiro].filter(partFilter).join(' E ');
+  if (!onlyFilled || isFilled(tecnicos)) {
+    body += `TECNICOS: ${normalizeText(tecnicos || '\u2014')}\n`;
+  }
 
   const dataRaw = data.iniciais?.data || '';
   const horaInicio = data.iniciais?.hora_inicio || '';
   const horaFim = data.iniciais?.hora_fim || '';
   const dataFormatada = dataRaw ? formatDate(dataRaw, { dateOnly: true }) : '';
-  const dataParts = [dataFormatada, horaInicio, horaFim ? `AS ${horaFim}` : ''].filter(Boolean);
-  body += `DATA: ${normalizeText(dataParts.join(' ') || '\u2014')}\n`;
+  const dataParts = [dataFormatada, horaInicio, horaFim ? `AS ${horaFim}` : ''].filter(partFilter);
+  const dataTexto = dataParts.join(' ');
+  if (!onlyFilled || isFilled(dataTexto)) {
+    body += `DATA: ${normalizeText(dataTexto || '\u2014')}\n`;
+  }
 
   if (data.equipamentos.instaladoEquip === 'SIM') {
     const installedItems = Object.keys(data.equipamentos.instalados)
@@ -122,17 +153,21 @@ export function composeEmail(data) {
 
   const tipo = data.iniciais?.['tipo-ordem'] || '';
 
-  const textoPersonalizado = applyRetornoTemplate(tipo, data);
+  const textoPersonalizado = applyRetornoTemplate(tipo, data, { onlyFilled });
 
   if (textoPersonalizado) {
     body += '\n\n' + normalizeText(textoPersonalizado) + '\n';
   } else {
     const retornoFields = getRetornoFields(tipo);
-    const hasRetorno = retornoFields.some(field => data.retorno && field.nome in data.retorno);
-    if (hasRetorno) {
+    const visibleFields = retornoFields.filter(
+      field =>
+        data.retorno &&
+        field.nome in data.retorno &&
+        (!onlyFilled || isFilled(data.retorno[field.nome]))
+    );
+    if (visibleFields.length > 0) {
       body += '\n\n';
-      retornoFields.forEach(field => {
-        if (!data.retorno || !(field.nome in data.retorno)) return;
+      visibleFields.forEach(field => {
         const val = data.retorno[field.nome];
         body += `${normalizeText(field.label)}: ${normalizeText(val || '(nao preenchido)')}\n`;
       });
@@ -140,10 +175,12 @@ export function composeEmail(data) {
     }
   }
 
-  return body;
+  return onlyFilled ? body.trim() : body;
 }
 
 export function updateLivePreview() {
   const data = collectAllData();
-  DOM.previewCorpo.textContent = composeEmail(data);
+  const preview = composeEmail(data, { onlyFilled: true });
+  DOM.previewCorpo.textContent = preview;
+  DOM.emailPreview.classList.toggle('hidden', preview === '');
 }

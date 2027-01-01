@@ -731,4 +731,174 @@ describe('email', () => {
       });
     });
   });
+
+  // Pré-visualização da seção Revisão: mesma composição do e-mail, omitindo
+  // estruturalmente o que não está preenchido (valor vazio ou só com espaços).
+  describe('composeEmail no modo pré-visualização (onlyFilled)', () => {
+    const previewData = retorno => ({
+      iniciais: {
+        'tipo-ordem': 'INSPECAO UC CORTADA I15',
+        uc: '12345',
+        placa: '',
+        notificado: '   ',
+      },
+      equipamentos: { instaladoEquip: 'NAO', retiradoEquip: 'NAO', instalados: {}, retirados: {} },
+      retorno,
+    });
+
+    it('omits empty iniciais fields and shows only filled ones', () => {
+      const body = composeEmail(previewData({}), { onlyFilled: true });
+      expect(body).toBe('TIPO: INSPECAO UC CORTADA I15\nUC: 12345');
+      expect(body).not.toContain('—');
+    });
+
+    it('omits TECNICOS and DATA lines when their fields are empty', () => {
+      const body = composeEmail(previewData({}), { onlyFilled: true });
+      expect(body).not.toContain('TECNICOS');
+      expect(body).not.toContain('DATA');
+    });
+
+    it('shows TECNICOS and DATA with only the filled parts', () => {
+      const base = previewData({});
+      const body = composeEmail(
+        {
+          ...base,
+          iniciais: {
+            ...base.iniciais,
+            lider: 'ANDRE',
+            data: '2026-12-01',
+            hora_inicio: '08:00',
+          },
+        },
+        { onlyFilled: true }
+      );
+      expect(body).toContain('TECNICOS: ANDRE');
+      expect(body).toContain('DATA: 01/12/2026 08:00');
+      expect(body).not.toContain(' AS ');
+    });
+
+    it('shows a composed template sentence only when every field in it is filled', () => {
+      const parcial = composeEmail(
+        previewData({ 'situacao-cliente': 'CORTADO', ramal: 'COM RAMAL' }),
+        { onlyFilled: true }
+      );
+      expect(parcial).not.toContain('CLIENTE ENCONTRADO');
+      expect(parcial).toContain('SITUACAO: CORTADO');
+      expect(parcial).toContain('RAMAL: COM RAMAL');
+      expect(parcial).not.toContain('NAO PREENCHIDO');
+
+      const completo = composeEmail(
+        previewData({
+          'situacao-cliente': 'CORTADO',
+          ramal: 'COM RAMAL',
+          medicao: 'COM MEDIÇÃO',
+          jump: 'COM JUMP',
+          chaves: 'COM CHAVE',
+        }),
+        { onlyFilled: true }
+      );
+      expect(completo).toContain(
+        'CLIENTE ENCONTRADO CORTADO, COM RAMAL, COM MEDICAO, COM JUMP, COM CHAVE'
+      );
+    });
+
+    it('treats whitespace-only values as empty in template blocks', () => {
+      const body = composeEmail(
+        previewData({
+          'situacao-cliente': '   ',
+          ramal: 'COM RAMAL',
+          medicao: 'COM MEDIÇÃO',
+          jump: 'COM JUMP',
+          chaves: 'COM CHAVE',
+        }),
+        { onlyFilled: true }
+      );
+      expect(body).not.toContain('CLIENTE ENCONTRADO');
+      expect(body).not.toContain('SITUACAO:');
+      expect(body).toContain('RAMAL: COM RAMAL');
+    });
+
+    it('shows filled equipment items in preview and omits empty ones', () => {
+      const base = previewData({});
+      const body = composeEmail(
+        {
+          ...base,
+          equipamentos: {
+            instaladoEquip: 'SIM',
+            retiradoEquip: 'SIM',
+            instalados: { medidor: '2', conjunto: '   ' },
+            retirados: { display: '1' },
+          },
+        },
+        { onlyFilled: true }
+      );
+      expect(body).toContain('EQUIPAMENTOS INSTALADOS:\nMEDIDOR: 2');
+      expect(body).not.toContain('CONJUNTO');
+      expect(body).toContain('EQUIPAMENTOS RETIRADOS:\nDISPLAY: 1');
+    });
+
+    it('omits equipment headers in preview when SIM has no filled items', () => {
+      const base = previewData({});
+      const body = composeEmail(
+        {
+          ...base,
+          equipamentos: {
+            instaladoEquip: 'SIM',
+            retiradoEquip: 'SIM',
+            instalados: { medidor: '  ' },
+            retirados: {},
+          },
+        },
+        { onlyFilled: true }
+      );
+      expect(body).not.toContain('EQUIPAMENTOS INSTALADOS');
+      expect(body).not.toContain('EQUIPAMENTOS RETIRADOS');
+    });
+
+    it('produces the exact pre-existing sent body when the option is not used', () => {
+      const data = {
+        iniciais: {
+          'tipo-ordem': 'INSPECAO UC CORTADA I15',
+          uc: '12345',
+          notificado: 'SIM',
+        },
+        equipamentos: {
+          instaladoEquip: 'SIM',
+          retiradoEquip: 'NAO',
+          instalados: { medidor: '2' },
+          retirados: {},
+        },
+        retorno: {},
+      };
+      expect(composeEmail(data)).toBe(
+        'TIPO: INSPECAO UC CORTADA I15\n' +
+          'OS: —\n' +
+          'UC: 12345\n' +
+          'MUNICIPIO: —\n' +
+          'NOTIFICADO: SIM\n' +
+          'PLACA: —\n' +
+          'COORDENADAS: —\n' +
+          '\n' +
+          'TECNICOS: —\n' +
+          'DATA: —\n' +
+          '\nEQUIPAMENTOS INSTALADOS:\n' +
+          'MEDIDOR: 2' +
+          '\n\nCLIENTE ENCONTRADO (NAO PREENCHIDO), (NAO PREENCHIDO), (NAO PREENCHIDO), (NAO PREENCHIDO), (NAO PREENCHIDO)\n' +
+          'VIAVEL RETIRAR (NAO PREENCHIDO)\n' +
+          'APLICADO TOI: (NAO PREENCHIDO)\n' +
+          '\n' +
+          '(NAO PREENCHIDO)\n'
+      );
+    });
+
+    it('keeps the sent email body unchanged when the option is not used', () => {
+      const vazio = previewData({});
+      const email = composeEmail(vazio);
+      expect(email).toContain('PLACA: —');
+      expect(email).toContain('TECNICOS: —');
+      expect(email).toContain('DATA: —');
+      expect(email).toContain('(NAO PREENCHIDO)');
+      expect(email).not.toBe(composeEmail(vazio, { onlyFilled: true }));
+    });
+  });
 });

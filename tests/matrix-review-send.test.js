@@ -155,21 +155,73 @@ describe('matrix review/send', () => {
     expect(textarea.closest('#revisao-campos')).toBeTruthy();
     expect(textarea.value).toBe('Servico executado no local');
     expect(state.retorno.descricao).toBe('Servico executado no local');
-    // Pré-visualização gerada a partir do registro reaberto = e-mail original.
-    expect(DOM.previewCorpo.textContent).toBe(composeEmail({ iniciais, retorno, equipamentos }));
+    // Pré-visualização do registro reaberto = e-mail original (sem espaços nas pontas).
+    expect(DOM.previewCorpo.textContent).toBe(
+      composeEmail({ iniciais, retorno, equipamentos }).trim()
+    );
+    expect(DOM.emailPreview.classList.contains('hidden')).toBe(false);
 
     await saveState();
     expect((await getRecord('legacy-sent-desc')).status).toBe('sent');
   });
 
-  it('T30 revisão vazia mostra travessões e nenhum placeholder cru', () => {
+  it('T30 revisão vazia não mostra texto e mantém a caixa da pré-visualização oculta', () => {
     updateLivePreview();
 
     const preview = DOM.previewCorpo.textContent;
-    expect(preview).toContain('TIPO: —');
-    expect(preview).toContain('COORDENADAS: —');
-    expect(preview).toContain('TECNICOS: —');
+    expect(preview).toBe('');
+    expect(DOM.emailPreview.classList.contains('hidden')).toBe(true);
     expect(preview).not.toMatch(/\{[^}]+\}/);
+  });
+
+  it('T30b campo preenchido entra na revisão e some ao ser limpo', () => {
+    renderIniciais();
+    document.getElementById('uc').value = '12345';
+    collectIniciais();
+
+    updateLivePreview();
+    expect(DOM.previewCorpo.textContent).toBe('UC: 12345');
+    expect(DOM.emailPreview.classList.contains('hidden')).toBe(false);
+
+    document.getElementById('uc').value = '';
+    collectIniciais();
+
+    updateLivePreview();
+    expect(DOM.previewCorpo.textContent).toBe('');
+    expect(DOM.emailPreview.classList.contains('hidden')).toBe(true);
+  });
+
+  it('T30c frase composta só aparece na revisão quando todos os campos dela estão preenchidos', () => {
+    DOM.tipoOrdem.value = 'INSPECAO UC CORTADA I15';
+    renderRetorno();
+    syncTipo();
+
+    setSelect('situacao-cliente', 'CORTADO');
+    setSelect('ramal', 'COM RAMAL');
+    updateLivePreview();
+    expect(DOM.previewCorpo.textContent).not.toContain('CLIENTE ENCONTRADO');
+
+    setSelect('medicao', 'COM MEDIÇÃO');
+    setSelect('jump', 'COM JUMP');
+    setSelect('chaves', 'COM CHAVE');
+    updateLivePreview();
+    expect(DOM.previewCorpo.textContent).toContain(
+      'CLIENTE ENCONTRADO CORTADO, COM RAMAL, COM MEDICAO, COM JUMP, COM CHAVE'
+    );
+  });
+
+  it('T30d campo Descrição do Serviço segue visível na revisão mesmo vazio', () => {
+    DOM.tipoOrdem.value = 'ADEQUACAO SMF';
+    renderRetorno();
+
+    updateLivePreview();
+    expect(DOM.previewCorpo.textContent).toBe('');
+    expect(DOM.emailPreview.classList.contains('hidden')).toBe(true);
+
+    const grupo = document.querySelector('#revisao-campos [data-field-nome="descricao"]');
+    expect(grupo).toBeTruthy();
+    expect(grupo.style.display).not.toBe('none');
+    expect(document.getElementById('descricao').value).toBe('');
   });
 
   it('T31 placeholders ausentes viram (nao preenchido) e nunca ficam crus', () => {

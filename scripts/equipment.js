@@ -3,6 +3,25 @@ import { debouncedSave } from './persistence.js';
 import { INPUT_CLASS } from './styles.js';
 import { EQUIPMENT_KEYS } from './equipment-keys.js';
 import { updateFilledClass } from './filled-state.js';
+import { addBlurValidation, clearError } from './validation.js';
+
+const CONTROL_SELECT_IDS = ['instalado-equip', 'retirado-equip'];
+const wiredControlSelects = new WeakSet();
+
+/**
+ * Limpa o erro dos selects de controle (reset/restauração não herdam o vermelho
+ * de um envio anterior) e liga a limpeza reativa uma única vez por elemento.
+ */
+function prepareControlSelects() {
+  CONTROL_SELECT_IDS.forEach(id => {
+    const select = document.getElementById(id);
+    if (!select) return;
+    clearError(select);
+    if (wiredControlSelects.has(select)) return;
+    wiredControlSelects.add(select);
+    addBlurValidation(select);
+  });
+}
 
 /**
  * Render all equipment checkboxes into the DOM
@@ -10,6 +29,7 @@ import { updateFilledClass } from './filled-state.js';
 export function renderEquipamentos() {
   renderCheckboxes('instalados');
   renderCheckboxes('retirados');
+  prepareControlSelects();
   // Clear stale field inputs before restoring from state
   const camposInstalados = document.getElementById('campos-instalados');
   const camposRetirados = document.getElementById('campos-retirados');
@@ -173,6 +193,7 @@ function showField(tipo, equipKey) {
 
   wrapper.appendChild(input);
   wrapper.appendChild(label);
+  addBlurValidation(input);
   insertFieldInFixedOrder(container, wrapper, equipKey);
 
   // Restore value if exists

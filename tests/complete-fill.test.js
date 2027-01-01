@@ -248,5 +248,8 @@ describe('complete fill persistence', () => {
 
     expect(DOM.previewCorpo.textContent).toContain('11111');
     expect(DOM.previewCorpo.textContent).toContain('ANDRE DE SOUSA CARVALHO');
+    expect(DOM.previewCorpo.textContent).not.toContain('—');
+    expect(DOM.previewCorpo.textContent).not.toContain('(NAO PREENCHIDO)');
+    expect(DOM.emailPreview.classList.contains('hidden')).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import {
   toggleFieldVisibility,
   updateFieldValue,
 } from '../scripts/equipment.js';
+import { validateSection } from '../scripts/validation.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { state } from '../scripts/state.js';
 import { EQUIPMENT_KEYS } from '../scripts/equipment-keys.js';
@@ -230,6 +231,88 @@ describe('equipment', () => {
       const conjInput = document.querySelector('#campos-instalados [data-equip="conjunto"] input');
       expect(conjInput.value).toBe('222');
       expect(conjInput.classList.contains('is-filled')).toBe(true);
+    });
+  });
+
+  describe('limpeza do estado de erro em Equipamentos', () => {
+    function markError(el) {
+      el.classList.add('error');
+      el.setAttribute('aria-invalid', 'true');
+    }
+
+    it('limpa o erro do select estático ao escolher uma opção', () => {
+      renderEquipamentos();
+      const instalado = document.getElementById('instalado-equip');
+      const retirado = document.getElementById('retirado-equip');
+      markError(instalado);
+      markError(retirado);
+
+      instalado.value = 'SIM';
+      instalado.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(instalado.classList.contains('error')).toBe(false);
+      expect(instalado.hasAttribute('aria-invalid')).toBe(false);
+
+      retirado.value = 'NAO';
+      retirado.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(retirado.classList.contains('error')).toBe(false);
+      expect(retirado.hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    it('limpa o erro do campo numérico no input', () => {
+      renderEquipamentos();
+      toggleFieldVisibility('instalados', 'medidor', true);
+      const input = document.querySelector('#campos-instalados input[type="number"]');
+      markError(input);
+
+      input.value = '12';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(input.classList.contains('error')).toBe(false);
+      expect(input.hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    it('limpa o erro do campo numérico no change', () => {
+      renderEquipamentos();
+      toggleFieldVisibility('instalados', 'medidor', true);
+      const input = document.querySelector('#campos-instalados input[type="number"]');
+      markError(input);
+
+      input.value = '7';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(input.classList.contains('error')).toBe(false);
+    });
+
+    it('renderEquipamentos limpa o erro dos selects de controle', () => {
+      renderEquipamentos();
+      const instalado = document.getElementById('instalado-equip');
+      const retirado = document.getElementById('retirado-equip');
+      markError(instalado);
+      markError(retirado);
+
+      renderEquipamentos();
+
+      expect(instalado.classList.contains('error')).toBe(false);
+      expect(retirado.classList.contains('error')).toBe(false);
+      expect(instalado.hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    it('mantém a regra do grupo SIM na revalidação', () => {
+      renderEquipamentos();
+      const instalado = document.getElementById('instalado-equip');
+      const retirado = document.getElementById('retirado-equip');
+      instalado.value = 'SIM';
+      toggleSectionVisibility('instalados');
+      retirado.value = 'NAO';
+      state.equipamentos.retiradoEquip = 'NAO';
+
+      expect(validateSection(2)).toBe(false);
+      expect(instalado.classList.contains('error')).toBe(true);
+
+      // A limpeza reativa não aprova o grupo incompleto
+      instalado.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(instalado.classList.contains('error')).toBe(false);
+
+      expect(validateSection(2)).toBe(false);
+      expect(instalado.classList.contains('error')).toBe(true);
     });
   });
 
