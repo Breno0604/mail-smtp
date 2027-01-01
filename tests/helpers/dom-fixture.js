@@ -68,6 +68,10 @@ export function createTestDOM(opts = {}) {
         <div class="sec-body">
           <p id="retorno-desc">—</p>
           <div id="retorno-placeholder"></div>
+          <p class="ret-placeholder hidden" id="retorno-info">
+            A descrição do serviço está na seção Revisão. Preencha-a somente com informações
+            adicionais.
+          </p>
           <div id="retorno-campos"></div>
         </div>
       </section>
@@ -147,6 +151,7 @@ export function createTestDOM(opts = {}) {
       <section class="sec-card" id="sec-revisao">
         <div class="sec-head"><span class="sec-num">5</span> Revisão</div>
         <div class="sec-body">
+          <div id="revisao-campos"></div>
           <div id="preview-corpo">—</div>
         </div>
       </section>

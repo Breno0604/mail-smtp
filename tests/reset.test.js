@@ -24,6 +24,8 @@ describe('reset', () => {
 
     // Populate some DOM elements
     DOM.retornoCampos.innerHTML = '<p>retorno content</p>';
+    DOM.revisaoCampos.innerHTML = '<p>descricao content</p>';
+    DOM.retornoInfo.classList.remove('hidden');
     DOM.previewGrid.innerHTML = '<div class="preview-item">preview</div>';
     DOM.errorMsg.style.display = 'block';
     DOM.errorMsg.textContent = 'Some error';
@@ -59,6 +61,8 @@ describe('reset', () => {
       resetForm();
 
       expect(DOM.retornoCampos.innerHTML).toBe('');
+      expect(DOM.revisaoCampos.innerHTML).toBe('');
+      expect(DOM.retornoInfo.classList.contains('hidden')).toBe(true);
       expect(DOM.checkboxesInstalados.children.length).toBeGreaterThan(0);
       expect(DOM.camposInstalados.innerHTML).toBe('');
       expect(DOM.camposRetirados.innerHTML).toBe('');

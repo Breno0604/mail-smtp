@@ -85,7 +85,7 @@ Se a conta corporativa bloquear a opção “Qualquer pessoa”, será necessár
 ## 5. Testar
 
 1. Faça um envio real pelo sistema.
-2. Confira se a linha apareceu ao final da planilha com as 13 colunas: os 12 campos do Setor 1, na ordem da tela, e **Retorno** com o texto final da Revisão em uma linha só.
+2. Confira se a linha apareceu ao final da planilha com as 13 colunas: os 12 campos do Setor 1, na ordem da tela, e **Retorno** com o texto da pré-visualização do e-mail (seção Revisão) em uma linha só — é o mesmo corpo enviado por e-mail.
 3. A data aparece no formato `dd/mm/aaaa` (ex.: `25/12/2026`).
 4. Campos vazios aparecem como `-`.
 5. Faça outro envio para confirmar que as linhas anteriores permanecem.

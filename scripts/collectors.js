@@ -18,6 +18,16 @@ export function collectIniciais() {
 }
 
 /**
+ * Grupos de campos de retorno renderizados: seção Retorno + campo da seção Revisão.
+ * @returns {HTMLElement[]}
+ */
+export function getRetornoFieldGroups() {
+  return [DOM.retornoCampos, DOM.revisaoCampos].flatMap(container =>
+    container ? Array.from(container.querySelectorAll('[data-field-nome]')) : []
+  );
+}
+
+/**
  * Collect retorno fields from DOM and update state
  * @returns {Object} Collected retorno data
  */
@@ -30,9 +40,11 @@ export function collectRetorno() {
 
   const fields = getRetornoFields(tipo);
   const data = {};
+  const groups = new Map();
+  getRetornoFieldGroups().forEach(group => groups.set(group.dataset.fieldNome, group));
 
   fields.forEach(field => {
-    const group = DOM.retornoCampos.querySelector(`[data-field-nome="${field.nome}"]`);
+    const group = groups.get(field.nome);
     if (!group || group.style.display === 'none') return;
 
     const el = document.getElementById(field.nome);

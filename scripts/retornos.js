@@ -7,7 +7,11 @@ import { INPUT_CREATORS } from './iniciais.js';
 import { ensureSelectOption } from './utils.js';
 import { clearFieldError, showToast } from './ui.js';
 import { updateFilledClass } from './filled-state.js';
-import { collectRetorno } from './collectors.js';
+import { collectRetorno, getRetornoFieldGroups } from './collectors.js';
+
+// Campo do retorno que é exibido na seção 5 (Revisão), acima da pré-visualização
+// do e-mail. Continua em state.retorno (coleta, validação, e-mail, histórico).
+const REVISAO_FIELD_NAMES = new Set(['descricao']);
 
 export function renderRetorno() {
   const tipo = DOM.tipoOrdem?.value || '';
@@ -19,6 +23,8 @@ export function renderRetorno() {
   DOM.retornoDesc.replaceChildren(tipoSpan);
 
   DOM.retornoCampos.innerHTML = '';
+  DOM.revisaoCampos.innerHTML = '';
+  DOM.retornoInfo.classList.add('hidden');
 
   if (!tipo) {
     DOM.retornoPlaceholder.style.display = '';
@@ -28,63 +34,76 @@ export function renderRetorno() {
   DOM.retornoPlaceholder.style.display = 'none';
 
   const fields = getRetornoFields(tipo);
-  const linhas = agruparPorLinha(fields);
+  const retornoFields = fields.filter(field => !REVISAO_FIELD_NAMES.has(field.nome));
+  const revisaoFields = fields.filter(field => REVISAO_FIELD_NAMES.has(field.nome));
 
-  linhas.forEach(camposLinha => {
+  renderFieldRows(DOM.retornoCampos, retornoFields, fields);
+  renderFieldRows(DOM.revisaoCampos, revisaoFields, fields);
+
+  // Tipos cujo retorno tem apenas a descrição: a seção Retorno só aponta onde ela está.
+  if (retornoFields.length === 0) {
+    DOM.retornoInfo.classList.remove('hidden');
+  }
+
+  updateConditionalFields(fields);
+}
+
+function renderFieldRows(container, fields, allFields) {
+  agruparPorLinha(fields).forEach(camposLinha => {
     const isMultiCampo = camposLinha.length > 1;
     const rowDiv = document.createElement('div');
     rowDiv.className = isMultiCampo ? 'flex gap-3 mb-4' : 'mb-4';
 
     camposLinha.forEach(field => {
-      const group = document.createElement('div');
-      group.className = isMultiCampo ? 'field-group flex-1' : 'field-group';
-      group.dataset.fieldNome = field.nome;
-
-      if (field.condicional) {
-        group.dataset.condicionalRef = field.condicional.campoRef;
-        group.dataset.condicionalVal = field.condicional.valor;
-        group.style.display = 'none';
-      }
-
-      const label = document.createElement('label');
-      label.setAttribute('for', field.nome);
-      label.className = 'floating-label';
-      label.textContent = field.label;
-
-      const creator = INPUT_CREATORS[field.tipo] ?? INPUT_CREATORS.text;
-      const input = creator(field);
-      input.id = field.nome;
-      if (input.tagName !== 'SELECT') input.placeholder = ' ';
-      input.setAttribute('data-required', '');
-      input.setAttribute('aria-required', 'true');
-
-      addBlurValidation(input);
-      input.addEventListener('input', () => {
-        state.retorno[field.nome] = input.value;
-        debouncedSave();
-      });
-      input.addEventListener('change', () => {
-        state.retorno[field.nome] = input.value;
-        debouncedSave();
-      });
-
-      if (hasConditionalDependents(field.nome, fields)) {
-        input.addEventListener('change', () => updateConditionalFields(fields));
-      }
-
-      const errorSpan = document.createElement('span');
-      errorSpan.className = 'field-error';
-
-      group.appendChild(input);
-      group.appendChild(label);
-      group.appendChild(errorSpan);
-      rowDiv.appendChild(group);
+      rowDiv.appendChild(createFieldGroup(field, isMultiCampo, allFields));
     });
 
-    DOM.retornoCampos.appendChild(rowDiv);
+    container.appendChild(rowDiv);
   });
+}
 
-  updateConditionalFields(fields);
+function createFieldGroup(field, isMultiCampo, allFields) {
+  const group = document.createElement('div');
+  group.className = isMultiCampo ? 'field-group flex-1' : 'field-group';
+  group.dataset.fieldNome = field.nome;
+
+  if (field.condicional) {
+    group.dataset.condicionalRef = field.condicional.campoRef;
+    group.dataset.condicionalVal = field.condicional.valor;
+    group.style.display = 'none';
+  }
+
+  const label = document.createElement('label');
+  label.setAttribute('for', field.nome);
+  label.className = 'floating-label';
+  label.textContent = field.label;
+
+  const creator = INPUT_CREATORS[field.tipo] ?? INPUT_CREATORS.text;
+  const input = creator(field);
+  input.id = field.nome;
+  if (input.tagName !== 'SELECT') input.placeholder = ' ';
+  input.setAttribute('data-required', '');
+  input.setAttribute('aria-required', 'true');
+
+  addBlurValidation(input);
+  const syncState = () => {
+    state.retorno[field.nome] = input.value;
+    debouncedSave();
+  };
+  input.addEventListener('input', syncState);
+  input.addEventListener('change', syncState);
+
+  if (hasConditionalDependents(field.nome, allFields)) {
+    input.addEventListener('change', () => updateConditionalFields(allFields));
+  }
+
+  const errorSpan = document.createElement('span');
+  errorSpan.className = 'field-error';
+
+  group.appendChild(input);
+  group.appendChild(label);
+  group.appendChild(errorSpan);
+  return group;
 }
 
 function agruparPorLinha(fields) {
@@ -123,10 +142,12 @@ function updateConditionalFields(fields) {
     clearFieldError(input);
   };
 
+  const groups = new Map(getRetornoFieldGroups().map(group => [group.dataset.fieldNome, group]));
+
   fields.forEach(field => {
     if (!field.condicional) return;
 
-    const group = DOM.retornoCampos.querySelector(`[data-field-nome="${field.nome}"]`);
+    const group = groups.get(field.nome);
     if (!group) return;
 
     const controlEl = document.getElementById(field.condicional.campoRef);

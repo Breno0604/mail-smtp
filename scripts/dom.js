@@ -47,6 +47,7 @@ export function cacheDOM() {
   // Retorno
   fresh.retornoDesc = document.getElementById('retorno-desc');
   fresh.retornoPlaceholder = document.getElementById('retorno-placeholder');
+  fresh.retornoInfo = document.getElementById('retorno-info');
   fresh.retornoCampos = document.getElementById('retorno-campos');
 
   // Equipamentos
@@ -71,6 +72,7 @@ export function cacheDOM() {
   fresh.fileUploadBtn = document.getElementById('file-upload-btn');
 
   // Revisão
+  fresh.revisaoCampos = document.getElementById('revisao-campos');
   fresh.previewCorpo = document.getElementById('preview-corpo');
 
   // Send

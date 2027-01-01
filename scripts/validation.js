@@ -1,7 +1,7 @@
 import { DOM } from './dom.js';
 import { state } from './state.js';
 import { showError, hideError, setFieldError, clearFieldError, showAnexosModal } from './ui.js';
-import { collectRetorno } from './collectors.js';
+import { collectRetorno, getRetornoFieldGroups } from './collectors.js';
 import { iniciaisFields as fieldsIniciais } from './fields.js';
 import { parseCoordinates, isCoordinatesInRange } from './utils.js';
 import {
@@ -301,7 +301,7 @@ function validateSection3() {
 
   // Iterar sobre todos os campos individuais usando [data-field-nome]
   // Isso funciona tanto para layout antigo (um campo por .mb-4) quanto novo (múltiplos campos por linha flex)
-  const fieldGroups = DOM.retornoCampos.querySelectorAll('[data-field-nome]');
+  const fieldGroups = getRetornoFieldGroups();
   let valid = true;
 
   fieldGroups.forEach(group => {

@@ -133,6 +133,14 @@ describe('restore', () => {
       expect(state.retorno).toEqual({ descricao: 'Restored description' });
     });
 
+    it('should restore descricao into the Revisão field', () => {
+      applyRecord(sampleRecord);
+      const textarea = document.getElementById('descricao');
+      expect(textarea.value).toBe('Restored description');
+      expect(DOM.revisaoCampos.contains(textarea)).toBe(true);
+      expect(DOM.retornoCampos.querySelector('[data-field-nome="descricao"]')).toBeNull();
+    });
+
     it('should restore _createdAt', () => {
       applyRecord(sampleRecord);
       expect(state._createdAt).toBe('2024-01-01T10:00:00.000Z');
