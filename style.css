@@ -60,6 +60,11 @@
   --color-border-strong: #cbd5e1;
   --color-overlay: rgba(15, 23, 42, 0.48);
 
+  /* Canais RGB dos hex acima: o Tailwind usa para modificadores de opacidade (/50, /70). */
+  --color-primary-rgb: 37 99 235;
+  --color-border-rgb: 226 232 240;
+  --color-surface-muted-rgb: 248 250 252;
+
   /* ── Field states (fundos leves, bordas distintas) ──────────────────────── */
   --color-field-empty-bg: #f5f9ff;
   --color-field-empty-border: #2563eb;
@@ -113,10 +118,12 @@
 }
 
 /* ── Escala tipográfica (base 16px) ────────────────────────────────────────
-   0.6875rem (11px) — rótulo do equipamento em telas ≤340px (.equip-option-label)
-   0.7rem    (11px) — ícone de informação de anexos (.anexos-info-btn)
-   0.75rem   (12px) — meta, erros, badges e números de seção
-                       (.sidebar-item-meta, .field-error, .sidebar-status, .sec-num)
+   Piso de 12px: nenhum texto visível abaixo de 0.75rem (os clamp() têm mínimo
+   de 12px). O único 0 é o botão de ícone, onde não há texto (.btn-new-form).
+   0.75rem   (12px) — menor tamanho: meta, erros, badges, números de seção,
+                       rótulo do equipamento e ícone de informação
+                       (.sidebar-item-meta, .field-error, .sidebar-status, .sec-num,
+                        .equip-option-label, .anexos-info-btn, .preview-badge)
    0.8125rem (13px) — botões pequenos (.sidebar-btn)
    0.875rem  (14px) — botões padrão, títulos de item (.btn, .sidebar-item-title)
    1rem      (16px) — cabeçalhos de seção (.sec-head)
@@ -129,6 +136,15 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 /* === Base === */
+/* Inter variável (100–900) servida localmente a partir de fonts/. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/inter-latin.woff2') format('woff2');
+}
+
 html {
   scroll-behavior: smooth;
   overscroll-behavior-y: contain;
@@ -148,7 +164,7 @@ body {
     Roboto,
     Helvetica,
     Arial,
-    sans-serif !important;
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-transform: uppercase;
@@ -193,9 +209,9 @@ body {
 }
 
 /* === Section cards === */
-.sec-card {
-  margin-left: 0 !important;
-  margin-right: 0 !important;
+section.sec-card {
+  margin-left: 0;
+  margin-right: 0;
   min-width: 0;
   background: var(--color-surface);
   border: 2px solid var(--color-section-border);
@@ -243,7 +259,7 @@ body {
   min-width: 0;
 }
 .sec-body .gap-3 {
-  gap: var(--space-2) !important;
+  gap: var(--space-2);
 }
 .sec-card .grid > *,
 .sec-body .flex > *,
@@ -307,15 +323,15 @@ body {
 #campos-retirados > :last-child,
 #sec-equip-instalados > :last-child,
 #sec-equip-retirados > :last-child {
-  margin-bottom: 0 !important;
+  margin-bottom: 0;
 }
 #sec-equipamentos .mb-4:has(+ .hidden:last-child),
 #sec-equip-retirados {
-  margin-bottom: 0 !important;
+  margin-bottom: 0;
 }
 #sec-equip-instalados:has(#campos-instalados:empty) .equip-checkboxes-grid,
 #sec-equip-retirados:has(#campos-retirados:empty) .equip-checkboxes-grid {
-  margin-bottom: 0 !important;
+  margin-bottom: 0;
 }
 #campos-instalados:empty,
 #campos-retirados:empty,
@@ -324,18 +340,20 @@ body {
 }
 
 /* === App header === */
-.app-header {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: var(--z-header) !important;
-  height: calc(var(--app-header-height) + env(safe-area-inset-top, 0px)) !important;
-  min-height: calc(var(--app-header-height) + env(safe-area-inset-top, 0px)) !important;
-  padding: env(safe-area-inset-top, 0px) var(--space-3) 0 !important;
+/* O header carrega classes utilitárias (padding, z-index, borda) do Tailwind, que
+   entra depois no HTML; o descendente de .container eleva a especificidade. */
+.container .app-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  height: calc(var(--app-header-height) + env(safe-area-inset-top, 0px));
+  min-height: calc(var(--app-header-height) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) var(--space-3) 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--color-surface) !important;
-  border-bottom: 1px solid var(--color-border) !important;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
   gap: var(--space-2);
 }
 .app-header h1 {
@@ -348,9 +366,9 @@ body {
   min-width: 0;
 }
 @media (max-width: 360px) {
-  .app-header {
-    padding-left: var(--space-2) !important;
-    padding-right: var(--space-2) !important;
+  .container .app-header {
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
   }
   .app-header h1 {
     font-size: 0.9375rem;
@@ -361,8 +379,8 @@ body {
 #error-msg {
   margin: var(--space-4) 0 0;
   padding: var(--space-3) var(--space-4);
-  background: var(--color-danger-soft) !important;
-  color: var(--color-danger-strong) !important;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-strong);
   border: 1px solid var(--color-danger-border);
   border-left: 4px solid var(--color-danger);
   border-radius: var(--radius-md);
@@ -397,7 +415,7 @@ body {
 .btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-  box-shadow: none !important;
+  box-shadow: none;
 }
 .btn:focus-visible {
   outline: var(--focus-outline);
@@ -509,55 +527,57 @@ body {
 .sec-card input:not([type='checkbox']):not(.error):not(.is-filled),
 .sec-card select:not(.error):not(.is-filled),
 .sec-card textarea:not(.error):not(.is-filled) {
-  background-color: var(--color-field-empty-bg) !important;
-  border-color: var(--color-field-empty-border) !important;
-  border-width: 2px !important;
+  background-color: var(--color-field-empty-bg);
+  border-color: var(--color-field-empty-border);
+  border-width: 2px;
 }
 
 .sec-card input:not([type='checkbox']).is-filled,
 .sec-card select.is-filled,
 .sec-card textarea.is-filled {
-  background-color: var(--color-field-filled-bg) !important;
-  border-color: var(--color-field-filled-border) !important;
-  border-width: 2px !important;
+  background-color: var(--color-field-filled-bg);
+  border-color: var(--color-field-filled-border);
+  border-width: 2px;
 }
 
 /* Erro por último para vencer o estado preenchido quando os dois coexistem */
 .sec-card input:not([type='checkbox']).error,
 .sec-card select.error,
 .sec-card textarea.error {
-  background-color: var(--color-field-error-bg) !important;
-  border-color: var(--color-field-error-border) !important;
-  border-width: 2px !important;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+  background-color: var(--color-field-error-bg);
+  border-color: var(--color-field-error-border);
+  border-width: 2px;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
 }
 
 /* Foco aplicado na própria borda do campo, sem anel externo */
 .sec-card input:not([type='checkbox']):focus,
 .sec-card select:focus,
 .sec-card textarea:focus {
-  outline: none !important;
-  outline-offset: 0 !important;
-  border-color: var(--color-primary-hover) !important;
-  box-shadow: inset 0 0 0 1px var(--color-primary-hover) !important;
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--color-primary-hover);
+  box-shadow: inset 0 0 0 1px var(--color-primary-hover);
 }
 .sec-card input:not([type='checkbox']).error:focus,
 .sec-card select.error:focus,
 .sec-card textarea.error:focus {
-  border-color: var(--color-danger) !important;
-  box-shadow: inset 0 0 0 1px var(--color-danger) !important;
+  border-color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
 }
-#sidebar-filter:focus-visible {
-  outline: 3px solid var(--color-primary-hover) !important;
-  outline-offset: 1px !important;
-  box-shadow: var(--focus-ring) !important;
+/* O ".sidebar" na frente vence a regra #sidebar-filter:focus (mais abaixo), que
+   tem a mesma especificidade sem o :focus-visible. */
+.sidebar #sidebar-filter:focus-visible {
+  outline: 3px solid var(--color-primary-hover);
+  outline-offset: 1px;
+  box-shadow: var(--focus-ring);
 }
 .sec-card input:disabled,
 .sec-card select:disabled,
 .sec-card textarea:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-  background-color: var(--color-surface-subtle) !important;
+  background-color: var(--color-surface-subtle);
 }
 
 /* === Toast === */
@@ -596,14 +616,17 @@ body {
     visibility 0s linear 0s;
 }
 .toast.success {
-  background: var(--color-success) !important;
+  background: var(--color-success);
 }
 
 /* === Linha Data Grid === */
-.linha-data {
+/* As linhas nascem de createElement('div') e trazem gap-3 do Tailwind; o
+   seletor com o elemento (div.classe) vence o utilitário sem precisar de
+   !important. */
+div.linha-data {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: var(--space-2) !important;
+  column-gap: var(--space-2);
   row-gap: var(--space-2);
   align-items: start;
 }
@@ -611,13 +634,13 @@ body {
   min-width: 0;
 }
 .sec-body .linha-data {
-  column-gap: clamp(4px, 1.6vw, var(--space-2)) !important;
+  column-gap: clamp(4px, 1.6vw, var(--space-2));
 }
 
 /* === Linha Líder + Parceiro ===
    Sempre na mesma linha, com larguras iguais (grade 1fr 1fr). */
-.linha-lider-parceiro {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+div.linha-lider-parceiro {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
 }
 .linha-lider-parceiro > * {
@@ -626,11 +649,11 @@ body {
 
 /* === Linha Município + Coordenadas ===
    Sempre na mesma linha, com larguras iguais (grade 1fr 1fr). */
-.linha-municipio-coordenadas {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+div.linha-municipio-coordenadas {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .sec-body .linha-municipio-coordenadas {
-  column-gap: clamp(4px, 1.6vw, var(--space-2)) !important;
+  column-gap: clamp(4px, 1.6vw, var(--space-2));
 }
 .linha-municipio-coordenadas > * {
   min-width: 0;
@@ -829,19 +852,19 @@ body {
   outline-offset: var(--focus-outline-offset);
 }
 .sidebar #sidebar-filter {
-  background: var(--color-surface) !important;
-  border: 1px solid var(--color-border-strong) !important;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
-  color: var(--color-text) !important;
-  font-size: 1rem !important;
+  color: var(--color-text);
+  font-size: 1rem;
   min-height: 44px;
-  padding: 0.75rem 0.875rem !important;
+  padding: 0.75rem 0.875rem;
   transition:
     border-color var(--transition-fast),
-    box-shadow var(--transition-fast) !important;
+    box-shadow var(--transition-fast);
 }
 #sidebar-filter:focus {
-  border-color: var(--color-primary) !important;
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 .sidebar-list {
@@ -1189,7 +1212,7 @@ body {
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--color-primary);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
   text-transform: none;
@@ -1402,7 +1425,7 @@ body {
   border-radius: var(--radius-xs);
   background: rgba(15, 23, 42, 0.78);
   color: #fff;
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   pointer-events: none;
@@ -1449,8 +1472,8 @@ body {
 
 /* === Mobile Adjustments === */
 @media (max-width: 640px) {
-  .preview-grid {
-    grid-template-columns: repeat(3, 1fr) !important;
+  #preview-grid {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -1475,19 +1498,20 @@ h6,
   font-weight: 700;
 }
 
-/* Inputs e placeholders — cor de texto com alto contraste */
-input,
-select,
-textarea {
-  color: var(--color-text) !important;
-  font-weight: 600 !important;
+/* Inputs e placeholders — cor de texto com alto contraste.
+   O "body" na frente vence o preflight do Tailwind (mesmo tipo, arquivo depois). */
+body input,
+body select,
+body textarea {
+  color: var(--color-text);
+  font-weight: 600;
   font-family: inherit;
   line-height: 1.5;
 }
 .sec-card input:not([type='checkbox']),
 .sec-card select,
 .sec-card textarea {
-  font-size: 16px !important;
+  font-size: 16px;
   padding: 10px clamp(6px, 2vw, var(--space-3));
   min-height: 44px;
   transition:
@@ -1503,42 +1527,42 @@ textarea {
   background-repeat: no-repeat;
   background-position: right var(--space-3) center;
   background-size: var(--icon-sm) var(--icon-sm);
-  padding-right: 40px !important;
+  padding-right: 40px;
   cursor: pointer;
 }
 .sec-card label:not(.floating-label),
 .sec-card .text-slate-600 {
-  color: var(--color-text) !important;
+  color: var(--color-text);
 }
-input::placeholder,
-textarea::placeholder {
-  color: var(--color-text-placeholder) !important;
-  font-weight: 500 !important;
+body input::placeholder,
+body textarea::placeholder {
+  color: var(--color-text-placeholder);
+  font-weight: 500;
   opacity: 1;
   text-transform: uppercase;
 }
 /* Placeholder de exemplo só aparece com o campo focado. */
 .sec-card input::placeholder,
 .sec-card textarea::placeholder {
-  color: transparent !important;
+  color: transparent;
 }
 .sec-card input:focus::placeholder,
 .sec-card textarea:focus::placeholder {
-  color: var(--color-text-placeholder) !important;
+  color: var(--color-text-placeholder);
 }
 /* Select vazio mostra o rótulo flutuante dentro do campo, não "Selecione". */
 .sec-card select:not(.is-filled) {
-  color: transparent !important;
-  font-weight: 500 !important;
+  color: transparent;
+  font-weight: 500;
 }
 select option {
-  color: var(--color-text) !important;
+  color: var(--color-text);
   font-weight: 600;
   background: var(--color-surface);
 }
 input[type='date']:not(.is-filled) {
-  color: var(--color-text-placeholder) !important;
-  font-weight: 500 !important;
+  color: var(--color-text-placeholder);
+  font-weight: 500;
 }
 
 /* === Field icons === */
@@ -1547,8 +1571,8 @@ input[type='date']:not(.is-filled) {
   background-repeat: no-repeat;
   background-position: right var(--space-2) center;
   background-size: var(--icon-sm) var(--icon-sm);
-  padding-left: var(--space-3) !important;
-  padding-right: 32px !important;
+  padding-left: var(--space-3);
+  padding-right: 32px;
   cursor: pointer;
 }
 .sec-card input[type='date'] {
@@ -1591,7 +1615,7 @@ input[type='date']:not(.is-filled) {
   padding-left: calc(clamp(6px, 2vw, var(--space-3)) + 2px);
   padding-right: calc(clamp(24px, 7vw, 32px) + 2px);
   color: var(--color-text-placeholder);
-  font-size: clamp(11px, 3.2vw, 15px);
+  font-size: clamp(12px, 3.2vw, 15px);
   font-weight: 500;
   line-height: 1.5;
   white-space: nowrap;
@@ -1602,12 +1626,12 @@ input[type='date']:not(.is-filled) {
 
 /* Data, início e fim: mesma linha; data um pouco maior; conteúdo sem sobreposição */
 .sec-body .linha-data input:not([type='checkbox']) {
-  padding-left: clamp(6px, 2vw, var(--space-3)) !important;
-  padding-right: clamp(24px, 7vw, 32px) !important;
+  padding-left: clamp(6px, 2vw, var(--space-3));
+  padding-right: clamp(24px, 7vw, 32px);
   background-position: right clamp(4px, 1.5vw, var(--space-2)) center;
 }
 .sec-card .date-input-wrap input[type='date']:not(.is-filled) {
-  color: transparent !important;
+  color: transparent;
 }
 .sec-card .date-input-wrap input[type='date']:focus:not(.is-filled) ~ .date-placeholder {
   display: block;
@@ -1706,8 +1730,8 @@ input[type='date']:not(.is-filled) {
 }
 
 /* Restauração de registro: labels recebem os valores sem animar em lote. */
-.is-restoring .floating-label {
-  transition: none !important;
+.is-restoring .sec-card .floating-label {
+  transition: none;
 }
 
 /* Preview do email em negrito (seção Revisão) */
@@ -1729,50 +1753,52 @@ h3 {
     color: var(--color-text);
   }
 
-  .container {
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+  body .container {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
   }
 
-  .btn-primary {
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4) !important;
+  .btn.btn-primary:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
   }
-  .btn-success {
-    box-shadow: 0 4px 12px rgba(21, 128, 61, 0.4) !important;
+  .btn.btn-success:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(21, 128, 61, 0.4);
   }
 
-  .sidebar-item {
-    border-width: 2px !important;
-    border-color: #cbd5e1 !important;
+  .sidebar-item,
+  .sidebar-item:hover {
+    border-width: 2px;
+    border-color: #cbd5e1;
   }
 
   .toast {
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4) !important;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
   }
 
-  .preview-item {
-    border-width: 2px !important;
-    border-color: #94a3b8 !important;
+  .preview-item,
+  .preview-item:hover {
+    border-width: 2px;
+    border-color: #94a3b8;
   }
 
   .anexos-info-btn,
   .file-upload-btn,
   .anexos-info-popover {
-    border-width: 2px !important;
+    border-width: 2px;
   }
   .anexos-info-popover {
-    background: #f8fafc !important;
+    background: #f8fafc;
   }
 
-  .email-preview {
-    border-width: 2px !important;
-    border-color: #94a3b8 !important;
-    background: #f8fafc !important;
+  #email-preview {
+    border-width: 2px;
+    border-color: #94a3b8;
+    background: #f8fafc;
   }
 
   .sec-card input:not([type='checkbox']),
   .sec-card select,
   .sec-card textarea {
-    border-width: 2px !important;
+    border-width: 2px;
   }
 }
 
@@ -1873,9 +1899,6 @@ h3 {
   .equip-checkbox:checked {
     background-size: 12px 12px;
   }
-  .equip-option-label {
-    font-size: 0.6875rem;
-  }
 }
 
 /* === Coordinates widget === */
@@ -1889,11 +1912,11 @@ h3 {
   position: relative;
 }
 .sec-card .coord-input-wrap input {
-  padding-left: clamp(4px, 2vw, var(--space-3)) !important;
-  padding-right: 40px !important;
+  padding-left: clamp(4px, 2vw, var(--space-3));
+  padding-right: 40px;
 }
 .sec-card .coord-input-wrap input::placeholder {
-  font-size: clamp(9.5px, 3vw, 14px);
+  font-size: clamp(12px, 3vw, 14px);
 }
 
 /* Ícone de atualização dentro do campo, sem borda/fundo. */
@@ -2058,7 +2081,7 @@ h3 {
 /* === Date picker modal === */
 html.date-picker-open,
 body.date-picker-open {
-  overflow: hidden !important;
+  overflow: hidden;
   overscroll-behavior: none;
 }
 .date-picker-nav {
@@ -2150,8 +2173,10 @@ body.date-picker-open {
 }
 
 /* === Login por matrícula === */
-[hidden] {
-  display: none !important;
+/* O atributo hidden precisa vencer classes de display do Tailwind (.flex, .grid),
+   por isso o seletor descendente de body (0,1,1 contra 0,1,0). */
+body [hidden] {
+  display: none;
 }
 
 .login-screen {
@@ -2293,8 +2318,11 @@ body.date-picker-open {
 /* === Reduced motion === */
 @media (prefers-reduced-motion: reduce) {
   html {
-    scroll-behavior: auto !important;
+    scroll-behavior: auto;
   }
+  /* !important permanece só aqui: o seletor universal tem especificidade 0,0,0 e
+     não vence classes (.btn, .sidebar-open .sidebar) nem pseudo-elementos
+     (.btn.is-loading::before, 0,2,1) por ordem ou especificidade. */
   *,
   *::before,
   *::after {
@@ -2305,7 +2333,7 @@ body.date-picker-open {
   .orientation-icon,
   .btn.is-loading::before,
   .coord-refresh.is-loading::before {
-    animation: none !important;
+    animation: none;
   }
 }
 

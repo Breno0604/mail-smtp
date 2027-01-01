@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v295';
+const CACHE_NAME = 'retorno-v296';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -7,6 +7,7 @@ const STATIC_ASSETS = [
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/fonts/inter-latin.woff2',
   '/scripts/app.js',
   '/scripts/attachment-identity.js',
   '/scripts/attachment-processing.js',

@@ -18,7 +18,7 @@ export function renderRetorno() {
 
   const tipoLabel = DOM.tipoOrdem?.options[DOM.tipoOrdem.selectedIndex]?.text || '—';
   const tipoSpan = document.createElement('span');
-  tipoSpan.className = 'text-base font-bold text-slate-900';
+  tipoSpan.className = 'text-base font-bold text-text';
   tipoSpan.textContent = tipoLabel;
   DOM.retornoDesc.replaceChildren(tipoSpan);
 

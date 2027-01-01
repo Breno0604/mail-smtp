@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'dist');
 
 const PUBLIC_FILES = ['index.html', 'style.css', 'tailwind.css', 'manifest.json', 'sw.js'];
-const PUBLIC_DIRS = ['icons', 'scripts'];
+const PUBLIC_DIRS = ['icons', 'fonts', 'scripts'];
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });

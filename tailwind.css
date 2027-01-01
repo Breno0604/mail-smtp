@@ -124,13 +124,14 @@ html {
   -o-tab-size: 4;
   tab-size: 4;
   font-family:
-    ui-sans-serif,
-    system-ui,
-    sans-serif,
-    Apple Color Emoji,
-    Segoe UI Emoji,
-    Segoe UI Symbol,
-    Noto Color Emoji;
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    Segoe UI,
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
   font-feature-settings: normal;
   font-variation-settings: normal;
   -webkit-tap-highlight-color: transparent;
@@ -517,9 +518,6 @@ video {
 .whitespace-pre-wrap {
   white-space: pre-wrap;
 }
-.rounded-\[10px\] {
-  border-radius: 10px;
-}
 .rounded-container {
   border-radius: var(--radius-container);
 }
@@ -532,38 +530,35 @@ video {
 .border-b {
   border-bottom-width: 1px;
 }
-.border-red-200 {
+.border-border {
   --tw-border-opacity: 1;
-  border-color: rgb(254 202 202 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--color-border-rgb) / var(--tw-border-opacity, 1));
 }
-.border-slate-200 {
-  --tw-border-opacity: 1;
-  border-color: rgb(226 232 240 / var(--tw-border-opacity, 1));
+.border-border\/50 {
+  border-color: rgb(var(--color-border-rgb) / 0.5);
 }
-.border-slate-200\/50 {
-  border-color: rgba(226, 232, 240, 0.5);
+.border-danger-border {
+  border-color: var(--color-danger-border);
 }
-.bg-red-50 {
-  --tw-bg-opacity: 1;
-  background-color: rgb(254 242 242 / var(--tw-bg-opacity, 1));
+.bg-danger-soft {
+  background-color: var(--color-danger-soft);
 }
-.bg-slate-50\/70 {
-  background-color: rgba(248, 250, 252, 0.7);
+.bg-surface {
+  background-color: var(--color-surface);
 }
-.bg-white {
-  --tw-bg-opacity: 1;
-  background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
+.bg-surface-muted\/70 {
+  background-color: rgb(var(--color-surface-muted-rgb) / 0.7);
 }
 .bg-gradient-to-br {
   background-image: linear-gradient(to bottom right, var(--tw-gradient-stops));
 }
-.from-slate-100 {
-  --tw-gradient-from: #f1f5f9 var(--tw-gradient-from-position);
-  --tw-gradient-to: rgba(241, 245, 249, 0) var(--tw-gradient-to-position);
+.from-surface-subtle {
+  --tw-gradient-from: var(--color-surface-subtle) var(--tw-gradient-from-position);
+  --tw-gradient-to: hsla(0, 0%, 100%, 0) var(--tw-gradient-to-position);
   --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
 }
-.to-blue-50 {
-  --tw-gradient-to: #eff6ff var(--tw-gradient-to-position);
+.to-primary-soft {
+  --tw-gradient-to: var(--color-primary-soft) var(--tw-gradient-to-position);
 }
 .p-0 {
   padding: 0;
@@ -598,13 +593,14 @@ video {
 }
 .font-sans {
   font-family:
-    ui-sans-serif,
-    system-ui,
-    sans-serif,
-    Apple Color Emoji,
-    Segoe UI Emoji,
-    Segoe UI Symbol,
-    Noto Color Emoji;
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    Segoe UI,
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
 }
 .text-\[17px\] {
   font-size: 17px;
@@ -646,21 +642,14 @@ video {
 .tracking-tight {
   letter-spacing: -0.025em;
 }
-.text-red-600 {
-  --tw-text-opacity: 1;
-  color: rgb(220 38 38 / var(--tw-text-opacity, 1));
+.text-danger {
+  color: var(--color-danger);
 }
-.text-slate-700 {
-  --tw-text-opacity: 1;
-  color: rgb(51 65 85 / var(--tw-text-opacity, 1));
+.text-text {
+  color: var(--color-text);
 }
-.text-slate-800 {
-  --tw-text-opacity: 1;
-  color: rgb(30 41 59 / var(--tw-text-opacity, 1));
-}
-.text-slate-900 {
-  --tw-text-opacity: 1;
-  color: rgb(15 23 42 / var(--tw-text-opacity, 1));
+.text-text-secondary {
+  color: var(--color-text-secondary);
 }
 .shadow-2xl {
   --tw-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
@@ -709,8 +698,8 @@ video {
     var(--tw-ring-color);
   box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
 }
-.focus\:ring-blue-500\/10:focus {
-  --tw-ring-color: rgba(59, 130, 246, 0.1);
+.focus\:ring-primary\/10:focus {
+  --tw-ring-color: rgb(var(--color-primary-rgb)/0.1);
 }
 @media not all and (min-width: 640px) {
   .max-sm\:grid-cols-2 {
