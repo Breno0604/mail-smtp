@@ -109,6 +109,9 @@ vi.mock('../scripts/telemetry.js', () => ({ logClientEvent: telemetryMock }));
 
 import { sendEmail } from '../scripts/send.js';
 
+const RECORD_CHANGED_MESSAGE =
+  'O registro aberto foi trocado durante o envio — nenhum email foi enviado. Abra o registro novamente e clique Enviar.';
+
 describe('sendEmail', () => {
   beforeEach(() => {
     // Reset global fetch antes de cada teste
@@ -1008,5 +1011,158 @@ describe('sendEmail', () => {
     );
     expect(markAttemptMock).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  // ── CENÁRIO 7: Troca de registro com envio em andamento ──────────────────
+
+  it('aborta sem fetch e sem sujar os registros quando o registro muda durante a preparação dos anexos', async () => {
+    let resolvePrepare;
+    prepareSendAttachmentsMock.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolvePrepare = resolve;
+        })
+    );
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const promise = sendEmail();
+    await vi.waitFor(() => expect(prepareSendAttachmentsMock).toHaveBeenCalled());
+    state.currentUUID = 'outro-uuid';
+    resolvePrepare({ payload: [], replacements: [] });
+
+    expect(await promise).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(markAttemptMock).not.toHaveBeenCalled();
+    expect(clearAttemptMock).not.toHaveBeenCalled();
+    expect(updateStatusMock).not.toHaveBeenCalled();
+    expect(showSendModalMock).toHaveBeenCalledWith(RECORD_CHANGED_MESSAGE);
+  });
+
+  it('aborta e desfaz a tentativa quando o registro muda durante a gravação da tentativa', async () => {
+    markAttemptMock.mockImplementationOnce(async () => {
+      state.currentUUID = 'outro-uuid';
+    });
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(markAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(clearAttemptMock).not.toHaveBeenCalledWith('outro-uuid');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(updateStatusMock).not.toHaveBeenCalled();
+    expect(showSendModalMock).toHaveBeenCalledWith(RECORD_CHANGED_MESSAGE);
+  });
+
+  it('grava status sent e snapshot no registro enviado quando o registro muda durante o fetch', async () => {
+    const originalPdf = new File(['old'], 'doc.pdf', { type: 'application/pdf' });
+    const optimizedPdf = new File(['new'], 'doc.pdf', { type: 'application/pdf' });
+    const payload = [
+      { filename: 'doc.pdf', content: 'bmV3', encoding: 'base64', contentType: 'application/pdf' },
+    ];
+    state.attachments = [originalPdf];
+    prepareSendAttachmentsMock.mockResolvedValueOnce({
+      payload,
+      replacements: [{ original: originalPdf, optimized: optimizedPdf }],
+    });
+    const outroAnexo = new File(['outro'], 'outro.jpg', { type: 'image/jpeg' });
+    let resolveFetch;
+    fetch.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveFetch = resolve;
+        })
+    );
+
+    const promise = sendEmail();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+
+    state.currentUUID = 'outro-uuid';
+    state.iniciais.uc = '99999';
+    state.attachments = [outroAnexo];
+    resolveFetch({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    expect(await promise).toBe(true);
+    expect(updateStatusMock).toHaveBeenCalledWith(
+      'test-uuid-123',
+      expect.objectContaining({
+        snapshot: expect.objectContaining({
+          iniciais: { uc: '12345', os: '67890', 'tipo-ordem': 'CORTE POR FALTA DE PAGAMENTO' },
+          attachments: fingerprintAttachments(payload),
+        }),
+      }),
+      'sent'
+    );
+    // Estado em memória do registro atual permanece intocado.
+    expect(state.status).toBe('draft');
+    expect(state._lastSeenUpdatedAt).toBeNull();
+    expect(state.iniciais.uc).toBe('99999');
+    expect(state.attachments).toEqual([outroAnexo]);
+    expect(saveStateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('limpa a tentativa no registro enviado quando fica offline após troca de registro durante o fetch', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fetch.mockImplementation(async () => {
+      state.currentUUID = 'outro-uuid';
+      throw new Error('Network failure');
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(markAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(clearAttemptMock).not.toHaveBeenCalledWith('outro-uuid');
+  });
+
+  it('limpa a tentativa no registro enviado no 401 após troca de registro durante o fetch', async () => {
+    localStorage.setItem('auth_tecnico', 'Ana Souza');
+    fetch.mockImplementation(async () => {
+      state.currentUUID = 'outro-uuid';
+      return {
+        ok: false,
+        status: 401,
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve({ error: 'Sessão expirada.', code: 'AUTH_REQUIRED' }),
+      };
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(clearAttemptMock).not.toHaveBeenCalledWith('outro-uuid');
+  });
+
+  it('limpa a tentativa no registro enviado em erro definitivo após troca de registro durante o fetch', async () => {
+    fetch.mockImplementation(async () => {
+      state.currentUUID = 'outro-uuid';
+      return {
+        ok: false,
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve({ success: false, error: 'SMTP error' }),
+      };
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(markAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(clearAttemptMock).not.toHaveBeenCalledWith('outro-uuid');
   });
 });

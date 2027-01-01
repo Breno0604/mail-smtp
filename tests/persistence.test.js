@@ -11,7 +11,12 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { state } from '../scripts/state.js';
-import { saveState, debouncedSave, enqueuePersistence } from '../scripts/persistence.js';
+import {
+  saveState,
+  debouncedSave,
+  enqueuePersistence,
+  comparableJson,
+} from '../scripts/persistence.js';
 import { DOM } from '../scripts/dom.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import {
@@ -366,6 +371,33 @@ describe('persistence — status transitions', () => {
     expect(record.status).toBe('changed');
   });
 
+  it('snapshot com as mesmas chaves em ordem diferente mantém sent', async () => {
+    const reorderedIniciais = Object.fromEntries(
+      Object.entries(baseIniciaisForSnapshot()).reverse()
+    );
+    const snapshot = { iniciais: reorderedIniciais, retorno: {}, equipamentos: [] };
+    await saveDraft({
+      uuid: 'snapshot-reordered',
+      status: 'changed',
+      iniciais: baseIniciaisForSnapshot(),
+      retorno: {},
+      equipamentos: [],
+      updatedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      sentData: { subject: 'test', sentAt: new Date().toISOString(), snapshot },
+    });
+
+    state.iniciaisValido = true;
+    state.currentUUID = 'snapshot-reordered';
+    state._createdAt = new Date().toISOString();
+    document.getElementById('uc').value = '12345';
+    document.getElementById('os').value = '67890';
+
+    await saveState();
+    const record = await getRecord('snapshot-reordered');
+    expect(record.status).toBe('sent');
+  });
+
   it('preserva lastAttemptAt existente em saves concorrentes', async () => {
     await saveDraft({
       uuid: 'attempt-preserved',
@@ -497,5 +529,27 @@ describe('persistence — status transitions', () => {
     expect(record.status).toBe('sent');
     expect(record.sentData.snapshot).toEqual(snapshot);
     expect(record.lastAttemptAt).toBeNull();
+  });
+});
+
+describe('persistence — comparableJson', () => {
+  it('trata como iguais objetos com as mesmas chaves em ordem diferente', () => {
+    const a = {
+      iniciais: { uc: '12345', os: '67890' },
+      retorno: { b: '2', a: '1' },
+      equipamentos: { instalados: { medidor: '1', display: '2' } },
+    };
+    const b = {
+      equipamentos: { instalados: { display: '2', medidor: '1' } },
+      retorno: { a: '1', b: '2' },
+      iniciais: { os: '67890', uc: '12345' },
+    };
+
+    expect(comparableJson(a)).toBe(comparableJson(b));
+  });
+
+  it('distingue valores diferentes e preserva a ordem dos arrays', () => {
+    expect(comparableJson({ a: '1' })).not.toBe(comparableJson({ a: '2' }));
+    expect(comparableJson({ lista: ['a', 'b'] })).not.toBe(comparableJson({ lista: ['b', 'a'] }));
   });
 });

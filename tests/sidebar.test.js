@@ -230,6 +230,44 @@ describe('sidebar', () => {
       expect(list.querySelector('img')).toBeNull();
     });
 
+    it('ordena registros com updatedAt ausente ou inválido como mais antigos', async () => {
+      const base = { status: 'draft', equipamentos: [], attachments: [] };
+      await saveDraft({
+        ...base,
+        uuid: 'a-sem-data',
+        iniciais: { uc: '44444', os: '1' },
+        createdAt: '2020-01-01T00:00:00.000Z',
+      });
+      await saveDraft({
+        ...base,
+        uuid: 'b-data-invalida',
+        iniciais: { uc: '33333', os: '1' },
+        updatedAt: 'não-é-uma-data',
+        createdAt: '2020-01-01T00:00:00.000Z',
+      });
+      await saveDraft({
+        ...base,
+        uuid: 'c-antigo',
+        iniciais: { uc: '22222', os: '1' },
+        updatedAt: '2020-01-01T00:00:00.000Z',
+        createdAt: '2020-01-01T00:00:00.000Z',
+      });
+      await saveDraft({
+        ...base,
+        uuid: 'd-recente',
+        iniciais: { uc: '11111', os: '1' },
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      });
+
+      await renderSidebar();
+
+      const titles = Array.from(DOM.sidebarList.querySelectorAll('.sidebar-item-title')).map(
+        el => el.textContent
+      );
+      expect(titles).toEqual(['11111-1', '22222-1', '44444-1', '33333-1']);
+    });
+
     it('should show edit and delete buttons for each record', async () => {
       await saveDraft({
         uuid: 'test-btns',

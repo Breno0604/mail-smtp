@@ -75,8 +75,16 @@ async function handleLogin(event) {
     return json(401, { error: 'Matrícula inválida.' });
   }
 
+  let token;
+  try {
+    token = createSessionToken(account);
+  } catch {
+    log('error', { code: 'AUTH_SESSION_FAILED', requestId });
+    return json(500, { error: 'Não foi possível iniciar a sessão.' });
+  }
+
+  // Só conta como sucesso depois que a sessão foi realmente criada.
   loginThrottle.registerSuccess(key);
-  const token = createSessionToken(account);
   log('info', { code: 'AUTH_OK', requestId });
   return json(200, { tecnico: account.nome }, { 'Set-Cookie': buildSessionCookie(token) });
 }

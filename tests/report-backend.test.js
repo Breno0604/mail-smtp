@@ -4,6 +4,14 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { handler } = require('../netlify/functions/report.cjs');
 
+const reportPath = require.resolve('../netlify/functions/report.cjs');
+
+// O limite por IP vive no estado do módulo: recarregar isola cada caso de teste.
+function freshHandler() {
+  delete require.cache[reportPath];
+  return require(reportPath).handler;
+}
+
 let logSpy;
 
 beforeEach(() => {
@@ -160,5 +168,75 @@ describe('netlify/functions/report.cjs', () => {
       .map(call => JSON.parse(call[0]))
       .filter(entry => entry.code === 'CLIENT_ALERT' && entry.alertCode === 'APP_ERROR');
     expect(appLogs.map(entry => entry.requestId)).toEqual(['req-app-1', 'req-app-3']);
+  });
+});
+
+describe('netlify/functions/report.cjs — limite por IP', () => {
+  let post;
+
+  beforeEach(() => {
+    const freshReport = freshHandler();
+    post = (body, ip) =>
+      freshReport({
+        httpMethod: 'POST',
+        headers: ip ? { 'x-nf-client-connection-ip': ip } : {},
+        body: JSON.stringify(body),
+      });
+  });
+
+  it('drops the 11th report from the same IP without logging or email', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      await post({ code: 'SEND_SLOW', requestId: `same-ip-${i}` }, '203.0.113.10');
+    }
+    logSpy.mockClear();
+
+    const res = await post({ code: 'SEND_NETWORK', requestId: 'same-ip-11' }, '203.0.113.10');
+
+    expect(res.statusCode).toBe(204);
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps accepting reports from a different IP after one IP is limited', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      await post({ code: 'SEND_SLOW', requestId: `flood-${i}` }, '203.0.113.20');
+    }
+    logSpy.mockClear();
+
+    const res = await post({ code: 'SEND_NETWORK', requestId: 'other-ip-1' }, '203.0.113.21');
+
+    expect(res.statusCode).toBe(204);
+    const entries = logSpy.mock.calls.map(call => JSON.parse(call[0]));
+    expect(entries).toContainEqual(
+      expect.objectContaining({
+        code: 'CLIENT_ALERT',
+        alertCode: 'SEND_NETWORK',
+        requestId: 'other-ip-1',
+      })
+    );
+  });
+
+  it('counts requests without IP headers in the same bucket', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      await post({ code: 'SEND_SLOW', requestId: `no-header-${i}` });
+    }
+    logSpy.mockClear();
+
+    const res = await post({ code: 'SEND_NETWORK', requestId: 'no-header-11' });
+
+    expect(res.statusCode).toBe(204);
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it('limits the log-only path too', async () => {
+    for (let i = 0; i < 11; i += 1) {
+      const res = await post({ code: 'SEND_SLOW', requestId: `log-only-${i}` }, '203.0.113.30');
+      expect(res.statusCode).toBe(204);
+    }
+
+    const logged = logSpy.mock.calls
+      .map(call => JSON.parse(call[0]))
+      .filter(entry => entry.code === 'CLIENT_ALERT' && entry.alertCode === 'SEND_SLOW');
+    expect(logged).toHaveLength(10);
+    expect(logged.map(entry => entry.requestId)).not.toContain('log-only-10');
   });
 });

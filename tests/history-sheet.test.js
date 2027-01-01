@@ -128,6 +128,50 @@ describe('netlify/functions/history-sheet.cjs', () => {
     expect(row[12]).toBe('\'=HYPERLINK("https://evil.example","clique")');
   });
 
+  it('neutraliza valores iniciados por "-" que tentam se passar por número ou coordenada', () => {
+    const row = buildHistoryRow(
+      {
+        lider: '-2+3+cmd|calc',
+        parceiro: '-2+3+SUM(A1)',
+        municipio: '-.5+cmd',
+        coordenadas: '-3.12345678,-38.41567890|x',
+        uc: '-1-1',
+        os: '-SUM(A1:A2)',
+      },
+      '-2+3+cmd|calc'
+    );
+
+    expect(row[0]).toBe("'-2+3+cmd|calc");
+    expect(row[1]).toBe("'-2+3+SUM(A1)");
+    expect(row[2]).toBe("'-.5+cmd");
+    expect(row[3]).toBe("'-3.12345678,-38.41567890|x");
+    expect(row[4]).toBe("'-1-1");
+    expect(row[5]).toBe("'-SUM(A1:A2)");
+    expect(row[12]).toBe("'-2+3+cmd|calc");
+  });
+
+  it('preserva números negativos puros, coordenadas negativas e o placeholder "-"', () => {
+    const row = buildHistoryRow(
+      {
+        lider: '-42',
+        parceiro: '-3.5',
+        municipio: '-',
+        coordenadas: '-3.12345678,-38.41567890',
+        uc: '-0',
+        os: '-',
+      },
+      '-7'
+    );
+
+    expect(row[0]).toBe('-42');
+    expect(row[1]).toBe('-3.5');
+    expect(row[2]).toBe('-');
+    expect(row[3]).toBe('-3.12345678,-38.41567890');
+    expect(row[4]).toBe('-0');
+    expect(row[5]).toBe('-');
+    expect(row[12]).toBe('-7');
+  });
+
   it('trata campos ausentes e revisão vazia como "-"', () => {
     const row = buildHistoryRow({}, '  \n ');
     expect(row).toEqual(Array(13).fill('-'));

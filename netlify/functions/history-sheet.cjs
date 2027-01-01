@@ -22,13 +22,16 @@ const HISTORY_FIELDS = [
 
 const HISTORY_HEADERS = [...HISTORY_FIELDS.map(field => field.label), 'Retorno'];
 
+// Únicos textos iniciados por "-" que permanecem sem escape: números negativos
+// puros (ex.: -42) e coordenadas (ex.: -3.12345678,-38.41567890). O padrão é
+// ancorado de ponta a ponta, então "-2+3+cmd|calc" e "-.5+cmd" não passam.
+const PURE_NUMBER_OR_COORDINATES = /^-\d+(?:\.\d+)?(?:,-?\d+(?:\.\d+)?)?$/;
+
 // Neutraliza fórmulas (Sheets/CSV injection) sem alterar coordenadas negativas
-// legítimas (ex.: -3.12345678,-38.41567890) nem o placeholder "-".
+// legítimas nem o placeholder "-".
 function escapeFormulaInjection(text) {
-  if (/^[=+@]/.test(text) || /^-(?![\d.])/.test(text)) {
-    return text === '-' ? text : `'${text}`;
-  }
-  return text;
+  if (text === '-' || PURE_NUMBER_OR_COORDINATES.test(text)) return text;
+  return /^[=+\-@]/.test(text) ? `'${text}` : text;
 }
 
 function normalizeCell(value) {
