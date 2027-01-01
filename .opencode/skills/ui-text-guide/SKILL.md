@@ -287,6 +287,16 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 | `scripts/persistence.js` | `'Espaço insuficiente'`                   | `Espaço insuficiente: os anexos novos não foram salvos, mas os anexos anteriores e os dados do formulário foram preservados.`                                                              |
 | `scripts/utils.js`       | `'Não foi possível obter a localização'`  | Mensagens específicas de GPS (permissão negada, sinal indisponível, tempo esgotado, sem GPS ou formato inválido `-3.12345678,-38.41567890`)                                                |
 
+### Banner do topo (`#error-msg`)
+
+**Arquivo:** `index.html` — busca por `id="error-msg"`; quem escreve é `showError(msg)` / `hideError()` (`scripts/ui.js`)
+
+**Regras:**
+
+- Único texto que ainda vai para o banner: `${rejectedCount} arquivo(s) ignorado(s) — apenas imagens e PDFs são permitidos.` (`scripts/attachments.js`)
+- A validação de campos **não** usa mais o banner: não existe mensagem de quantidade de campos pendentes; no envio com campos inválidos apenas o primeiro campo inválido visível fica destacado, com foco e rolagem (ver `feature-development-guide`)
+- `hideError()` é chamado em `resetForm()`, `validateAll()` e `validateSection()`
+
 ### Backend (Netlify Function)
 
 **Arquivo:** `netlify/functions/send.cjs`
@@ -533,6 +543,7 @@ export const TELEMEDICAO_TEMPLATE = [
 - `(rascunho vazio)`: fallback para registros sem UC+OS no sidebar
 - Mensagem de retorno prompt — busca por `'Selecione o Tipo de Ordem'` em `index.html` — aparece quando nenhum Tipo de Ordem está selecionado
 - Aviso da descrição na seção Retorno — `#retorno-info` em `index.html` — `renderRetorno()` (`retornos.js`) exibe quando o tipo não tem campos próprios de retorno (só a descrição), que é preenchida na seção 5 (Revisão); tipos com campos próprios continuam exibindo os campos
+- A pré-visualização do e-mail (seção 5) não tem texto de estado vazio: a caixa `#email-preview` fica oculta enquanto `#preview-corpo` está vazio (sem `—` nem outro texto); o preview só mostra campos/itens preenchidos — ver `email-composition-guide`
 
 ### Setor 4 (Anexos)
 

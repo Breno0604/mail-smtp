@@ -255,19 +255,19 @@ describe('G11: resetForm preview state', () => {
     renderIniciais();
   });
 
-  it('should generate full template with placeholder values after reset', () => {
+  it('should leave the preview empty and hidden after reset', () => {
     // Primeiro preencher e atualizar preview
     state.iniciais = { uc: '11111', os: '22222', 'tipo-ordem': '' };
     updateLivePreview();
     expect(DOM.previewCorpo.textContent).toContain('11111');
+    expect(DOM.emailPreview.classList.contains('hidden')).toBe(false);
 
     // Reset
     resetForm();
 
-    // resetForm() chama updateLivePreview() ao final, que gera o template
-    // completo com placeholders "—" para campos vazios.
-    expect(DOM.previewCorpo.textContent).not.toBe('—');
-    expect(DOM.previewCorpo.textContent).toContain('COORDENADAS:');
-    expect(DOM.previewCorpo.textContent).toContain('TECNICOS:');
+    // resetForm() chama updateLivePreview() ao final: sem dados, a revisão fica
+    // vazia (sem travessões nem placeholders) e a caixa fica oculta.
+    expect(DOM.previewCorpo.textContent).toBe('');
+    expect(DOM.emailPreview.classList.contains('hidden')).toBe(true);
   });
 });

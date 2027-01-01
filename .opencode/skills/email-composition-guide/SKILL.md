@@ -82,12 +82,14 @@ const subject = `RELATORIO DE CAMPO UC ${uc} OS ${os} - ${tipoLabel}`;
 
 ### Ordem atual das seções
 
-| #   | Seção                   | Linhas                                                          | Condição para aparecer     |
-| --- | ----------------------- | --------------------------------------------------------------- | -------------------------- |
-| 1   | Iniciais                | `composeEmail()` — busca por `headerFields.forEach`             | Sempre                     |
-| 2   | Equipamentos Instalados | `composeEmail()` — busca por `instaladoEquip === 'SIM'`         | `instaladoEquip === 'SIM'` |
-| 3   | Equipamentos Retirados  | `composeEmail()` — busca por `retiradoEquip === 'SIM'`          | `retiradoEquip === 'SIM'`  |
-| 4   | Retorno                 | `composeEmail()` — busca por `applyRetornoTemplate(tipo, data)` | Sempre                     |
+| #   | Seção                   | Linhas                                                         | Condição para aparecer     |
+| --- | ----------------------- | -------------------------------------------------------------- | -------------------------- |
+| 1   | Iniciais                | `composeEmail()` — busca por `headerFields.forEach`            | Sempre                     |
+| 2   | Equipamentos Instalados | `composeEmail()` — busca por `instaladoEquip === 'SIM'`        | `instaladoEquip === 'SIM'` |
+| 3   | Equipamentos Retirados  | `composeEmail()` — busca por `retiradoEquip === 'SIM'`         | `retiradoEquip === 'SIM'`  |
+| 4   | Retorno                 | `composeEmail()` — busca por `applyRetornoTemplate(tipo, data` | Sempre                     |
+
+A tabela descreve o corpo do envio (sem opção); na pré-visualização (`{ onlyFilled: true }`) linhas e blocos sem conteúdo são omitidos — ver "Modo pré-visualização" abaixo.
 
 ### Formato de cada seção
 
@@ -134,9 +136,16 @@ LABEL: (NAO PREENCHIDO)
 ### Observações
 
 - Headers de equipamentos também existem no HTML — busca por `EQUIPAMENTOS INSTALADOS` em `index.html` — manter sincronizado
-- Campos vazios em iniciais mostram `—` (em-dash); em retorno manual mostram `(NAO PREENCHIDO)`
+- Campos vazios em iniciais mostram `—` (em-dash); em retorno manual mostram `(NAO PREENCHIDO)` (modo envio; a pré-visualização omite — ver abaixo)
 - Formato de data no email: DD/MM/YYYY (invertido de YYYY-MM-DD via `formatDate()` — busca por `formatDate(` em `composeEmail()`)
 - O retorno usa template se existir — se não, itera `getRetornoFields(tipo)` campo por campo
+
+### Modo pré-visualização — `composeEmail(data, { onlyFilled: true })`
+
+- Opção usada **apenas** por `updateLivePreview()` (seção 6); envio real e histórico chamam `composeEmail(data)` sem opção e a saída é a de sempre
+- Omissão estrutural (só no modo `onlyFilled`): campo de `headerFields` sem conteúdo, `TECNICOS:`/`DATA:` vazias, campo do fallback de retorno vazio e bloco de template com **qualquer** placeholder vazio não entram no corpo — não viram `—` nem `(NAO PREENCHIDO)`; itens de equipamento sem valor já são omitidos nos dois modos
+- Critério de "preenchido" é conteúdo não vazio (`isFilled()` em `email.js`), não validade estrita — a validação continua só no envio
+- Saída sem linhas em branco nas pontas (`trim()`); `applyRetornoTemplate()` recebe a mesma opção
 
 ---
 
@@ -258,6 +267,7 @@ Editar uma constante compartilhada afeta todos os tipos que a referenciam.
 
 ### Regras
 
+- **No modo `onlyFilled` da pré-visualização**, bloco com qualquer placeholder vazio é omitido (`blockIsFilled()` em `email.js`) — `(nao preenchido)` nunca aparece no preview; no envio a resolução segue igual
 - **Nome do placeholder = `nome` do campo** em `fields-data.js` (ex: `situacao_corte`, `descricao`, `ramal`)
 - **Case-sensitive** — `{situacao_corte}` ≠ `{SITUACAO_CORTE}`
 - **Valor vazio, nulo ou ausente** vira `(nao preenchido)` (não fica literal `{NOME_DO_CAMPO}`)
@@ -310,18 +320,21 @@ function normalizeText(str) {
 
 ## 6. Preview ao vivo
 
-**Arquivos:** `email.js` — busca por `export function updateLivePreview(` + `app.js` — busca por `updateLivePreview()` em `handleFieldChange` + `index.html` — busca por `id="preview-corpo"`
+**Arquivos:** `email.js` — busca por `export function updateLivePreview(` + `app.js` — busca por `updateLivePreview()` em `handleFieldChange` + `index.html` — busca por `id="email-preview"`
 
 ### Como funciona
 
 ```js
 export function updateLivePreview() {
   const data = collectAllData(); // snapshot do state atual
-  DOM.previewCorpo.textContent = composeEmail(data); // mesma função do envio
+  const preview = composeEmail(data, { onlyFilled: true }); // modo pré-visualização
+  DOM.previewCorpo.textContent = preview;
+  DOM.emailPreview.classList.toggle('hidden', preview === '');
 }
 ```
 
-- Usa **exatamente** a mesma função `composeEmail()` do envio real
+- Usa `composeEmail()` com `{ onlyFilled: true }`: a pré-visualização é **progressiva** — só entram campos, itens e blocos com conteúdo preenchido (omissão estrutural, ver seção 2)
+- Sem a opção, `composeEmail()` gera o corpo do envio e do histórico exatamente como antes
 - Atualizada em cada `input` e `change` via `handleFieldChange` — busca por `updateLivePreview()` em `app.js`
 - Exibida como texto puro (`textContent`) com `whitespace-pre-wrap` no CSS
 
@@ -329,21 +342,25 @@ export function updateLivePreview() {
 
 ```html
 <div
-  id="preview-corpo"
-  class="preview-value text-sm text-slate-800 whitespace-pre-wrap leading-relaxed"
+  class="email-preview hidden bg-slate-50/70 border border-slate-200 rounded-[10px] p-5"
+  id="email-preview"
 >
-  —
+  <div
+    class="preview-value text-sm text-slate-800 whitespace-pre-wrap leading-relaxed"
+    id="preview-corpo"
+  ></div>
 </div>
 ```
 
-(`index.html` — busca por `id="preview-corpo"`)
+(`index.html` — busca por `id="email-preview"` e `id="preview-corpo"`)
 
 ### Regras
 
 - Preview é síncrona e em tempo real — sem debounce
-- Qualquer mudança em `composeEmail()` ou templates afeta a preview automaticamente
+- Qualquer mudança em `composeEmail()` ou templates afeta a preview automaticamente (confira os dois modos: preview e envio)
 - Se precisar mudar o estilo visual da preview, editar CSS em `style.css`
-- O valor inicial é `—` (em-dash) até o formulário ser preenchido
+- A caixa começa **vazia e oculta** (`#email-preview` com `hidden`): `#preview-corpo` não tem `—` nem texto de estado vazio; a caixa só aparece quando há conteúdo
+- Campo limpo some da preview: o item deixa de aparecer, e o campo volta a entrar se for preenchido de novo
 
 ---
 
@@ -415,5 +432,6 @@ retorno-templates.js    fields-data.js       state (collectors.js)
 - ❌ Criar entrada em `retornoTemplates` sem entrada correspondente em `retornoFieldsByTipo` (teste de integridade falha)
 - ❌ Usar `{placeholder}` com acento no nome — resolução é case-sensitive e sem acentos
 - ❌ Alterar `composeEmail()` sem rodar `tests/email.test.js`
+- ❌ Mudar a saída do envio achando que é só o preview (ou o contrário) — `{ onlyFilled: true }` vale só para `updateLivePreview()`; envio e histórico não mudam
 - ❌ Mudar header de equipamento em `email.js` e esquecer de mudar no HTML — busca por `EQUIPAMENTOS INSTALADOS` e `EQUIPAMENTOS RETIRADOS` nos dois arquivos
 - ❌ Esquecer que constantes compartilhadas (`DESCRICAO_TEMPLATE`, `UC_CORTADA_TEMPLATE`) afetam múltiplos tipos

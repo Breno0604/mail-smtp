@@ -152,7 +152,9 @@ export function createTestDOM(opts = {}) {
         <div class="sec-head"><span class="sec-num">5</span> Revisão</div>
         <div class="sec-body">
           <div id="revisao-campos"></div>
-          <div id="preview-corpo">—</div>
+          <div class="email-preview hidden" id="email-preview">
+            <div id="preview-corpo"></div>
+          </div>
         </div>
       </section>
 

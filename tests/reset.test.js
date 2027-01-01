@@ -76,6 +76,18 @@ describe('reset', () => {
       expect(localStorage.getItem('currentUUID')).toBeNull();
     });
 
+    it('limpa o erro dos selects de equipamentos', () => {
+      DOM.instaladoEquip.classList.add('error');
+      DOM.retiradoEquip.classList.add('error');
+      DOM.instaladoEquip.setAttribute('aria-invalid', 'true');
+
+      resetForm();
+
+      expect(DOM.instaladoEquip.classList.contains('error')).toBe(false);
+      expect(DOM.retiradoEquip.classList.contains('error')).toBe(false);
+      expect(DOM.instaladoEquip.hasAttribute('aria-invalid')).toBe(false);
+    });
+
     it('não solicita a localização ao iniciar um novo formulário', () => {
       const getCurrentPosition = vi.fn();
       Object.defineProperty(navigator, 'geolocation', {

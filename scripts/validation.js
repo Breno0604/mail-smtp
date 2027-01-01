@@ -1,6 +1,6 @@
 import { DOM } from './dom.js';
 import { state } from './state.js';
-import { showError, hideError, setFieldError, clearFieldError, showAnexosModal } from './ui.js';
+import { hideError, setFieldError, clearFieldError, showAnexosModal } from './ui.js';
 import { collectRetorno, getRetornoFieldGroups } from './collectors.js';
 import { iniciaisFields as fieldsIniciais } from './fields.js';
 import { parseCoordinates, isCoordinatesInRange } from './utils.js';
@@ -22,7 +22,7 @@ function markError(el, msg) {
   setFieldError(el, msg);
 }
 
-function clearError(el) {
+export function clearError(el) {
   el.classList.remove('error');
   clearFieldError(el);
 }
@@ -397,9 +397,17 @@ function isVisible(el) {
 }
 
 /**
- * Focus and scroll to the first visible .error element, keeping every error marked.
+ * Mantém destacado apenas o primeiro campo inválido visível (ordem do
+ * documento), focando e rolando até ele. Os demais erros — visíveis ou ocultos
+ * — voltam ao estado normal: o usuário corrige um campo por vez e um erro
+ * oculto não fica pendente para virar "primeiro" numa próxima validação.
  */
-function focusFirstError(firstError) {
+function highlightFirstVisibleError() {
+  const errors = Array.from(document.querySelectorAll('.error'));
+  const firstError = errors.find(isVisible) || null;
+  errors.forEach(el => {
+    if (el !== firstError) clearError(el);
+  });
   if (!firstError) return;
   firstError.focus();
   firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -414,9 +422,7 @@ export function validateAll() {
   const section2Ok = validateSection2();
 
   if (!(section1Ok && section3Ok && section2Ok)) {
-    const visibleErrors = Array.from(document.querySelectorAll('.error')).filter(isVisible);
-    showError(`Preencha os campos destacados — ${visibleErrors.length} campo(s) pendente(s).`);
-    focusFirstError(visibleErrors[0]);
+    highlightFirstVisibleError();
     return false;
   }
 

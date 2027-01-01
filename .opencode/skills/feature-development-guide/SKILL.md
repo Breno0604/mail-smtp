@@ -82,7 +82,7 @@ telemetry.js ← state
 
 iniciais.js ← dom, persistence, validation, ui, fields, utils, timepicker, datepicker, styles
 retornos.js ← dom, state, persistence, validation, fields, iniciais, utils, ui, filled-state, collectors
-equipment.js ← state, persistence, styles, equipment-keys, filled-state
+equipment.js ← state, persistence, styles, equipment-keys, filled-state, validation
 attachments.js ← dom, state, persistence, ui, limits, attachment-types, pdf-render, attachment-processing, attachment-identity
 tecnicos.js ← fields-data, filled-state
 pdf-compress.js ← pdf-render
@@ -263,9 +263,11 @@ function validateMeuCampo() {
 **Regras:**
 
 - Campos ocultos (`display: none`) devem ser pulados
-- Usar `markError(el, message)` / `clearError(el)` para feedback visual
+- Usar `markError(el, message)` / `clearError(el)` para feedback visual (`clearError()` é exportado por `validation.js`)
 - Retornar mensagem de erro ou `null` (sucesso)
-- Validação em `validateAll()` para no primeiro erro
+- `validateAll()` roda os validadores das seções (todos os inválidos recebem `.error`), mas no fim só o **primeiro campo inválido visível** (ordem do documento) fica destacado, com foco e rolagem — `highlightFirstVisibleError()` limpa os demais, inclusive os ocultos
+- O banner do topo (`#error-msg`, `showError()`) não é usado para campos pendentes; hoje só `attachments.js` escreve nele
+- Campos com `addBlurValidation(el)` (`validation.js`) limpam o erro ao digitar/alterar e marcam `Campo obrigatório` ao sair vazio — só quando o elemento tem `required`/`data-required` (os selects `instalado-equip`/`retirado-equip` têm `data-required`; os inputs de quantidade de equipamento marcam erro só na validação do envio)
 
 ---
 
