@@ -1,0 +1,521 @@
+/* Camada 7: peso de títulos/rótulos/botões, ícones de campo, labels flutuantes, equipamentos e coordenadas. */
+/* === Peso forte para títulos, rótulos e botões === */
+/* Todo texto visível usa caixa alta (regra no body); o peso forte fica nos
+   elementos de hierarquia e o corpo de texto permanece regular. */
+label,
+button,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.sec-head,
+.sidebar-title,
+.sidebar-item-title,
+.sidebar-btn,
+.btn,
+.orientation-text,
+#retorno-desc {
+  font-weight: 700;
+}
+
+/* Inputs e placeholders — cor de texto com alto contraste.
+   O "body" na frente vence o preflight do Tailwind (mesmo tipo, arquivo depois). */
+body input,
+body select,
+body textarea {
+  color: var(--color-text);
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1.5;
+}
+.sec-card input:not([type='checkbox']),
+.sec-card select,
+.sec-card textarea {
+  font-size: 16px;
+  padding: 10px clamp(6px, 2vw, var(--space-3));
+  min-height: 44px;
+  transition:
+    border-color var(--transition-fast) var(--ease-standard),
+    background-color var(--transition-fast) var(--ease-standard),
+    box-shadow var(--transition-fast) var(--ease-standard);
+}
+.sec-card select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  background-size: var(--icon-sm) var(--icon-sm);
+  padding-right: 40px;
+  cursor: pointer;
+}
+.sec-card label:not(.floating-label),
+.sec-card .text-slate-600 {
+  color: var(--color-text);
+}
+body input::placeholder,
+body textarea::placeholder {
+  color: var(--color-text-placeholder);
+  font-weight: 500;
+  opacity: 1;
+  text-transform: uppercase;
+}
+/* Placeholder de exemplo só aparece com o campo focado. */
+.sec-card input::placeholder,
+.sec-card textarea::placeholder {
+  color: transparent;
+}
+.sec-card input:focus::placeholder,
+.sec-card textarea:focus::placeholder {
+  color: var(--color-text-placeholder);
+}
+/* Select vazio mostra o rótulo flutuante dentro do campo, não "Selecione". */
+.sec-card select:not(.is-filled) {
+  color: transparent;
+  font-weight: 500;
+}
+select option {
+  color: var(--color-text);
+  font-weight: 600;
+  background: var(--color-surface);
+}
+input[type='date']:not(.is-filled) {
+  color: var(--color-text-placeholder);
+  font-weight: 500;
+}
+
+/* === Field icons === */
+.sec-card input[type='date'],
+.sec-card .time-input {
+  background-repeat: no-repeat;
+  background-position: right var(--space-2) center;
+  background-size: var(--icon-sm) var(--icon-sm);
+  padding-left: var(--space-3);
+  padding-right: 32px;
+  cursor: pointer;
+}
+.sec-card input[type='date'] {
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f172a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>");
+}
+.sec-card .time-input {
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f172a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg>");
+}
+/* Ícone nativo removido do layout: o desenho é o background acima e o
+   clique vai ao input, que abre somente o modal custom. */
+.sec-card input[type='date']::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+/* Placeholder custom sobre o input de data vazio (grade: input e
+   placeholder na mesma célula; erro na linha abaixo). */
+.date-input-wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+}
+.date-input-wrap > input[type='date'] {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.date-input-wrap > .field-error {
+  grid-area: 2 / 1;
+}
+.date-placeholder {
+  display: none;
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: start;
+  width: 100%;
+  max-width: 100%;
+  padding-left: calc(clamp(6px, 2vw, var(--space-3)) + 2px);
+  padding-right: calc(clamp(24px, 7vw, 32px) + 2px);
+  color: var(--color-text-placeholder);
+  font-size: clamp(12px, 3.2vw, 15px);
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* Data, início e fim: mesma linha; data um pouco maior; conteúdo sem sobreposição */
+.sec-body .linha-data input:not([type='checkbox']) {
+  padding-left: clamp(6px, 2vw, var(--space-3));
+  padding-right: clamp(24px, 7vw, 32px);
+  background-position: right clamp(4px, 1.5vw, var(--space-2)) center;
+}
+.sec-card .date-input-wrap input[type='date']:not(.is-filled) {
+  color: transparent;
+}
+.sec-card .date-input-wrap input[type='date']:focus:not(.is-filled) ~ .date-placeholder {
+  display: block;
+}
+
+/* === Floating labels (outlined / border cutout) === */
+/* O container atrás dos campos (.sec-card) tem fundo sólido (--color-surface);
+   o rótulo usa esse fundo como máscara para recortar a borda superior. */
+.sec-card .field-group {
+  position: relative;
+}
+
+.sec-card label.floating-label {
+  position: absolute;
+  /* Centro do campo padrão (48px); fixo para não deslocar quando o erro aparece. */
+  top: 24px;
+  left: 10px;
+  transform: translateY(-50%);
+  z-index: 1;
+  display: block;
+  box-sizing: border-box;
+  /* Espaço horizontal simétrico dos dois lados do texto do label. */
+  padding: 0 6px;
+  margin: 0;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-text-placeholder);
+  background-color: transparent;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    top 0.2s ease,
+    transform 0.2s ease,
+    font-size 0.2s ease,
+    color 0.2s ease;
+}
+
+/* Reserva espaço para ícones/sufixos à direita e para o botão de coordenadas. */
+.sec-card .date-input-wrap .floating-label,
+.sec-card .time-input + .floating-label {
+  max-width: calc(100% - 36px);
+}
+.sec-card select + .floating-label {
+  max-width: calc(100% - 44px);
+}
+.sec-card .coord-input-wrap .floating-label {
+  max-width: calc(100% - 56px);
+}
+
+/* Textarea: em repouso o rótulo acompanha a primeira linha, perto do topo interno. */
+.sec-card textarea + .floating-label {
+  top: 16px;
+  transform: none;
+}
+
+/* Rótulo sobe para a borda superior ao focar, preencher ou receber autofill.
+   :not(:placeholder-shown) fica restrito a textos/textarea; date, number e select
+   usam a classe .is-filled para não flutuar por engano onde placeholder não existe. */
+.sec-card input:focus + .floating-label,
+.sec-card input:-webkit-autofill + .floating-label,
+.sec-card input.is-filled + .floating-label,
+.sec-card input[type='text']:not(:placeholder-shown) + .floating-label,
+.sec-card select:focus + .floating-label,
+.sec-card select.is-filled + .floating-label,
+.sec-card textarea:focus + .floating-label,
+.sec-card textarea:not(:placeholder-shown) + .floating-label,
+.sec-card textarea:-webkit-autofill + .floating-label,
+.sec-card textarea.is-filled + .floating-label {
+  top: 0;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  /* Máscara cobre a borda de 2px + anel interno de foco de 1px, com folga. */
+  background-image: linear-gradient(var(--color-surface), var(--color-surface));
+  background-repeat: no-repeat;
+  background-position: left top;
+  background-size: 100% calc(50% + 4px);
+}
+
+.sec-card input:focus + .floating-label,
+.sec-card input[type='text']:focus + .floating-label,
+.sec-card select:focus + .floating-label,
+.sec-card textarea:focus + .floating-label {
+  color: var(--color-primary-hover);
+}
+
+.sec-card input.error + .floating-label,
+.sec-card input[type='text'].error + .floating-label,
+.sec-card select.error + .floating-label,
+.sec-card textarea.error + .floating-label {
+  color: var(--color-danger-strong);
+}
+
+/* Restauração de registro: labels recebem os valores sem animar em lote. */
+.is-restoring .sec-card .floating-label {
+  transition: none;
+}
+
+/* Preview do email em negrito (seção Revisão) */
+#preview-corpo {
+  font-weight: 700;
+}
+
+/* Headings com contraste máximo */
+h1,
+h2,
+h3 {
+  color: #000000;
+}
+
+/* Outdoor / High Contrast (sol intenso) — ativado apenas quando
+   o usuário tem preferência de alto contraste no sistema operacional */
+@media (prefers-contrast: high) {
+  body {
+    color: var(--color-text);
+  }
+
+  body .container {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  }
+
+  .btn.btn-primary:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+  }
+  .btn.btn-success:not(:disabled) {
+    box-shadow: 0 4px 12px rgba(21, 128, 61, 0.4);
+  }
+
+  .sidebar-item,
+  .sidebar-item:hover {
+    border-width: 2px;
+    border-color: #cbd5e1;
+  }
+
+  .toast {
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .preview-item,
+  .preview-item:hover {
+    border-width: 2px;
+    border-color: #94a3b8;
+  }
+
+  .anexos-info-btn,
+  .file-upload-btn,
+  .anexos-info-popover {
+    border-width: 2px;
+  }
+  .anexos-info-popover {
+    background: #f8fafc;
+  }
+
+  #email-preview {
+    border-width: 2px;
+    border-color: #94a3b8;
+    background: #f8fafc;
+  }
+
+  .sec-card input:not([type='checkbox']),
+  .sec-card select,
+  .sec-card textarea {
+    border-width: 2px;
+  }
+}
+
+/* === Equipment section animation === */
+.equip-section {
+  transition: opacity var(--transition-normal) ease;
+  opacity: 1;
+}
+
+.equip-section.hidden {
+  opacity: 0;
+  display: none;
+}
+
+/* === Equipment checkboxes grid === */
+/* Tailwind static não inclui grid-cols-3, definimos aqui */
+.equip-checkboxes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: var(--space-4);
+}
+.equip-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  min-width: 0;
+  padding: 5px var(--space-1);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+.equip-option:active {
+  background: var(--color-primary-soft-hover);
+}
+.equip-option:has(.equip-checkbox:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.equip-option:has(.equip-checkbox:focus-visible) {
+  outline: 3px solid var(--color-primary-hover);
+  outline-offset: 2px;
+}
+.equip-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin: 0;
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+.equip-checkbox:checked {
+  background-color: var(--color-primary);
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M5 12l4.5 4.5L19 7.5'/></svg>");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 14px 14px;
+  border-color: var(--color-primary);
+}
+.equip-option-label {
+  min-width: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.equip-option:has(.equip-checkbox:checked) .equip-option-label {
+  color: var(--color-primary-active);
+}
+@media (max-width: 340px) {
+  .equip-checkboxes-grid {
+    gap: var(--space-1);
+  }
+  .equip-option {
+    gap: 2px;
+    padding: var(--space-1) 2px;
+  }
+  .equip-checkbox {
+    width: 18px;
+    height: 18px;
+    border-radius: var(--radius-xs);
+  }
+  .equip-checkbox:checked {
+    background-size: 12px 12px;
+  }
+}
+
+/* === Coordinates widget === */
+.coord-wrapper {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+
+.coord-input-wrap {
+  position: relative;
+}
+.sec-card .coord-input-wrap input {
+  padding-left: clamp(4px, 2vw, var(--space-3));
+  padding-right: 40px;
+}
+.sec-card .coord-input-wrap input::placeholder {
+  font-size: clamp(12px, 3vw, 14px);
+}
+
+/* Ícone de atualização dentro do campo, sem borda/fundo. */
+.coord-refresh {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-primary);
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+.coord-refresh svg {
+  display: block;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+}
+.coord-refresh:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+.coord-refresh.is-loading svg {
+  display: none;
+}
+.coord-refresh.is-loading::before {
+  content: '';
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.8s linear infinite;
+}
+.coord-status {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-primary);
+}
+.coord-status:empty {
+  display: none;
+}
+.coord-status.success {
+  color: var(--color-success);
+}
+.coord-status.error {
+  color: var(--color-danger-strong);
+}
+
+.coord-refresh:hover {
+  color: var(--color-primary-hover);
+}
+
+.coord-refresh:active {
+  color: var(--color-primary-active);
+  background: var(--color-primary-soft);
+}
+
+.coord-refresh:focus-visible {
+  outline: 3px solid var(--color-primary-hover);
+  outline-offset: -3px;
+  border-radius: var(--radius-sm);
+}

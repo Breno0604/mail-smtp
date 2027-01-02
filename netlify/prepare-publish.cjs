@@ -6,8 +6,8 @@ const path = require('path');
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'dist');
 
-const PUBLIC_FILES = ['index.html', 'style.css', 'tailwind.css', 'manifest.json', 'sw.js'];
-const PUBLIC_DIRS = ['icons', 'fonts', 'scripts'];
+const PUBLIC_FILES = ['index.html', 'tailwind.css', 'manifest.json', 'sw.js'];
+const PUBLIC_DIRS = ['styles', 'icons', 'fonts', 'scripts'];
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });

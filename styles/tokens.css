@@ -1,0 +1,128 @@
+/* Camada 1: tokens de tema (:root) e escala tipográfica (base 16px). */
+:root {
+  /* ── Layout ─────────────────────────────────────────────────────────────── */
+  --app-header-height: 69px;
+
+  /* ── Spacing scale (4 / 8 / 12 / 16) ────────────────────────────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* ── Semantic colors (normal text >= 4.5:1) ─────────────────────────────── */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-active: #1e40af;
+  --color-primary-soft: #eff6ff;
+  --color-primary-soft-hover: #dbeafe;
+  --color-primary-border: #bfdbfe;
+  --color-primary-border-strong: #93c5fd;
+  --color-section-border: #60a5fa;
+
+  /* Success escurecido: branco sobre #15803d = 5.0:1 (antes 3.3:1) */
+  --color-success: #15803d;
+  --color-success-hover: #166534;
+  --color-success-active: #14532d;
+  --color-success-soft: #dcfce7;
+
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-active: #991b1b;
+  --color-danger-strong: #991b1b;
+  --color-danger-soft: #fef2f2;
+  --color-danger-border: #fca5a5;
+
+  --color-warning: #b45309;
+  --color-warning-strong: #92400e;
+  --color-warning-soft: #fef3c7;
+  --color-warning-border: #fde68a;
+
+  /* ── Neutral palette ────────────────────────────────────────────────────── */
+  --color-text: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-muted: #475569;
+  --color-text-placeholder: #526075;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-surface-subtle: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-overlay: rgba(15, 23, 42, 0.48);
+
+  /* Canais RGB dos hex acima: o Tailwind usa para modificadores de opacidade (/50, /70). */
+  --color-primary-rgb: 37 99 235;
+  --color-border-rgb: 226 232 240;
+  --color-surface-muted-rgb: 248 250 252;
+
+  /* ── Field states (fundos leves, bordas distintas) ──────────────────────── */
+  --color-field-empty-bg: #f5f9ff;
+  --color-field-empty-border: #2563eb;
+  --color-field-filled-bg: #f0fdf4;
+  --color-field-filled-border: #15803d;
+  --color-field-error-bg: #fef2f2;
+  --color-field-error-border: #dc2626;
+
+  /* ── Radius tokens ──────────────────────────────────────────────────────── */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-container: 20px;
+  --radius-pill: 999px;
+
+  /* ── Shadow tokens ──────────────────────────────────────────────────────── */
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-btn: 0 3px 8px;
+  --shadow-btn-hover: 0 6px 16px;
+  --shadow-btn-active: 0 2px 6px;
+  --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.2);
+  --shadow-sidebar: 4px 0 24px rgba(15, 23, 42, 0.12);
+  --shadow-toast: 0 8px 32px rgba(15, 23, 42, 0.24);
+
+  /* ── Icon sizes ─────────────────────────────────────────────────────────── */
+  --icon-sm: 16px;
+  --icon-md: 18px;
+  --icon-lg: 20px;
+  --icon-xl: 24px;
+
+  /* ── Z-index hierarchy ──────────────────────────────────────────────────── */
+  --z-header: 30;
+  --z-sidebar-overlay: 190;
+  --z-sidebar: 200;
+  --z-modal: 300;
+  --z-toast: 900;
+  --z-lightbox: 1000;
+  --z-orientation: 9999;
+
+  /* ── Transitions ────────────────────────────────────────────────────────── */
+  --transition-fast: 0.15s;
+  --transition-normal: 0.2s;
+  --transition-slow: 0.3s;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ── Focus ──────────────────────────────────────────────────────────────── */
+  --focus-outline: 2px solid var(--color-primary);
+  --focus-outline-offset: 2px;
+  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.22);
+}
+
+/* ── Escala tipográfica (base 16px) ────────────────────────────────────────
+   Piso de 12px: nenhum texto visível abaixo de 0.75rem (os clamp() têm mínimo
+   de 12px). O único 0 é o botão de ícone, onde não há texto (.btn-new-form).
+   0.75rem   (12px) — menor tamanho: meta, erros, badges, números de seção,
+                       rótulo do equipamento e ícone de informação
+                       (.sidebar-item-meta, .field-error, .sidebar-status, .sec-num,
+                        .equip-option-label, .anexos-info-btn, .preview-badge)
+   0.8125rem (13px) — botões pequenos (.sidebar-btn)
+   0.875rem  (14px) — botões padrão, títulos de item (.btn, .sidebar-item-title)
+   1rem      (16px) — cabeçalhos de seção (.sec-head)
+   0.9375rem (15px) — toast, sidebar empty
+   1rem      (16px) — botão enviar, campos, base
+   1.125rem  (18px) — títulos sidebar (.sidebar-title)
+   1.25rem   (20px) — headings, hamburger
+   1.5rem    (24px) — ícones (.ret-icon, .sidebar-close)
+   3rem      (48px) — ícone orientação (.orientation-icon)
+   ────────────────────────────────────────────────────────────────────────── */

@@ -358,7 +358,7 @@ export function updateLivePreview() {
 
 - Preview é síncrona e em tempo real — sem debounce
 - Qualquer mudança em `composeEmail()` ou templates afeta a preview automaticamente (confira os dois modos: preview e envio)
-- Se precisar mudar o estilo visual da preview, editar CSS em `style.css`
+- Se precisar mudar o estilo visual da preview, editar CSS em `styles/forms.css`
 - A caixa começa **vazia e oculta** (`#email-preview` com `hidden`): `#preview-corpo` não tem `—` nem texto de estado vazio; a caixa só aparece quando há conteúdo
 - Campo limpo some da preview: o item deixa de aparecer, e o campo volta a entrar se for preenchido de novo
 

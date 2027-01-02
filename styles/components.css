@@ -1,0 +1,531 @@
+/* Camada 3: cards de seção, header do app, botões, estados de campo, toast e linhas do formulário. */
+/* === Section cards === */
+section.sec-card {
+  margin-left: 0;
+  margin-right: 0;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 2px solid var(--color-section-border);
+  border-radius: var(--radius-md);
+  overflow: clip;
+  box-shadow: var(--shadow-card);
+}
+.sec-head {
+  position: sticky;
+  top: calc(var(--app-header-height) + env(safe-area-inset-top, 0px));
+  z-index: 9;
+  padding: var(--space-3) var(--space-2);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.3;
+  color: var(--color-text);
+  border-bottom: 2px solid var(--color-primary-border-strong);
+  background: var(--color-primary-soft);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  transition:
+    box-shadow var(--transition-normal) var(--ease-standard),
+    border-color var(--transition-normal) var(--ease-standard);
+}
+.sec-head.is-stuck {
+  border-bottom-color: var(--color-section-border);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+}
+.sec-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--icon-xl);
+  height: var(--icon-xl);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.sec-body {
+  padding: var(--space-3) var(--space-1);
+  min-width: 0;
+}
+.sec-body .gap-3 {
+  gap: var(--space-2);
+}
+.sec-card .grid > *,
+.sec-body .flex > *,
+.sec-body .flex-1 {
+  min-width: 0;
+}
+
+/* ── Retorno placeholder ────────────────────────────────────────────────── */
+.ret-placeholder {
+  text-align: center;
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-text-placeholder);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.ret-icon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-2);
+  color: var(--color-text-placeholder);
+}
+.ret-icon svg {
+  width: var(--icon-xl);
+  height: var(--icon-xl);
+}
+
+/* ── Conditional fields transition ──────────────────────────────────────── */
+.sec-body [data-condicional-ref] {
+  transition:
+    opacity var(--transition-normal) var(--ease-standard),
+    transform var(--transition-normal) var(--ease-standard);
+}
+.sec-body [data-condicional-ref][style*='display: none'] {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+/* === Container === */
+.container {
+  width: 100%;
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+  padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 641px) {
+  .container {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+  .container > div:first-child {
+    border-top-left-radius: var(--radius-container);
+    border-top-right-radius: var(--radius-container);
+  }
+}
+
+/* Remove margem extra após o último campo de cada setor */
+.sec-body > :last-child,
+#retorno-campos > :last-child,
+#campos-instalados > :last-child,
+#campos-retirados > :last-child,
+#sec-equip-instalados > :last-child,
+#sec-equip-retirados > :last-child {
+  margin-bottom: 0;
+}
+#sec-equipamentos .mb-4:has(+ .hidden:last-child),
+#sec-equip-retirados {
+  margin-bottom: 0;
+}
+#sec-equip-instalados:has(#campos-instalados:empty) .equip-checkboxes-grid,
+#sec-equip-retirados:has(#campos-retirados:empty) .equip-checkboxes-grid {
+  margin-bottom: 0;
+}
+#campos-instalados:empty,
+#campos-retirados:empty,
+#preview-grid:empty {
+  display: none;
+}
+
+/* === App header === */
+/* O header carrega classes utilitárias (padding, z-index, borda) do Tailwind, que
+   entra depois no HTML; o descendente de .container eleva a especificidade. */
+.container .app-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  height: calc(var(--app-header-height) + env(safe-area-inset-top, 0px));
+  min-height: calc(var(--app-header-height) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) var(--space-3) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-2);
+}
+.app-header h1 {
+  font-size: 1.125rem;
+  line-height: 1.2;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+@media (max-width: 360px) {
+  .container .app-header {
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+  }
+  .app-header h1 {
+    font-size: 0.9375rem;
+  }
+}
+
+/* === Error summary === */
+#error-msg {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-strong);
+  border: 1px solid var(--color-danger-border);
+  border-left: 4px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* === Buttons === */
+.btn {
+  position: relative;
+  padding: 0.625rem 1.25rem;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-normal) var(--ease-standard),
+    box-shadow var(--transition-normal) var(--ease-standard),
+    color var(--transition-normal) var(--ease-standard);
+  font-family: inherit;
+  text-align: center;
+  min-width: 120px;
+  min-height: 44px;
+  line-height: 1.5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.btn:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-outline-offset);
+}
+.btn-primary {
+  background: var(--color-primary);
+  color: #fff;
+  box-shadow: var(--shadow-btn) rgba(37, 99, 235, 0.2);
+}
+.btn-secondary {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: none;
+  box-shadow: none;
+}
+.btn-success {
+  background: var(--color-success);
+  color: #fff;
+  box-shadow: var(--shadow-btn) rgba(21, 128, 61, 0.2);
+}
+.btn-danger {
+  background: var(--color-danger);
+  color: #fff;
+  box-shadow: var(--shadow-btn) rgba(220, 38, 38, 0.2);
+}
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+    box-shadow: var(--shadow-btn-hover) rgba(37, 99, 235, 0.25);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--color-border);
+    color: var(--color-text-secondary);
+  }
+  .btn-success:hover:not(:disabled) {
+    background: var(--color-success-hover);
+    box-shadow: var(--shadow-btn-hover) rgba(21, 128, 61, 0.25);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: var(--color-danger-hover);
+    box-shadow: var(--shadow-btn-hover) rgba(220, 38, 38, 0.25);
+  }
+}
+.btn-primary:active:not(:disabled) {
+  background: var(--color-primary-active);
+  box-shadow: var(--shadow-btn-active) rgba(37, 99, 235, 0.15);
+}
+.btn-secondary:active:not(:disabled) {
+  background: var(--color-border-strong);
+}
+.btn-success:active:not(:disabled) {
+  background: var(--color-success-active);
+  box-shadow: var(--shadow-btn-active) rgba(21, 128, 61, 0.15);
+}
+.btn-danger:active:not(:disabled) {
+  background: var(--color-danger-active);
+  box-shadow: var(--shadow-btn-active) rgba(220, 38, 38, 0.15);
+}
+.btn-lg {
+  min-height: 48px;
+  padding: 0.75rem 2rem;
+  font-size: 1rem;
+}
+#btn-enviar svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+}
+/* Estado de carregamento do envio */
+.btn.is-loading:disabled,
+.btn[aria-busy='true']:disabled {
+  opacity: 0.85;
+  cursor: progress;
+}
+#btn-enviar.is-loading > svg {
+  display: none;
+}
+.btn.is-loading::before {
+  content: '';
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.8s linear infinite;
+}
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* === Field States === */
+.field-error {
+  display: none;
+  color: var(--color-danger-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: var(--space-1);
+}
+.field-error.show {
+  display: block;
+}
+
+/* Campos do formulário: estados com prioridade erro > preenchido > vazio */
+.sec-card input:not([type='checkbox']):not(.error):not(.is-filled),
+.sec-card select:not(.error):not(.is-filled),
+.sec-card textarea:not(.error):not(.is-filled) {
+  background-color: var(--color-field-empty-bg);
+  border-color: var(--color-field-empty-border);
+  border-width: 2px;
+}
+
+.sec-card input:not([type='checkbox']).is-filled,
+.sec-card select.is-filled,
+.sec-card textarea.is-filled {
+  background-color: var(--color-field-filled-bg);
+  border-color: var(--color-field-filled-border);
+  border-width: 2px;
+}
+
+/* Erro por último para vencer o estado preenchido quando os dois coexistem */
+.sec-card input:not([type='checkbox']).error,
+.sec-card select.error,
+.sec-card textarea.error {
+  background-color: var(--color-field-error-bg);
+  border-color: var(--color-field-error-border);
+  border-width: 2px;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+/* Foco aplicado na própria borda do campo, sem anel externo */
+.sec-card input:not([type='checkbox']):focus,
+.sec-card select:focus,
+.sec-card textarea:focus {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--color-primary-hover);
+  box-shadow: inset 0 0 0 1px var(--color-primary-hover);
+}
+.sec-card input:not([type='checkbox']).error:focus,
+.sec-card select.error:focus,
+.sec-card textarea.error:focus {
+  border-color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+/* O ".sidebar" na frente vence a regra #sidebar-filter:focus (mais abaixo), que
+   tem a mesma especificidade sem o :focus-visible. */
+.sidebar #sidebar-filter:focus-visible {
+  outline: 3px solid var(--color-primary-hover);
+  outline-offset: 1px;
+  box-shadow: var(--focus-ring);
+}
+.sec-card input:disabled,
+.sec-card select:disabled,
+.sec-card textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background-color: var(--color-surface-subtle);
+}
+
+/* === Toast === */
+.toast {
+  position: fixed;
+  bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-3) var(--space-5);
+  background: #1e293b;
+  color: #fff;
+  border-radius: var(--radius-md);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow-toast);
+  pointer-events: none;
+  z-index: var(--z-toast);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform var(--transition-normal) var(--ease-standard),
+    opacity var(--transition-normal) var(--ease-standard),
+    visibility 0s linear var(--transition-normal);
+  transform: translateX(-50%) translateY(80px);
+}
+.toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  visibility: visible;
+  transition:
+    transform var(--transition-normal) var(--ease-standard),
+    opacity var(--transition-normal) var(--ease-standard),
+    visibility 0s linear 0s;
+}
+.toast.success {
+  background: var(--color-success);
+}
+
+/* === Linha Data Grid === */
+/* As linhas nascem de createElement('div') e trazem gap-3 do Tailwind; o
+   seletor com o elemento (div.classe) vence o utilitário sem precisar de
+   !important. */
+div.linha-data {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--space-2);
+  row-gap: var(--space-2);
+  align-items: start;
+}
+.linha-data > * {
+  min-width: 0;
+}
+.sec-body .linha-data {
+  column-gap: clamp(4px, 1.6vw, var(--space-2));
+}
+
+/* === Linha Líder + Parceiro ===
+   Sempre na mesma linha, com larguras iguais (grade 1fr 1fr). */
+div.linha-lider-parceiro {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.linha-lider-parceiro > * {
+  min-width: 0;
+}
+
+/* === Linha Município + Coordenadas ===
+   Sempre na mesma linha, com larguras iguais (grade 1fr 1fr). */
+div.linha-municipio-coordenadas {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sec-body .linha-municipio-coordenadas {
+  column-gap: clamp(4px, 1.6vw, var(--space-2));
+}
+.linha-municipio-coordenadas > * {
+  min-width: 0;
+}
+.linha-municipio-coordenadas .coord-refresh {
+  right: 2px;
+}
+
+/* === New Form Button === */
+.btn-new-form {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  border: none;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0;
+  box-shadow: var(--shadow-btn) rgba(37, 99, 235, 0.25);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast) var(--ease-standard),
+    box-shadow var(--transition-fast) var(--ease-standard);
+}
+.btn-new-form::before,
+.btn-new-form::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--icon-md);
+  height: 2.5px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+.btn-new-form::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.btn-new-form:hover {
+  background: var(--color-primary-hover);
+  box-shadow: 0 5px 14px rgba(37, 99, 235, 0.3);
+}
+.btn-new-form:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-outline-offset);
+}
+
+/* === Hamburger === */
+.hamburger {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-subtle);
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  transition:
+    background-color var(--transition-normal) var(--ease-standard),
+    color var(--transition-normal) var(--ease-standard);
+}
+.hamburger svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  display: block;
+}
+@media (hover: hover) {
+  .hamburger:hover {
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+}
+.hamburger:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-outline-offset);
+}

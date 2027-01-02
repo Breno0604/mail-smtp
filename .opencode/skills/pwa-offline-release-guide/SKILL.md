@@ -7,7 +7,7 @@ description: 'Use quando adicionar/remover/renomear script, CSS, ícone ou arqui
 
 ## Quando usar
 
-- Criar ou remover arquivo em `scripts/`, `scripts/data/` ou na raiz pública (`index.html`, CSS, ícones)
+- Criar ou remover arquivo em `scripts/`, `scripts/data/`, `styles/` ou na raiz pública (`index.html`, ícones)
 - Alterar `sw.js`, `scripts/sw-update.js`, `manifest.json`, `netlify.toml` ou `netlify/prepare-publish.cjs`
 - Investigar app desatualizado no celular, erro offline, cache antigo ou arquivo 404 somente em produção
 - Preparar uma mudança para deploy na Netlify
@@ -18,10 +18,10 @@ Para criar uma funcionalidade comum, use também `feature-development-guide`. Pa
 
 | Onde                                           | O que controla                                                 | Quando atualizar                                                                                                                                             |
 | ---------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sw.js` → `STATIC_ASSETS`                      | Pré-cache instalado pelo service worker                        | Todo script novo em `scripts/` (exceto `scripts/vendor/**`)                                                                                                  |
+| `sw.js` → `STATIC_ASSETS`                      | Pré-cache instalado pelo service worker                        | Todo script novo em `scripts/` (exceto `scripts/vendor/**`) e todo CSS novo em `styles/`                                                                     |
 | `sw.js` → `CACHE_NAME` (`retorno-v{N}`)        | Versão do cache                                                | **Automático** pelo `.husky/pre-commit` ao commitar `.js/.css/.html/.json/.png/.ico/.svg/.woff/woff2` fora de `tests/`, `dist/`, `node_modules/` e `.husky/` |
 | `netlify/prepare-publish.cjs` → `PUBLIC_FILES` | Arquivos da raiz copiados para `dist/`                         | Todo arquivo público novo na raiz (ex.: favicon, `.webmanifest`, `robots.txt`)                                                                               |
-| `netlify/prepare-publish.cjs` → `PUBLIC_DIRS`  | Pastas copiadas inteiras                                       | `icons` e `scripts` já estão em runtime; a pasta `scripts` é copiada inteira, inclusive `scripts/vendor`                                                     |
+| `netlify/prepare-publish.cjs` → `PUBLIC_DIRS`  | Pastas copiadas inteiras                                       | `icons`, `fonts`, `styles` e `scripts` já estão em runtime; a pasta `scripts` é copiada inteira, inclusive `scripts/vendor`                                  |
 | `netlify.toml` → `redirects`                   | Rotas `/api/*` para Netlify Functions                          | Toda function nova que o cliente chamar por `/api/...`                                                                                                       |
 | `manifest.json`                                | Nome, ícones, cor, orientação (`portrait`), `start_url`        | Mudança de identidade, ícones ou PWA                                                                                                                         |
 | `scripts/sw-update.js`                         | Registro do SW, `registration.update()` e modal de atualização | Mudança no fluxo de atualização                                                                                                                              |
