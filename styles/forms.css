@@ -52,8 +52,7 @@ body textarea {
   padding-right: 40px;
   cursor: pointer;
 }
-.sec-card label:not(.floating-label),
-.sec-card .text-slate-600 {
+.sec-card label:not(.floating-label) {
   color: var(--color-text);
 }
 body input::placeholder,

@@ -66,7 +66,8 @@ export default {
           'sans-serif',
         ],
       },
-      // O :root não define tokens de fonte; 15px é o tamanho de texto dos campos do formulário.
+      // O :root não define tokens de fonte; text-field vale 15px (usado nos selects
+      // estáticos do formulário — dentro de .sec-card o CSS de styles/forms.css força 16px).
       fontSize: {
         field: '15px',
       },
