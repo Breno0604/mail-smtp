@@ -50,6 +50,14 @@ function loadServiceWorker({ cachedResponse = null, networkResponse } = {}) {
 }
 
 describe('service worker — estratégia de cache', () => {
+  const PROJECT_ROOT = path.resolve(__dirname, '..');
+
+  async function getStaticAssets() {
+    const { runInstall, cacheMock } = loadServiceWorker();
+    await runInstall();
+    return cacheMock.addAll.mock.calls[0][0];
+  }
+
   it('busca o CSS na rede primeiro, mesmo com versão em cache, para não misturar HTML novo com CSS antigo', async () => {
     const networkResponse = {
       status: 200,
@@ -122,6 +130,38 @@ describe('service worker — estratégia de cache', () => {
       .sort();
 
     expect(assets.filter(asset => asset.startsWith('/scripts/')).sort()).toEqual(expected);
+  });
+
+  it('todo asset pré-cacheado existe no disco, exceto a rota raiz', async () => {
+    const assets = await getStaticAssets();
+    const files = assets.filter(asset => asset !== '/');
+    for (const asset of files) {
+      expect(fs.existsSync(path.join(PROJECT_ROOT, asset.slice(1))), asset).toBe(true);
+    }
+  });
+
+  it('pré-cacheia os 10 CSS de styles/ e a fonte Inter', async () => {
+    const assets = await getStaticAssets();
+    const cssFiles = fs
+      .readdirSync(path.join(PROJECT_ROOT, 'styles'))
+      .filter(name => name.endsWith('.css'))
+      .map(name => `/styles/${name}`);
+
+    expect(cssFiles).toHaveLength(10);
+    expect(assets).toEqual(expect.arrayContaining([...cssFiles, '/fonts/inter-latin.woff2']));
+  });
+
+  it('index.html referencia os CSS de styles/ na ordem do SW, antes do tailwind.css', async () => {
+    const assets = await getStaticAssets();
+    const cssAssets = assets.filter(asset => asset.startsWith('/styles/'));
+    const html = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf-8');
+    const stylesheetLinks = [...html.matchAll(/<link\b[^>]*>/g)]
+      .map(tag => tag[0])
+      .filter(tag => tag.includes('rel="stylesheet"'))
+      .map(tag => '/' + /href="([^"]+)"/.exec(tag)[1]);
+
+    expect(stylesheetLinks.filter(href => href.startsWith('/styles/'))).toEqual(cssAssets);
+    expect(stylesheetLinks.indexOf('/tailwind.css')).toBe(cssAssets.length);
   });
 
   it('cacheia as bibliotecas de PDF sob demanda quando são carregadas online', async () => {

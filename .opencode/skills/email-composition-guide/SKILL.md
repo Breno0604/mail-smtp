@@ -342,11 +342,11 @@ export function updateLivePreview() {
 
 ```html
 <div
-  class="email-preview hidden bg-slate-50/70 border border-slate-200 rounded-[10px] p-5"
+  class="email-preview hidden bg-surface-muted/70 border border-border rounded-field p-5"
   id="email-preview"
 >
   <div
-    class="preview-value text-sm text-slate-800 whitespace-pre-wrap leading-relaxed"
+    class="preview-value text-sm text-text whitespace-pre-wrap leading-relaxed"
     id="preview-corpo"
   ></div>
 </div>

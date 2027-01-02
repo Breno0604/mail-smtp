@@ -7,7 +7,7 @@ description: 'Use quando adicionar/remover/renomear script, CSS, ícone ou arqui
 
 ## Quando usar
 
-- Criar ou remover arquivo em `scripts/`, `scripts/data/`, `styles/` ou na raiz pública (`index.html`, ícones)
+- Criar ou remover arquivo em `scripts/`, `scripts/data/`, `styles/`, `fonts/` ou na raiz pública (`index.html`, ícones)
 - Alterar `sw.js`, `scripts/sw-update.js`, `manifest.json`, `netlify.toml` ou `netlify/prepare-publish.cjs`
 - Investigar app desatualizado no celular, erro offline, cache antigo ou arquivo 404 somente em produção
 - Preparar uma mudança para deploy na Netlify
@@ -16,17 +16,17 @@ Para criar uma funcionalidade comum, use também `feature-development-guide`. Pa
 
 ## Os pontos que precisam ficar sincronizados
 
-| Onde                                           | O que controla                                                 | Quando atualizar                                                                                                                                             |
-| ---------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sw.js` → `STATIC_ASSETS`                      | Pré-cache instalado pelo service worker                        | Todo script novo em `scripts/` (exceto `scripts/vendor/**`) e todo CSS novo em `styles/`                                                                     |
-| `sw.js` → `CACHE_NAME` (`retorno-v{N}`)        | Versão do cache                                                | **Automático** pelo `.husky/pre-commit` ao commitar `.js/.css/.html/.json/.png/.ico/.svg/.woff/woff2` fora de `tests/`, `dist/`, `node_modules/` e `.husky/` |
-| `netlify/prepare-publish.cjs` → `PUBLIC_FILES` | Arquivos da raiz copiados para `dist/`                         | Todo arquivo público novo na raiz (ex.: favicon, `.webmanifest`, `robots.txt`)                                                                               |
-| `netlify/prepare-publish.cjs` → `PUBLIC_DIRS`  | Pastas copiadas inteiras                                       | `icons`, `fonts`, `styles` e `scripts` já estão em runtime; a pasta `scripts` é copiada inteira, inclusive `scripts/vendor`                                  |
-| `netlify.toml` → `redirects`                   | Rotas `/api/*` para Netlify Functions                          | Toda function nova que o cliente chamar por `/api/...`                                                                                                       |
-| `manifest.json`                                | Nome, ícones, cor, orientação (`portrait`), `start_url`        | Mudança de identidade, ícones ou PWA                                                                                                                         |
-| `scripts/sw-update.js`                         | Registro do SW, `registration.update()` e modal de atualização | Mudança no fluxo de atualização                                                                                                                              |
+| Onde                                           | O que controla                                                 | Quando atualizar                                                                                                                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sw.js` → `STATIC_ASSETS`                      | Pré-cache instalado pelo service worker                        | Todo script novo em `scripts/` (exceto `scripts/vendor/**`), todo CSS novo em `styles/` e toda fonte em `fonts/` (hoje só `fonts/inter-latin.woff2`)                                      |
+| `sw.js` → `CACHE_NAME` (`retorno-v{N}`)        | Versão do cache                                                | **Automático** pelo `.husky/pre-commit` ao commitar `.js/.css/.html/.json/.png/.ico/.svg/.woff/woff2` fora de `tests/`, `dist/`, `node_modules/` e `.husky/`                              |
+| `netlify/prepare-publish.cjs` → `PUBLIC_FILES` | Arquivos da raiz copiados para `dist/`                         | Todo arquivo público novo na raiz (ex.: favicon, `.webmanifest`, `robots.txt`)                                                                                                            |
+| `netlify/prepare-publish.cjs` → `PUBLIC_DIRS`  | Pastas copiadas inteiras                                       | `['styles', 'icons', 'fonts', 'scripts']` já estão em runtime; `scripts` é copiada inteira, inclusive `scripts/vendor`; `fonts/` precisa também do `STATIC_ASSETS` para funcionar offline |
+| `netlify.toml` → `redirects`                   | Rotas `/api/*` para Netlify Functions                          | Toda function nova que o cliente chamar por `/api/...`                                                                                                                                    |
+| `manifest.json`                                | Nome, ícones, cor, orientação (`portrait`), `start_url`        | Mudança de identidade, ícones ou PWA                                                                                                                                                      |
+| `scripts/sw-update.js`                         | Registro do SW, `registration.update()` e modal de atualização | Mudança no fluxo de atualização                                                                                                                                                           |
 
-> **Conferência obrigatória:** o `STATIC_ASSETS` é mantido à mão. Antes de fechar uma mudança, compare os scripts reais com a lista — já houve módulos atuais ficando de fora. Scripts em `scripts/vendor/**` são **propositalmente** excluídos do install (as bibliotecas de PDF são grandes e carregadas sob demanda).
+> **Conferência obrigatória:** o `STATIC_ASSETS` é mantido à mão. Antes de fechar uma mudança, compare os scripts, os CSS de `styles/` e as fontes de `fonts/` com a lista (o comando ao final faz isso; `tests/sw.test.js` também confere) — já houve módulos atuais ficando de fora. Scripts em `scripts/vendor/**` são **propositalmente** excluídos do install (as bibliotecas de PDF são grandes e carregadas sob demanda).
 
 ## Mapa do `sw.js` atual
 
@@ -53,12 +53,12 @@ Para criar uma funcionalidade comum, use também `feature-development-guide`. Pa
 
 - [ ] Adicionar o nome em `PUBLIC_FILES` de `netlify/prepare-publish.cjs`
 - [ ] Se precisar funcionar offline, adicionar `/arquivo` em `STATIC_ASSETS`
-- [ ] Se precisar de cache próprio, adicionar regra em `netlify.toml` (padrão atual: `sw.js` sem cache; `manifest.json` 1h; `icons/*` imutável 1 ano)
+- [ ] Se precisar de cache próprio, adicionar regra em `netlify.toml` (padrão atual: `sw.js` sem cache; `manifest.json` 1h; `icons/*` e `/fonts/*` imutáveis por 1 ano)
 - [ ] Confirmar que o deploy copia o arquivo para `dist/` — o build da Netlify roda `node netlify/prepare-publish.cjs`, não roda `npm run build`
 
 ## Checklist — alterar estratégia de cache ou atualização
 
-- [ ] Ler `tests/sw.test.js` antes: ele verifica rede-primeiro para CSS, pré-cache dos módulos de anexos/PDF sem baixar vendor e cache sob demanda das bibliotecas de PDF
+- [ ] Ler `tests/sw.test.js` antes: ele verifica rede-primeiro para CSS, pré-cache dos módulos de anexos/PDF sem baixar vendor, cache sob demanda das bibliotecas de PDF, os CSS de `styles/` e `/fonts/inter-latin.woff2` no `STATIC_ASSETS` e a ordem dos `<link>` de `styles/` no `index.html`
 - [ ] Manter rede-primeiro para scripts e CSS; cache-primeiro só para assets estáticos
 - [ ] Manter bypass de `/api/` e o fallback de navegação para `/index.html`
 - [ ] Se mudar `sw.js`, o hook já bumpa o `CACHE_NAME`; não usar `--no-verify`
@@ -76,13 +76,13 @@ Para criar uma funcionalidade comum, use também `feature-development-guide`. Pa
 ## Comando de conferência (PowerShell)
 
 ```powershell
-Get-ChildItem scripts -Recurse -File -Filter *.js |
-  Where-Object { $_.FullName -notmatch '\\vendor\\' } |
-  ForEach-Object { '/scripts/' + $_.FullName.Replace((Get-Location).Path + '\scripts\', '').Replace('\', '/') } |
+Get-ChildItem scripts, styles, fonts -Recurse -File |
+  Where-Object { $_.FullName -notmatch '\\vendor\\' -and $_.Extension -match '^\.(js|css|woff2?)$' } |
+  ForEach-Object { '/' + $_.FullName.Replace((Get-Location).Path + '\', '').Replace('\', '/') } |
   Where-Object { -not (Select-String -Path sw.js -SimpleMatch $_ -Quiet) }
 ```
 
-Se o comando listar algum arquivo, ele está fora do cache offline.
+Se o comando listar algum arquivo (`/scripts/…`, `/styles/…` ou `/fonts/…`), ele está fora do cache offline. `tests/sw.test.js` já cobre a lista de `styles/` (os 10 CSS), `/fonts/inter-latin.woff2`, todos os scripts fora de `vendor` e a ordem dos `<link>` de `styles/` no `index.html` antes de `tailwind.css`.
 
 ## Situações a evitar
 

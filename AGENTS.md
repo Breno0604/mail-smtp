@@ -21,7 +21,7 @@ IDs disponíveis: `alerting-observability-guide`, `attachments-pdf-pipeline-guid
 - Frontend: vanilla HTML/CSS/JS (ES6 modules), Tailwind CSS (static), no bundler
 - Backend: Netlify Functions (CommonJS) em `netlify/functions/`: `send.cjs` (envio de e-mail com nodemailer), `auth.cjs` (login/sessão por matrícula), `auth-session.cjs` (helpers de sessão), `validate-coordinates.cjs` (validação de coordenadas), `report.cjs` (relatos de alertas do cliente), `alert-background.cjs` (alertas do servidor), `history-background.cjs` (histórico no Sheets em background), `history-sheet.cjs` (monta/envia a linha ao Apps Script), `alerting.cjs` (throttle/envio de alertas) e `alert-messages.cjs` (textos dos alertas)
 - Persistence: IndexedDB (`mail-mvp` DB v3: stores `records` e `attachments`) + localStorage (UUID do registro aberto, rascunho pendente, marcas de deduplicação da telemetria e nome do técnico logado `auth_tecnico`)
-- Tests: Vitest + jsdom, 66 arquivos de teste em `tests/` (1043 testes no total)
+- Tests: Vitest + jsdom, 66 arquivos de teste em `tests/` (1046 testes no total)
 - Deploy: merge to `main` → Netlify auto-deploys (`npm install` runs on build)
 
 ## Dev workflow
@@ -32,7 +32,7 @@ IDs disponíveis: `alerting-observability-guide`, `attachments-pdf-pipeline-guid
 - **Email sending is mocked in tests**: `tests/send.test.js` mocks `fetch` and `tests/send-backend.test.js` calls the function handler directly with a mocked nodemailer — no real SMTP in CI.
 - **Test setup** (`tests/setup.js`) mocks canvas, crypto, URL and Image; the real DOM is built per suite by `tests/helpers/dom-fixture.js` (mirrors `index.html`).
 - **Change workflow (mandatory)**: never commit or push directly to `main`. For every change (code, docs, config): create a branch (`git switch -c <name>`), commit, push (`git push -u origin <name>`), open a PR, and merge only after CI (`lint-and-test`) passes. `main` is protected on GitHub (admins included). Netlify auto-deploys after the merge.
-- **Husky pre-commit**: Auto-bumps `CACHE_NAME` in `sw.js` when static assets (JS/CSS/HTML) change. Runs on `git commit`.
+- **Husky pre-commit**: Auto-bumps `CACHE_NAME` in `sw.js` when static assets (JS, CSS, HTML, JSON and images/icons/fonts — `.js/.css/.html/.json/.png/.ico/.svg/.woff/woff2` outside `tests/`, `dist/`, `node_modules/`, `.husky/`) change. Runs on `git commit`.
 - **Husky pre-push**: runs `npm test` before every push and aborts the push if any test fails. Never bypass with `--no-verify`.
 
 ## PowerShell Rules (Windows 5.1)
@@ -57,8 +57,8 @@ IDs disponíveis: `alerting-observability-guide`, `attachments-pdf-pipeline-guid
 
 - **DOM cache** (`scripts/dom.js`): All static DOM lookups happen once in `cacheDOM()`. Import `DOM` from `dom.js`; `getElementById` só para campos dinâmicos criados após `cacheDOM()` (`validation.js`, `collectors.js`, `equipment.js`, `restore.js`, `retornos.js`, `utils.js`).
 - **DOM.tipoOrdem uses a getter** (`scripts/dom.js`): `Object.defineProperty` getter always queries DOM live via `document.getElementById('tipo-ordem')`. This avoids stale references when `renderIniciais()` recreates the element. No manual assignment needed.
-- **CACHE_NAME** in `sw.js`: Bump this number every time static assets (HTML, CSS, JS) change. Backend-only changes skip this. **Auto-bumped by Husky pre-commit hook**.
-- **CSS próprio em camadas** (`styles/`): camadas carregadas em ordem no `index.html`, antes de `tailwind.css` (a ordem importa pela cascata). Ao adicionar um arquivo CSS novo, incluir o `<link>` na posição correta e a entrada em `sw.js` (`STATIC_ASSETS`); `netlify/prepare-publish.cjs` já copia a pasta `styles` inteira.
+- **CACHE_NAME** in `sw.js`: Bump this number every time static assets (JS, CSS, HTML, JSON, images/icons, fonts) change. Backend-only changes skip this. **Auto-bumped by Husky pre-commit hook**.
+- **CSS próprio em camadas** (`styles/`): camadas carregadas em ordem no `index.html`, antes de `tailwind.css` (a ordem importa pela cascata). Ao adicionar um arquivo CSS novo, incluir o `<link>` na posição correta e a entrada em `sw.js` (`STATIC_ASSETS`); `netlify/prepare-publish.cjs` já copia a pasta `styles` inteira. `tests/sw.test.js` confere os CSS de `styles/` e `/fonts/inter-latin.woff2` no `STATIC_ASSETS` e a ordem dos `<link>` de `styles/` no `index.html` antes de `tailwind.css`.
 - **Fonte local e tokens** (`fonts/inter-latin.woff2`): a Inter é um único arquivo variável servido localmente — `@font-face` em `styles/base.css` (peso `100 900`), preload em `index.html`, precacheado em `sw.js` (`STATIC_ASSETS`) e copiado por `netlify/prepare-publish.cjs` (`PUBLIC_DIRS` inclui `fonts`). `tailwind.config.js` apenas espelha os tokens de `:root` de `styles/tokens.css`, incluindo os tokens `-rgb` (`--color-primary-rgb`, `--color-border-rgb`, `--color-surface-muted-rgb`) usados nos modificadores de opacidade do Tailwind.
 - **Tipo de Ordem names** in `scripts/fields.js` must match **exactly** between `iniciaisFields` dropdown options and `retornoFieldsByTipo` keys.
 - **Hidden fields excluded from email**: `collectRetorno()` and `collectAllData()` filter `display: none` fields. `composeEmail()` double-checks field exists in data. Both layers protect against sending hidden field values.
