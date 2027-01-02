@@ -420,7 +420,7 @@ export async function fetchDados() {
 
 ## Setor 4 — Anexos (regras atuais)
 
-Ao mexer em `index.html`, `style.css`, `scripts/attachments.js`, `scripts/ui.js` ou `scripts/reset.js`:
+Ao mexer em `index.html`, `styles/attachments.css`, `scripts/attachments.js`, `scripts/ui.js` ou `scripts/reset.js`:
 
 - **Limites:** `ATTACHMENTS_MIN = 2` e `ATTACHMENTS_MAX = 12` em `scripts/limits.js`. Contador `N/12` em `#file-count`.
 - **Cabeçalho compacto em uma linha** (`#anexos-header`): badge da seção, título, botão `i` (24px), contador (28px de altura, mínimo 52px de largura) e clipe de upload (28px). O título pode truncar com reticências (`min-w-0`); as ações nunca encolhem (`shrink-0 whitespace-nowrap`).

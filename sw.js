@@ -1,8 +1,17 @@
-const CACHE_NAME = 'retorno-v296';
+const CACHE_NAME = 'retorno-v297';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/style.css',
+  '/styles/tokens.css',
+  '/styles/base.css',
+  '/styles/components.css',
+  '/styles/sidebar.css',
+  '/styles/overlays.css',
+  '/styles/attachments.css',
+  '/styles/forms.css',
+  '/styles/pickers.css',
+  '/styles/login.css',
+  '/styles/overrides.css',
   '/tailwind.css',
   '/manifest.json',
   '/icons/icon-192.png',

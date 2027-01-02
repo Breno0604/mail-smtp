@@ -16,7 +16,7 @@ Para mudar apenas textos/labels/mensagens, use `ui-text-guide`. Para criar a est
 
 ## Fontes da verdade
 
-### Tokens em `style.css` (`:root`)
+### Tokens em `styles/tokens.css` (`:root`)
 
 Use sempre as variáveis existentes antes de criar valores soltos:
 
@@ -38,7 +38,7 @@ Use sempre as variáveis existentes antes de criar valores soltos:
 
 - `tailwind.config.js` gera classes a partir de `index.html` e `scripts/**/*.js`; `tailwind-input.css` contém `@tailwind base/components/utilities`
 - **O deploy não compila CSS:** `netlify/prepare-publish.cjs` apenas copia o `tailwind.css` já existente. Se usar uma classe utilitária nova, rode `npm run build:css` (ou adicione a regra manualmente ao `tailwind.css`; lembre que um build futuro sobrescreve edição manual)
-- Classes usadas dinamicamente em strings de JS precisam existir no CSS compilado; classes só em CSS próprio devem ir para `style.css`
+- Classes usadas dinamicamente em strings de JS precisam existir no CSS compilado; classes só em CSS próprio devem ir para a camada correspondente em `styles/`
 - Evite inline style para aparência fixa; inline só para valores dinâmicos (ex.: `left`/`top` de popover)
 
 ## Padrões mobile do projeto
@@ -72,7 +72,7 @@ Use sempre as variáveis existentes antes de criar valores soltos:
 
 ## Situações a evitar
 
-- ❌ Criar hex/px/raio novo quando existe token semântico em `style.css`
+- ❌ Criar hex/px/raio novo quando existe token semântico em `styles/tokens.css`
 - ❌ Usar classe Tailwind que não existe no `tailwind.css` estático
 - ❌ Aumentar o círculo/ícone visual para atingir 44px em vez de usar área de toque por pseudo-elemento
 - ❌ Popover `position: absolute/fixed` sem margem/clamp da viewport ou sem reposicionar em scroll/resize

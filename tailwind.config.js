@@ -1,5 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-// Os valores abaixo apenas espelham os tokens de :root em style.css (a fonte única é lá).
+// Os valores abaixo apenas espelham os tokens de :root em styles/tokens.css (a fonte única é lá).
 export default {
   content: ['./index.html', './scripts/**/*.js'],
   theme: {
@@ -53,7 +53,7 @@ export default {
         container: 'var(--radius-container)',
         pill: 'var(--radius-pill)',
       },
-      // Espelha a pilha de fontes do body em style.css.
+      // Espelha a pilha de fontes do body em styles/base.css.
       fontFamily: {
         sans: [
           'Inter',

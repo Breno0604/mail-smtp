@@ -1,6 +1,6 @@
 // styles.js — constantes de classes CSS compartilhadas entre módulos.
 // Evita a duplicação de strings longas de Tailwind em iniciais.js e retornos.js.
-// Nota: Cores de fundo/borda são controladas via CSS (style.css) para estados dinâmicos.
+// Nota: Cores de fundo/borda são controladas via CSS (styles/) para estados dinâmicos.
 
 export const INPUT_CLASS =
   'w-full min-w-0 px-3.5 py-3 border rounded-field text-[17px] font-sans outline-none transition-all duration-200 focus:ring-4 focus:ring-primary/10';
