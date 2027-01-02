@@ -9,11 +9,21 @@ const MATRICULA_RE = /^\d{4,6}$/;
 const SESSION_VERSION = 'v1';
 
 function digest(value) {
-  return crypto.createHash('sha256').update(String(value ?? ''), 'utf8').digest();
+  return crypto
+    .createHash('sha256')
+    .update(String(value ?? ''), 'utf8')
+    .digest();
 }
 
 function safeEqualText(a, b) {
   return crypto.timingSafeEqual(digest(a), digest(b));
+}
+
+/** Remove aspas em volta do valor e de cada entrada (separadores ; , ou linha) */
+function stripQuotes(value) {
+  return String(value)
+    .replace(/(^|[,;\n])\s*["']/g, '$1')
+    .replace(/["']\s*(?=[,;\n]|$)/g, '');
 }
 
 /**
@@ -29,10 +39,16 @@ function parseLoginConfig(raw) {
   // Aceita uma linha por técnico e também uma linha só com ; , espaço ou pares
   // colados (o campo de segredo da Netlify é de linha única e pode remover as
   // quebras de linha ao colar). Escapes literais \n também são tratados.
-  const normalized = raw.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\r/g, '\n');
+  // Aspas em volta do valor ou de cada entrada (padrão de .env) são removidas.
+  const unquoted = stripQuotes(
+    raw
+      .replace(/\\r\\n/g, '\n')
+      .replace(/\\n/g, '\n')
+      .replace(/\\r/g, '\n')
+  );
   const pattern = /([^=;,\r\n]+?)=\s*(\d{4,6})(?=\s*(?:[;,]|\p{L}|$))/gu;
-  for (const match of normalized.matchAll(pattern)) {
-    const nome = match[1].trim();
+  for (const match of unquoted.matchAll(pattern)) {
+    const nome = match[1].trim().replace(/^["']+|["']+$/g, '');
     const matricula = match[2].trim();
     if (!nome || !MATRICULA_RE.test(matricula)) continue;
     const nameKey = nome.toUpperCase();
@@ -64,10 +80,7 @@ function signPayload(payloadPart, matricula) {
     log('error', { code: 'SESSION_SECRET_MISSING' });
     throw new Error('SESSION_SECRET não configurado.');
   }
-  const key = crypto
-    .createHmac('sha256', secret)
-    .update(String(matricula))
-    .digest();
+  const key = crypto.createHmac('sha256', secret).update(String(matricula)).digest();
   return crypto.createHmac('sha256', key).update(payloadPart).digest('base64url');
 }
 
@@ -125,11 +138,7 @@ function getSessionAccount(event, { accounts, now = Date.now() } = {}) {
 }
 
 function isAdminMatricula(matricula) {
-  const admin = (
-    process.env.MATRICULA_ADMIN ||
-    process.env.matricula_admin ||
-    ''
-  ).trim();
+  const admin = (process.env.MATRICULA_ADMIN || process.env.matricula_admin || '').trim();
   if (!admin || typeof matricula !== 'string' || !matricula) return false;
   return safeEqualText(matricula, admin);
 }

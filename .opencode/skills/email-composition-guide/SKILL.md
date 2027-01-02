@@ -371,8 +371,8 @@ export function updateLivePreview() {
 ### O que o backend faz
 
 - **NÃO modifica** o texto do email — envia exatamente como recebido do frontend
-- Valida `subject` e `text` obrigatórios, payload ≤ 10 MB e o formato das coordenadas no corpo (mesma regra do frontend, via `validate-coordinates.cjs`)
-- Anexos: máximo 12, máximo 8 MB cada, sanitiza nomes de arquivo
+- Valida `subject` e `text` obrigatórios, corpo bruto ≤ 10 MB e o formato/faixa das coordenadas no corpo (mesma regra do frontend, via `validate-coordinates.cjs`; sem a linha `COORDENADAS:` o envio é recusado — fail-closed)
+- Anexos: máximo 12, máximo 8 MB cada, sanitiza nomes de arquivo e reconstrói por allowlist (`filename`/`content`/`encoding`/`contentType` permitido; `path`/`href`/`raw` descartados), com `disableFileAccess`/`disableUrlAccess` no transporter
 - SMTP: plain text apenas (sem HTML), `rejectUnauthorized: false` para certificados self-signed; valida `SMTP_FROM` e `SMTP_TO`
 
 ### Payload recebido

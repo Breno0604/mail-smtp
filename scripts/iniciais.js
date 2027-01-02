@@ -1,5 +1,4 @@
 import { DOM } from './dom.js';
-import { debouncedSave } from './persistence.js';
 import { addBlurValidation, validateCoordinates } from './validation.js';
 import { showConfirm, showToast, clearFieldError, setFieldError } from './ui.js';
 import { iniciaisFields } from './fields.js';
@@ -373,8 +372,6 @@ export function renderIniciais() {
     // Não é necessário (nem possível, pois DOM está congelado) reassigná-lo.
 
     addBlurValidation(input);
-    input.addEventListener('input', debouncedSave);
-    input.addEventListener('change', debouncedSave);
 
     const errorSpan = document.createElement('span');
     errorSpan.className = 'field-error';

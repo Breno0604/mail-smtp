@@ -8,8 +8,12 @@ import {
   expireSession,
   getTecnicoAutenticado,
 } from '../scripts/auth.js';
-import { initLoginGate } from '../scripts/login.js';
+import { initLoginGate, onLoginSuccess } from '../scripts/login.js';
+import { closeAllOverlays, showConfirm } from '../scripts/ui.js';
+import * as dbModule from '../scripts/db.js';
 import { renderIniciais, preencherLiderComTecnico } from '../scripts/iniciais.js';
+import { openDatePicker } from '../scripts/datepicker.js';
+import { openTimePicker } from '../scripts/timepicker.js';
 import { resetForm } from '../scripts/reset.js';
 import { state } from '../scripts/state.js';
 
@@ -180,6 +184,151 @@ describe('login — tela de entrada e sessão', () => {
     expect(getTecnicoAutenticado()).toBe('');
   });
 
+  it('reage à sessão expirada com sidebar aberta e modal pendente: fecha tudo', async () => {
+    localStorage.setItem(AUTH_TECNICO_KEY, 'Ana');
+    mockFetchOnce(new Promise(() => {}));
+    initLoginGate();
+
+    document.body.classList.add('sidebar-open');
+    DOM.sidebar.removeAttribute('aria-hidden');
+    DOM.sidebar.removeAttribute('inert');
+    DOM.sendModal.classList.remove('hidden');
+    DOM.lightbox.classList.remove('hidden');
+    const pending = showConfirm('Excluir registro?');
+    expect(DOM.confirmModal.classList.contains('hidden')).toBe(false);
+
+    expireSession();
+
+    await expect(pending).resolves.toBe(false);
+    expect(DOM.loginScreen.hidden).toBe(false);
+    expect(DOM.appContainer.hidden).toBe(true);
+    expect(document.body.classList.contains('sidebar-open')).toBe(false);
+    expect(DOM.sidebar.getAttribute('aria-hidden')).toBe('true');
+    expect(DOM.sidebar.hasAttribute('inert') || DOM.sidebar.inert === true).toBe(true);
+    expect(DOM.confirmModal.classList.contains('hidden')).toBe(true);
+    expect(DOM.sendModal.classList.contains('hidden')).toBe(true);
+    expect(DOM.lightbox.classList.contains('hidden')).toBe(true);
+    expect(DOM.confirmModalOk.onclick).toBeNull();
+  });
+
+  it('fecha o seletor de data aberto ao expirar a sessão, sem deixar scroll-lock', async () => {
+    localStorage.setItem(AUTH_TECNICO_KEY, 'Ana');
+    mockFetchOnce(new Promise(() => {}));
+    initLoginGate();
+
+    const promise = openDatePicker({ value: '2024-03-15' });
+    const overlay = document.getElementById('date-picker');
+    expect(overlay.classList.contains('hidden')).toBe(false);
+
+    expireSession();
+
+    const settled = await Promise.race([
+      promise.then(v => `resolved:${String(v)}`),
+      new Promise(r => setTimeout(() => r('pending'), 50)),
+    ]);
+    const hidden = overlay.classList.contains('hidden');
+    const locked =
+      document.documentElement.classList.contains('date-picker-open') ||
+      document.body.classList.contains('date-picker-open');
+    // Limpeza para o teste seguinte mesmo se a correção estiver ausente.
+    overlay.querySelector('[data-action="cancel"]')?.click();
+    await promise;
+
+    expect(DOM.loginScreen.hidden).toBe(false);
+    expect(settled).toBe('resolved:null');
+    expect(hidden).toBe(true);
+    expect(locked).toBe(false);
+  });
+
+  it('fecha o seletor de hora aberto ao expirar a sessão', async () => {
+    localStorage.setItem(AUTH_TECNICO_KEY, 'Ana');
+    mockFetchOnce(new Promise(() => {}));
+    initLoginGate();
+
+    const promise = openTimePicker({ value: '08:00' });
+    const overlay = document.getElementById('time-picker');
+    expect(overlay.classList.contains('hidden')).toBe(false);
+
+    expireSession();
+
+    const settled = await Promise.race([
+      promise.then(v => `resolved:${String(v)}`),
+      new Promise(r => setTimeout(() => r('pending'), 50)),
+    ]);
+    const hidden = overlay.classList.contains('hidden');
+    overlay.querySelector('[data-action="cancel"]')?.click();
+    await promise;
+
+    expect(DOM.loginScreen.hidden).toBe(false);
+    expect(settled).toBe('resolved:null');
+    expect(hidden).toBe(true);
+  });
+
+  it('permite reabrir os seletores depois do fechamento forçado, sem listeners sobrando', async () => {
+    localStorage.setItem(AUTH_TECNICO_KEY, 'Ana');
+    mockFetchOnce(new Promise(() => {}));
+    initLoginGate();
+
+    const time = openTimePicker({ value: '08:00' });
+    expireSession();
+    await expect(time).resolves.toBeNull();
+    // Fechamento forçado já limpou tudo: um segundo fechamento não faz nada.
+    closeAllOverlays();
+
+    const againTime = openTimePicker({ value: '09:00' });
+    const timeOverlay = document.getElementById('time-picker');
+    expect(timeOverlay.classList.contains('hidden')).toBe(false);
+    timeOverlay.querySelector('[data-action="cancel"]').click();
+    await expect(againTime).resolves.toBeNull();
+
+    const date = openDatePicker({ value: '2024-03-15' });
+    const dateOverlay = document.getElementById('date-picker');
+    expect(dateOverlay.classList.contains('hidden')).toBe(false);
+    closeAllOverlays();
+    await expect(date).resolves.toBeNull();
+    expect(dateOverlay.classList.contains('hidden')).toBe(true);
+    expect(document.body.classList.contains('date-picker-open')).toBe(false);
+
+    const againDate = openDatePicker({ value: '2024-03-16' });
+    expect(dateOverlay.classList.contains('hidden')).toBe(false);
+    dateOverlay.querySelector('[data-action="cancel"]').click();
+    await expect(againDate).resolves.toBeNull();
+    expect(document.body.classList.contains('date-picker-open')).toBe(false);
+  });
+
+  it('sessão recusada pelo servidor também fecha sidebar e overlays abertos', async () => {
+    localStorage.setItem(AUTH_TECNICO_KEY, 'Ana');
+    mockFetchOnce({ ok: false, status: 401 });
+    initLoginGate();
+
+    document.body.classList.add('sidebar-open');
+    DOM.sidebar.removeAttribute('aria-hidden');
+    DOM.sidebar.removeAttribute('inert');
+    const pending = showConfirm('Excluir registro?');
+
+    await vi.waitFor(() => expect(DOM.loginScreen.hidden).toBe(false));
+    await expect(pending).resolves.toBe(false);
+    expect(document.body.classList.contains('sidebar-open')).toBe(false);
+    expect(DOM.sidebar.getAttribute('aria-hidden')).toBe('true');
+    expect(DOM.sidebar.hasAttribute('inert') || DOM.sidebar.inert === true).toBe(true);
+    expect(DOM.confirmModal.classList.contains('hidden')).toBe(true);
+  });
+
+  it('avisa callbacks após o login bem-sucedido, com o app já visível', async () => {
+    renderIniciais();
+    initLoginGate();
+    const seen = [];
+    const off = onLoginSuccess(() => seen.push(DOM.appContainer.hidden));
+    mockFetchOnce(loginResponse('Ana Souza'));
+
+    DOM.loginMatricula.value = '001234';
+    DOM.loginSubmit.click();
+
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    expect(seen[0]).toBe(false);
+    off();
+  });
+
   it('sair com confirmação encerra a sessão, limpa o técnico e inicia formulário novo', async () => {
     localStorage.setItem(AUTH_TECNICO_KEY, 'Ana Souza');
     const fetchMock = mockFetchOnce(loginResponse('Ana Souza'));
@@ -200,6 +349,37 @@ describe('login — tela de entrada e sessão', () => {
         ([url, options]) => url === AUTH_ENDPOINT && options?.method === 'DELETE'
       )
     ).toBe(true);
+  });
+
+  it('aborta o logout e mantém o app aberto quando o save do formulário falha', async () => {
+    localStorage.setItem(AUTH_TECNICO_KEY, 'Ana Souza');
+    const fetchMock = mockFetchOnce(loginResponse('Ana Souza'));
+    initLoginGate();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+
+    state.currentUUID = 'form-aberto';
+    state._lastSeenUpdatedAt = null;
+    state.iniciaisValido = true;
+    state.iniciais = { uc: '12345', os: '67890' };
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const saveSpy = vi.spyOn(dbModule, 'saveRecordAtomic').mockRejectedValue(new Error('boom'));
+
+    DOM.btnSair.click();
+    DOM.confirmModalOk.click();
+
+    await vi.waitFor(() => expect(saveSpy).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    expect(DOM.loginScreen.hidden).toBe(true);
+    expect(DOM.appContainer.hidden).toBe(false);
+    expect(getTecnicoAutenticado()).toBe('Ana Souza');
+    expect(state.currentUUID).toBe('form-aberto');
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, options]) => url === AUTH_ENDPOINT && options?.method === 'DELETE'
+      )
+    ).toBe(false);
+    errorSpy.mockRestore();
   });
 });
 

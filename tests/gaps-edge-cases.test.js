@@ -55,7 +55,7 @@ describe('G2: saveState QuotaExceededError', () => {
     state.attachments = [new File(['x'], 'a.jpg', { type: 'image/jpeg' })];
     failNextPutWithQuota();
 
-    await expect(saveState()).resolves.toBeUndefined();
+    await expect(saveState()).resolves.toBe(false);
 
     expect(state.currentUUID).toBeTruthy();
     const record = await getRecord(state.currentUUID);
@@ -183,7 +183,7 @@ describe('G6: falha de leitura no saveState', () => {
     const saveSpy = vi.spyOn(dbModule, 'saveRecordAtomic');
     DOM.toast.textContent = '';
 
-    await expect(saveState()).resolves.toBeUndefined();
+    await expect(saveState()).resolves.toBe(false);
 
     expect(saveSpy).not.toHaveBeenCalled();
     expect(state._createdAt).toBeNull();

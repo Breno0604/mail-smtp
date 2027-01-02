@@ -3,10 +3,11 @@ export const SKIP_SIZE = 670 * 1024;
 export const MAX_IMAGE_DIMENSION = 2048;
 
 // Formato obrigatório das coordenadas: -3.12345678,-38.41567890
-// latitude: sinal negativo, 1 algarismo, ponto e 1 a 8 casas decimais
+// latitude: sinal negativo, 1 ou 2 algarismos, ponto e 1 a 8 casas decimais
 // vírgula única sem espaços
-// longitude: sinal negativo, 2 algarismos, ponto e 1 a 8 casas decimais
-export const COORDINATES_PATTERN = /^-\d\.\d{1,8},-\d{2}\.\d{1,8}$/;
+// longitude: sinal negativo, 1 a 3 algarismos, ponto e 1 a 8 casas decimais
+// A faixa geográfica (até -90/-180) é conferida depois, em isCoordinatesInRange.
+export const COORDINATES_PATTERN = /^-\d{1,2}\.\d{1,8},-\d{1,3}\.\d{1,8}$/;
 
 // Limites geográficos. O formato exige valores negativos (sul/oeste),
 // portanto o limite superior é 0.
@@ -26,14 +27,32 @@ function applyCoordinateEdit(value, cursor, start, end, replacement) {
   };
 }
 
+// Únicos sinais válidos são o do início e o que vem logo após a vírgula.
+function stripStrayMinuses(value, cursor, commaIndex) {
+  let cleaned = '';
+  let nextCursor = cursor;
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i];
+    if (char === '-' && i !== 0 && i !== commaIndex + 1) {
+      if (i < cursor) nextCursor -= 1;
+      continue;
+    }
+    cleaned += char;
+  }
+  return { value: cleaned, cursor: nextCursor };
+}
+
 /**
  * Formata a digitação manual de coordenadas no padrão Google Maps:
- * insere "-" antes do primeiro número e após a vírgula separadora,
+ * mantém apenas o "-" inicial e o "-" após a vírgula separadora,
  * sem duplicar sinais e preservando a posição do cursor.
  * Edições de exclusão são ignoradas pelo chamador para não prender o backspace.
  * @returns {{value: string, cursor: number}}
  */
-export function formatCoordinateInput(value, cursor = value.length) {
+export function formatCoordinateInput(
+  value,
+  cursor = typeof value === 'string' ? value.length : 0
+) {
   if (typeof value !== 'string' || value === '') {
     return { value: typeof value === 'string' ? value : '', cursor: 0 };
   }
@@ -43,29 +62,14 @@ export function formatCoordinateInput(value, cursor = value.length) {
     cursor: Math.max(0, Math.min(cursor, value.length)),
   };
 
-  const leadingMinus = /^-+/.exec(state.value);
-  if (leadingMinus && leadingMinus[0].length > 1) {
-    state = applyCoordinateEdit(state.value, state.cursor, 1, leadingMinus[0].length, '');
-  }
+  state = stripStrayMinuses(state.value, state.cursor, state.value.indexOf(','));
 
   if (/^\d/.test(state.value)) {
     state = applyCoordinateEdit(state.value, state.cursor, 0, 0, '-');
   }
 
   const commaIndex = state.value.indexOf(',');
-  if (commaIndex > 0) {
-    const afterComma = state.value.slice(commaIndex + 1);
-    const minusRun = /^-+/.exec(afterComma);
-    if (minusRun && minusRun[0].length > 1) {
-      state = applyCoordinateEdit(
-        state.value,
-        state.cursor,
-        commaIndex + 2,
-        commaIndex + 1 + minusRun[0].length,
-        ''
-      );
-    }
-
+  if (commaIndex >= 0) {
     const nextChar = state.value[commaIndex + 1];
     if (nextChar === undefined || /\d/.test(nextChar)) {
       state = applyCoordinateEdit(state.value, state.cursor, commaIndex + 1, commaIndex + 1, '-');
@@ -265,14 +269,4 @@ export async function captureCoordinatesDetailed() {
   } catch (error) {
     return { ok: false, error: classifyGeolocationError(error) };
   }
-}
-
-/**
- * Solicita a localização atual ao navegador e, se conseguir, preenche o campo.
- * Nunca sobrescreve o valor existente em caso de falha.
- * @returns {Promise<boolean>} true quando o campo foi preenchido
- */
-export async function captureCoordinates() {
-  const result = await captureCoordinatesDetailed();
-  return result.ok;
 }

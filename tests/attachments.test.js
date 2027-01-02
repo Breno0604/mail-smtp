@@ -8,6 +8,7 @@ import {
   updateFileCount,
   closeLightbox,
 } from '../scripts/attachments.js';
+import { closeAllOverlays } from '../scripts/ui.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 import { state } from '../scripts/state.js';
@@ -307,6 +308,59 @@ describe('attachments', () => {
       }
       updateFileCount();
       expect(DOM.fileCount.textContent).toBe('12/12');
+    });
+  });
+
+  describe('reprocessamento com o lightbox de imagem aberto', () => {
+    it('não revoga a URL exibida no lightbox e a revoga após fechá-lo', () => {
+      let seq = 0;
+      const created = [];
+      const createSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+        const url = `blob:mock-${++seq}`;
+        created.push(url);
+        return url;
+      });
+      const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+      const file = new File(['img'], 'foto.jpg', { type: 'image/jpeg' });
+      state.attachments = [file];
+
+      renderPreviews();
+      const activeUrl = created[0];
+      DOM.previewGrid.querySelector('.preview-item').click();
+      expect(DOM.lightbox.classList.contains('hidden')).toBe(false);
+      expect(DOM.lightboxImg.getAttribute('src')).toBe(activeUrl);
+
+      renderPreviews();
+      expect(revokeSpy).not.toHaveBeenCalledWith(activeUrl);
+      expect(DOM.lightboxImg.getAttribute('src')).toBe(activeUrl);
+
+      closeLightbox();
+      renderPreviews();
+      expect(revokeSpy).toHaveBeenCalledWith(activeUrl);
+
+      createSpy.mockRestore();
+      revokeSpy.mockRestore();
+    });
+  });
+
+  describe('closeAllOverlays com o lightbox de anexos', () => {
+    it('encerra o visualizador de PDF e mantém o fechador registrado nas chamadas seguintes', () => {
+      const pdf = new File(['pdf'], 'doc.pdf', { type: 'application/pdf' });
+      state.attachments = [pdf];
+      renderPreviews();
+      DOM.previewGrid.querySelector('.preview-item').click();
+      expect(DOM.lightbox.classList.contains('hidden')).toBe(false);
+
+      closeAllOverlays();
+      expect(viewerCloseMock).toHaveBeenCalledTimes(1);
+      expect(DOM.lightbox.classList.contains('hidden')).toBe(true);
+      expect(DOM.lightboxPdf.classList.contains('hidden')).toBe(true);
+
+      DOM.previewGrid.querySelector('.preview-item').click();
+      expect(DOM.lightbox.classList.contains('hidden')).toBe(false);
+      closeAllOverlays();
+      expect(viewerCloseMock).toHaveBeenCalledTimes(2);
+      expect(DOM.lightbox.classList.contains('hidden')).toBe(true);
     });
   });
 

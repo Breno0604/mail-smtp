@@ -157,13 +157,14 @@ describe('iniciais', () => {
       ).toBeTruthy();
     });
 
-    it('should render select for notificado with SIM and NÃO options', () => {
+    it('should render select for notificado with SIM and NAO options', () => {
       renderIniciais();
       const notificado = document.getElementById('notificado');
       expect(notificado).toBeTruthy();
       const options = Array.from(notificado.options).map(o => o.value);
       expect(options).toContain('SIM');
-      expect(options).toContain('NÃO');
+      expect(options).toContain('NAO');
+      expect(options).not.toContain('NÃO');
     });
 
     it('should have labels for all fields', () => {

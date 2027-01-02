@@ -227,6 +227,39 @@ describe('netlify/functions/report.cjs — limite por IP', () => {
     expect(logSpy).not.toHaveBeenCalled();
   });
 
+  it('uses the last x-forwarded-for segment as the client IP', async () => {
+    const freshReport = freshHandler();
+    const postForwarded = (body, forwarded) =>
+      freshReport({
+        httpMethod: 'POST',
+        headers: forwarded ? { 'x-forwarded-for': forwarded } : {},
+        body: JSON.stringify(body),
+      });
+    for (let i = 0; i < 10; i += 1) {
+      await postForwarded(
+        { code: 'SEND_SLOW', requestId: `fwd-${i}` },
+        '198.51.100.1, 203.0.113.40'
+      );
+    }
+    logSpy.mockClear();
+
+    const blocked = await postForwarded(
+      { code: 'SEND_NETWORK', requestId: 'fwd-11' },
+      '203.0.113.40'
+    );
+    expect(blocked.statusCode).toBe(204);
+    expect(logSpy).not.toHaveBeenCalled();
+
+    await postForwarded(
+      { code: 'SEND_NETWORK', requestId: 'fwd-12' },
+      '203.0.113.40, 203.0.113.41'
+    );
+    const entries = logSpy.mock.calls.map(call => JSON.parse(call[0]));
+    expect(entries).toContainEqual(
+      expect.objectContaining({ code: 'CLIENT_ALERT', requestId: 'fwd-12' })
+    );
+  });
+
   it('limits the log-only path too', async () => {
     for (let i = 0; i < 11; i += 1) {
       const res = await post({ code: 'SEND_SLOW', requestId: `log-only-${i}` }, '203.0.113.30');

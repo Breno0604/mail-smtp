@@ -98,6 +98,11 @@ function createTransport(options = {}) {
     tls: { rejectUnauthorized: false },
     ...SMTP_TIMEOUTS,
     ...options,
+    // Nenhuma mensagem pode ler arquivo do servidor nem buscar URL externa
+    // (path/href/raw nos anexos ou no html/text). O nodemailer força estes
+    // valores do transporter sobre os dados da mensagem.
+    disableFileAccess: true,
+    disableUrlAccess: true,
   });
 }
 
@@ -166,7 +171,9 @@ function createThrottle(now = Date.now) {
 }
 
 function sanitizeLine(value, max) {
-  return String(value).replace(/[\r\n]+/g, ' ').slice(0, max);
+  return String(value)
+    .replace(/[\r\n]+/g, ' ')
+    .slice(0, max);
 }
 
 function cleanOptional(value, max) {
@@ -325,7 +332,11 @@ async function notifyServerError(payload, deps = {}) {
     });
     return false;
   }
-  if (!process.env.URL) return false;
+  const baseUrl = process.env.URL;
+  if (!baseUrl) {
+    log('warn', { code: 'ALERT_DISPATCH_FAILED', reason: 'missing_config', field: 'URL' });
+    return false;
+  }
   const alertKey = process.env.ALERT_KEY || '';
   if (!alertKey) {
     log('warn', { code: 'ALERT_DISPATCH_FAILED', reason: 'missing_config', field: 'ALERT_KEY' });
@@ -335,7 +346,7 @@ async function notifyServerError(payload, deps = {}) {
   let timer;
   try {
     const fetchFn = deps.fetch || fetch;
-    const url = `${String(process.env.URL).replace(/\/+$/, '')}/.netlify/functions/alert-background`;
+    const url = `${String(baseUrl).replace(/\/+$/, '')}/.netlify/functions/alert-background`;
     const details = extractAlertDetails(payload);
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error('Alert dispatch timed out')), DISPATCH_TIMEOUT_MS);

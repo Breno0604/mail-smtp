@@ -1,6 +1,6 @@
 import { DOM } from './dom.js';
 import { state } from './state.js';
-import { saveState, debouncedSave } from './persistence.js';
+import { saveState } from './persistence.js';
 import { addBlurValidation } from './validation.js';
 import { getRetornoFields } from './fields.js';
 import { INPUT_CREATORS } from './iniciais.js';
@@ -16,7 +16,7 @@ const REVISAO_FIELD_NAMES = new Set(['descricao']);
 export function renderRetorno() {
   const tipo = DOM.tipoOrdem?.value || '';
 
-  const tipoLabel = DOM.tipoOrdem?.options[DOM.tipoOrdem.selectedIndex]?.text || '—';
+  const tipoLabel = tipo ? DOM.tipoOrdem.options[DOM.tipoOrdem.selectedIndex]?.text || tipo : '—';
   const tipoSpan = document.createElement('span');
   tipoSpan.className = 'text-base font-bold text-text';
   tipoSpan.textContent = tipoLabel;
@@ -68,8 +68,6 @@ function createFieldGroup(field, isMultiCampo, allFields) {
   group.dataset.fieldNome = field.nome;
 
   if (field.condicional) {
-    group.dataset.condicionalRef = field.condicional.campoRef;
-    group.dataset.condicionalVal = field.condicional.valor;
     group.style.display = 'none';
   }
 
@@ -86,9 +84,9 @@ function createFieldGroup(field, isMultiCampo, allFields) {
   input.setAttribute('aria-required', 'true');
 
   addBlurValidation(input);
+  // Persistência e preview são delegados aos listeners globais de app.js.
   const syncState = () => {
     state.retorno[field.nome] = input.value;
-    debouncedSave();
   };
   input.addEventListener('input', syncState);
   input.addEventListener('change', syncState);
@@ -199,7 +197,10 @@ export function handleTipoChange() {
   const prevTipo = state.lastTipoOrdem;
   const prevFields = prevTipo ? getRetornoFields(prevTipo) : null;
   const nextFields = tipo ? getRetornoFields(tipo) : null;
-  const sameSchema = Boolean(prevTipo && tipo && prevFields === nextFields);
+  // Compara o conteúdo do schema: tipos diferentes podem compartilhar a mesma
+  // forma de campos em arrays distintos e não devem apagar o retorno digitado.
+  const sameSchema =
+    Boolean(prevTipo && tipo) && JSON.stringify(prevFields) === JSON.stringify(nextFields);
   const hadRetorno = Object.values(state.retorno || {}).some(
     v => v != null && String(v).trim() !== ''
   );

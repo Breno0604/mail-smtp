@@ -15,7 +15,7 @@ export default [
     ],
   },
   {
-    files: ['**/*.js', '**/*.mjs'],
+    files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
@@ -111,8 +111,11 @@ export default [
     },
   },
   {
-    files: ['netlify/functions/**/*.cjs', 'postcss.config.js', 'tailwind.config.js'],
+    // Functions Netlify são CommonJS: recebem as regras base (lint + prettier)
+    // com sourceType commonjs e globais de Node.
+    files: ['netlify/**/*.cjs'],
     languageOptions: {
+      sourceType: 'commonjs',
       globals: {
         node: true,
         console: 'readonly',
@@ -122,8 +125,16 @@ export default [
         exports: 'readonly',
         require: 'readonly',
         __dirname: 'readonly',
+        AbortSignal: 'readonly',
       },
     },
+    rules: {
+      'no-unused-vars': 'off',
+      'no-console': 'off',
+    },
+  },
+  {
+    files: ['postcss.config.js', 'tailwind.config.js'],
     rules: {
       'no-unused-vars': 'off',
       'no-console': 'off',

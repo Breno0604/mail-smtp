@@ -5,6 +5,7 @@ import {
   validateCoordinates,
   addBlurValidation,
   COORDINATES_MESSAGE,
+  COORDINATES_RANGE_MESSAGE,
 } from '../scripts/validation.js';
 import { DOM } from '../scripts/dom.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
@@ -433,7 +434,7 @@ describe('validation', () => {
       expect(result).toBe(false);
       const osEl = document.getElementById('os');
       const errorSpan = errorSpanFor(osEl);
-      expect(errorSpan.textContent).toContain('entre 5 e 10');
+      expect(errorSpan.textContent).toContain('entre 5 e 10 caracteres');
     });
 
     it('should reject OS with more than 10 characters', () => {
@@ -454,7 +455,7 @@ describe('validation', () => {
       expect(result).toBe(false);
       const osEl = document.getElementById('os');
       const errorSpan = errorSpanFor(osEl);
-      expect(errorSpan.textContent).toContain('entre 5 e 10');
+      expect(errorSpan.textContent).toContain('entre 5 e 10 caracteres');
     });
 
     it('should accept OS starting with A followed by numbers (5-10 total)', () => {
@@ -573,17 +574,31 @@ describe('validation', () => {
       });
     });
 
-    it('should reject latitude or longitude outside the allowed limits', () => {
+    it('should reject latitude or longitude outside the allowed limits with the range message', () => {
       fillAllRequiredFields();
       const el = document.getElementById('coordenadas');
       [
         '-91.12345678,-38.41567890',
-        '-190.12345678,-38.41567890',
+        '-3.12345678,-190.41567890',
         '-3.12345678,-180.4156789',
       ].forEach(value => {
         el.value = value;
         expect(validateSection(1)).toBe(false);
+        expect(document.querySelector('.coord-wrapper .field-error').textContent).toBe(
+          COORDINATES_RANGE_MESSAGE
+        );
       });
+    });
+
+    it('should reject latitude with more than two integer digits as invalid format', () => {
+      fillAllRequiredFields();
+      const el = document.getElementById('coordenadas');
+      el.value = '-190.12345678,-38.41567890';
+
+      expect(validateSection(1)).toBe(false);
+      expect(document.querySelector('.coord-wrapper .field-error').textContent).toBe(
+        COORDINATES_MESSAGE
+      );
     });
 
     it('should explain the expected format in the inline error', () => {
@@ -814,6 +829,16 @@ describe('validation', () => {
       expect(validateSection(2)).toBe(false);
       expect(DOM.instaladoEquip.classList.contains('error')).toBe(true);
       expect(DOM.retiradoEquip.classList.contains('error')).toBe(false);
+    });
+
+    it('should reject equipment quantities that are not positive integers', () => {
+      ['0', '1.5', '-2'].forEach(value => {
+        setupEquipmentDOM('SIM', 'NAO', { ...emptyGroup, medidor: value });
+        expect(validateSection(2)).toBe(false);
+      });
+
+      setupEquipmentDOM('SIM', 'NAO', { ...emptyGroup, medidor: '1' });
+      expect(validateSection(2)).toBe(true);
     });
   });
 

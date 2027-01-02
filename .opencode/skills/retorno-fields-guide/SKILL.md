@@ -85,6 +85,7 @@ O sistema já cuida automaticamente de:
 - Persistência via `debouncedSave`
 - Atualização do preview do email (normalização MAIÚSCULAS sem acentos)
 - Reatividade de condicionais (listeners de `change`)
+- Troca de Tipo de Ordem: `handleTipoChange()` compara o conteúdo do schema (`sameSchema` por JSON dos campos) e preserva `state.retorno` quando a forma é igual; schema diferente limpa o retorno anterior
 
 **Não implementar lógica customizada** para esses comportamentos.
 

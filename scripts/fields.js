@@ -54,7 +54,7 @@ export const iniciaisFields = [
     label: 'Notificado',
     tipo: 'select',
     obrigatorio: true,
-    opcoes: ['SIM', 'NÃO'],
+    opcoes: ['SIM', 'NAO'],
   },
   {
     linha: 5,

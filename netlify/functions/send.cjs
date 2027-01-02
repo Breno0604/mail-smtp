@@ -10,15 +10,80 @@ const { getSendTransport } = require('./smtp-transport.cjs');
 const { getSessionAccount, isAdminAccount } = require('./auth-session.cjs');
 
 const HISTORY_DISPATCH_TIMEOUT_MS = 1500;
+const MAX_ATTACHMENTS = 12;
+const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+// Códigos do nodemailer que acontecem antes de qualquer dado sair para o
+// servidor, então não existe risco de entrega duplicada ao reenviar.
+const PRE_SEND_SMTP_CODES = new Set(['EAUTH', 'ECONNECTION', 'EDNS', 'EENVELOPE', 'EPROTOCOL']);
+// Tipos que o cliente anexa (imagens e PDF; ver scripts/attachment-types.js).
+// Fora da allowlist o contentType é descartado e o nodemailer deduz pelo nome.
+const ALLOWED_ATTACHMENT_TYPES = new Set([
+  'application/pdf',
+  'application/octet-stream',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'image/heic',
+  'image/heif',
+  'image/avif',
+  'image/tiff',
+]);
 
-async function reportFailure({
-  level,
-  logCode,
-  alertCode,
-  requestId,
-  recordDetails,
-  fields = {},
-}) {
+function json(statusCode, body, headers = {}) {
+  return {
+    statusCode,
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  };
+}
+
+/**
+ * Valida o anexo e devolve uma cópia só com os campos aceitos. O objeto do
+ * cliente nunca vai direto ao nodemailer: `path`, `href` e `raw` têm
+ * precedência sobre `content` (leitura de arquivo do servidor e SSRF), e
+ * `headers`/`cid`/`contentDisposition` injetariam cabeçalhos e disposição
+ * arbitrários.
+ * @returns {{attachment: object}|{error: string, bytes?: number}}
+ */
+function checkAttachment(attachment) {
+  if (
+    !attachment ||
+    typeof attachment.filename !== 'string' ||
+    typeof attachment.content !== 'string'
+  ) {
+    return { error: 'Anexo inválido.' };
+  }
+  if (attachment.encoding !== undefined && attachment.encoding !== 'base64') {
+    return { error: 'Anexo inválido.' };
+  }
+
+  const clean = {
+    filename: attachment.filename.replace(/[^a-zA-Z0-9._-]/g, '_'),
+    content: attachment.content,
+    encoding: 'base64',
+  };
+  const contentType =
+    typeof attachment.contentType === 'string' ? attachment.contentType.trim().toLowerCase() : '';
+  if (ALLOWED_ATTACHMENT_TYPES.has(contentType)) clean.contentType = contentType;
+
+  const bytes = Buffer.byteLength(clean.content, 'base64');
+  if (bytes > MAX_ATTACHMENT_BYTES) {
+    return { error: `Anexo '${clean.filename}' excede 8 MB.`, bytes };
+  }
+  return { attachment: clean };
+}
+
+function isAmbiguousSendError(error) {
+  return !PRE_SEND_SMTP_CODES.has(error?.code);
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+async function reportFailure({ level, logCode, alertCode, requestId, recordDetails, fields = {} }) {
   const details = { action: 'enviando o email', ...fields, ...recordDetails };
   log(level, { code: logCode, requestId, ...details });
   await notifyServerError({ code: alertCode, requestId, ...details });
@@ -62,8 +127,7 @@ async function dispatchHistoryRow({ iniciais, review, requestId }) {
     ]);
     if (
       response &&
-      (response.ok === false ||
-        (typeof response.status === 'number' && response.status >= 400))
+      (response.ok === false || (typeof response.status === 'number' && response.status >= 400))
     ) {
       log('warn', {
         code: 'HISTORY_SHEET_FAILED',
@@ -87,6 +151,8 @@ async function dispatchHistoryRow({ iniciais, review, requestId }) {
   }
 }
 
+exports.checkAttachment = checkAttachment;
+
 exports.handler = async event => {
   const startedAt = Date.now();
   const requestId = referenceIdOf(event);
@@ -100,31 +166,24 @@ exports.handler = async event => {
         // aquecimento é opcional e nunca deve falhar a resposta de saúde
       }
     }
-    return {
-      statusCode: 200,
-      body: JSON.stringify({
-        status: 'ok',
-        ...(warm ? { warm: true } : {}),
-        timestamp: new Date().toISOString(),
-      }),
-    };
+    return json(200, {
+      status: 'ok',
+      ...(warm ? { warm: true } : {}),
+      timestamp: new Date().toISOString(),
+    });
   }
 
   if (event.httpMethod !== 'POST') {
-    return { statusCode: 405, body: JSON.stringify({ error: 'Method not allowed' }) };
+    return json(405, { error: 'Method not allowed' });
   }
 
   const sessionAccount = getSessionAccount(event);
   if (!sessionAccount) {
     log('warn', { code: 'AUTH_REQUIRED', requestId });
-    return {
-      statusCode: 401,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        error: 'Sessão expirada. Entre novamente com a matrícula.',
-        code: 'AUTH_REQUIRED',
-      }),
-    };
+    return json(401, {
+      error: 'Sessão expirada. Entre novamente com a matrícula.',
+      code: 'AUTH_REQUIRED',
+    });
   }
 
   const { findCoordinatesError } = require('./validate-coordinates.cjs');
@@ -145,10 +204,7 @@ exports.handler = async event => {
         recordDetails,
         fields: { bytes, message },
       });
-      return {
-        statusCode: 413,
-        body: JSON.stringify({ error: 'Payload excede o limite de 10 MB.' }),
-      };
+      return json(413, { error: 'Payload excede o limite de 10 MB.' });
     }
 
     let body;
@@ -156,27 +212,25 @@ exports.handler = async event => {
       body = JSON.parse(rawBody);
     } catch {
       log('warn', { code: 'BAD_JSON', requestId });
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ error: 'Requisição inválida.' }),
-      };
+      return json(400, { error: 'Requisição inválida.' });
+    }
+    if (!isPlainObject(body)) {
+      log('warn', { code: 'BAD_JSON', requestId });
+      return json(400, { error: 'Requisição inválida.' });
     }
     recordDetails = extractAlertDetails({
-      uc: body?.uc,
-      os: body?.os,
-      data: body?.data,
+      uc: body.uc,
+      os: body.os,
+      data: body.data,
     });
     const { subject, text, attachments } = body;
 
     if (!subject) {
-      return { statusCode: 400, body: JSON.stringify({ error: "Campo 'subject' é obrigatório." }) };
+      return json(400, { error: "Campo 'subject' é obrigatório." });
     }
 
     if (!text || typeof text !== 'string') {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ error: "Campo 'text' é obrigatório." }),
-      };
+      return json(400, { error: "Campo 'text' é obrigatório." });
     }
 
     // ── Segurança: coordenadas no formato exigido ──────────────
@@ -192,11 +246,7 @@ exports.handler = async event => {
         recordDetails,
         fields: { message: coordinatesError },
       });
-      return {
-        statusCode: 400,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ error: coordinatesError }),
-      };
+      return json(400, { error: coordinatesError });
     }
 
     const SMTP_FROM = process.env.SMTP_FROM;
@@ -210,10 +260,7 @@ exports.handler = async event => {
         recordDetails,
         fields: { message },
       });
-      return {
-        statusCode: 500,
-        body: JSON.stringify({ error: 'SMTP_FROM inválido ou não configurado.' }),
-      };
+      return json(500, { error: message });
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -238,7 +285,7 @@ exports.handler = async event => {
         recordDetails,
         fields: { message },
       });
-      return { statusCode: 500, body: JSON.stringify({ error: message }) };
+      return json(500, { error: message });
     }
 
     if (!adminSession) {
@@ -253,18 +300,15 @@ exports.handler = async event => {
           recordDetails,
           fields: { message },
         });
-        return {
-          statusCode: 500,
-          body: JSON.stringify({ error: 'Configuração do servidor de email inválida.' }),
-        };
+        return json(500, { error: 'Configuração do servidor de email inválida.' });
       }
     }
 
     if (attachments !== undefined && !Array.isArray(attachments)) {
-      return { statusCode: 400, body: JSON.stringify({ error: "Campo 'attachments' inválido." }) };
+      return json(400, { error: "Campo 'attachments' inválido." });
     }
 
-    if (attachments && attachments.length > 12) {
+    if (attachments && attachments.length > MAX_ATTACHMENTS) {
       const message = 'Mais de 12 anexos no envio.';
       await reportFailure({
         level: 'info',
@@ -274,19 +318,14 @@ exports.handler = async event => {
         recordDetails,
         fields: { attachments: attachments.length, message },
       });
-      return { statusCode: 400, body: JSON.stringify({ error: 'Máximo de 12 anexos permitido.' }) };
+      return json(400, { error: 'Máximo de 12 anexos permitido.' });
     }
 
-    if (attachments) {
-      for (const att of attachments) {
-        if (!att || typeof att.filename !== 'string' || typeof att.content !== 'string') {
-          return { statusCode: 400, body: JSON.stringify({ error: 'Anexo inválido.' }) };
-        }
-        // ── Segurança: sanitiza nome do arquivo ─────────────────
-        att.filename = att.filename.replace(/[^a-zA-Z0-9._-]/g, '_');
-
-        const size = Buffer.byteLength(att.content, 'base64');
-        if (size > 8 * 1024 * 1024) {
+    const safeAttachments = [];
+    for (const att of attachments || []) {
+      const checked = checkAttachment(att);
+      if (!checked.attachment) {
+        if (checked.bytes !== undefined) {
           const message = 'Um anexo excede o limite de 8 MB.';
           await reportFailure({
             level: 'warn',
@@ -294,14 +333,12 @@ exports.handler = async event => {
             alertCode: 'PAYLOAD_REJECTED',
             requestId,
             recordDetails,
-            fields: { bytes: size, message },
+            fields: { bytes: checked.bytes, message },
           });
-          return {
-            statusCode: 400,
-            body: JSON.stringify({ error: `Anexo '${att.filename}' excede 8 MB.` }),
-          };
         }
+        return json(400, { error: checked.error });
       }
+      safeAttachments.push(checked.attachment);
     }
 
     const transporter = getSendTransport();
@@ -310,8 +347,10 @@ exports.handler = async event => {
       from: SMTP_FROM,
       to: toList,
       subject,
-      text: text || '',
-      attachments: attachments || [],
+      text,
+      attachments: safeAttachments,
+      disableFileAccess: true,
+      disableUrlAccess: true,
     };
 
     mailSendAttempted = true;
@@ -325,7 +364,7 @@ exports.handler = async event => {
       smtpMs,
       durMs: Date.now() - startedAt,
       bytes: Buffer.byteLength(rawBody, 'utf-8'),
-      attachments: (attachments || []).length,
+      attachments: safeAttachments.length,
       ...recordDetails,
     });
 
@@ -333,35 +372,25 @@ exports.handler = async event => {
     // planilha acontece em background e nunca muda esta resposta.
     await dispatchHistoryRow({ iniciais: body.iniciais, review: text, requestId });
 
-    const responseBody = JSON.stringify({ success: true });
-    return {
-      statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
-      body: responseBody,
-    };
+    return json(200, { success: true });
   } catch (error) {
     const code = classifySmtpError(error);
     const durMs = Date.now() - startedAt;
     const bytes = Buffer.byteLength(event.body || '', 'utf-8');
     const details = {
       requestId,
-      errCode: error.code,
-      message: error.message,
+      errCode: error?.code,
+      message: error?.message,
       durMs,
       bytes,
       action: 'enviando o email',
       ...recordDetails,
     };
-    log('error', { code, ...details, stack: error.stack });
+    log('error', { code, ...details, stack: error?.stack });
     await notifyServerError({ code, ...details });
-    const errorBody = JSON.stringify({
+    return json(500, {
       error: 'Erro interno ao enviar o email. Tente novamente.',
-      ...(mailSendAttempted ? { ambiguous: true } : {}),
+      ...(mailSendAttempted && isAmbiguousSendError(error) ? { ambiguous: true } : {}),
     });
-    return {
-      statusCode: 500,
-      headers: { 'Content-Type': 'application/json' },
-      body: errorBody,
-    };
   }
 };

@@ -10,7 +10,6 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       include: ['scripts/**/*.js'],
-      exclude: ['scripts/sw-update.js'],
     },
   },
 });

@@ -1,6 +1,6 @@
 // Tela de entrada por matrícula, controle de acesso e logout.
 import { DOM } from './dom.js';
-import { showConfirm } from './ui.js';
+import { closeAllOverlays, showConfirm } from './ui.js';
 import { saveState } from './persistence.js';
 import { resetForm } from './reset.js';
 import { closeSidebar } from './sidebar.js';
@@ -33,6 +33,24 @@ let sessionEpoch = 0;
 let sessionListenerRegistered = false;
 const boundForms = new WeakSet();
 const boundLogoutButtons = new WeakSet();
+const loginSuccessListeners = new Set();
+
+// Callback disparado após login bem-sucedido (ex.: limpezas que exigem sessão).
+export function onLoginSuccess(callback) {
+  if (typeof callback !== 'function') return () => {};
+  loginSuccessListeners.add(callback);
+  return () => loginSuccessListeners.delete(callback);
+}
+
+function notifyLoginSuccess(tecnico) {
+  for (const callback of loginSuccessListeners) {
+    try {
+      callback(tecnico);
+    } catch (err) {
+      console.error('onLoginSuccess callback error:', err);
+    }
+  }
+}
 
 function setLoginError(message) {
   if (!DOM.loginError) return;
@@ -53,6 +71,10 @@ function updateSidebarTecnico(nome) {
 }
 
 function showLogin(message = '') {
+  // Overlays body-level ficam fora de #app-container: sem isso continuariam
+  // interativos sobre a tela de entrada depois que a sessão expira.
+  closeAllOverlays();
+  closeSidebar();
   if (DOM.appContainer) DOM.appContainer.hidden = true;
   if (DOM.loginScreen) DOM.loginScreen.hidden = false;
   if (DOM.loginMatricula) DOM.loginMatricula.value = '';
@@ -113,6 +135,7 @@ async function handleLoginSubmit(event) {
   setLoginBusy(false);
   showApp(result.tecnico);
   preencherLiderComTecnico(result.tecnico, { emitirEvento: true });
+  notifyLoginSuccess(result.tecnico);
 }
 
 async function handleLogout() {
@@ -124,11 +147,14 @@ async function handleLogout() {
   if (!confirmed) return;
 
   closeSidebar();
+  let saved = false;
   try {
-    await saveState();
+    saved = await saveState();
   } catch {
-    // Formulário incompleto não é salvo; o reset abaixo segue normalmente.
+    saved = false;
   }
+  // Falha ao salvar o formulário atual: aborta o logout e mantém o app aberto.
+  if (!saved) return;
   sessionEpoch += 1;
   clearStoredTecnico();
   await logoutRemoto();

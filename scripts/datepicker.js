@@ -1,6 +1,8 @@
 // Seletor de data em modal: o campo continua type="date" (contrato ISO),
 // mas a edição acontece somente aqui, sem abrir o seletor nativo.
 
+import { registerOverlayCloser } from './ui.js';
+
 const MONTH_NAMES = [
   'Janeiro',
   'Fevereiro',
@@ -32,6 +34,7 @@ let viewYear = 0;
 let viewMonth = 0;
 let selectedIso = null;
 let previouslyFocused = null;
+let unregisterCloser = null;
 
 function formatIsoDate(year, month, day) {
   const mm = String(month + 1).padStart(2, '0');
@@ -56,6 +59,15 @@ function restoreFocus() {
   if (target && target.isConnected && typeof target.focus === 'function') target.focus();
 }
 
+function unregisterOverlay() {
+  if (!unregisterCloser) return;
+  const unregister = unregisterCloser;
+  unregisterCloser = null;
+  unregister();
+}
+
+// Idempotente: fechamento normal e closeAllOverlays() (sessão expirada)
+// passam por aqui; o segundo acionamento só garante o scroll-lock removido.
 function settle(result) {
   document.documentElement?.classList.remove(SCROLL_LOCK_CLASS);
   document.body?.classList.remove(SCROLL_LOCK_CLASS);
@@ -63,6 +75,7 @@ function settle(result) {
   const resolve = resolveActive;
   resolveActive = null;
   activePromise = null;
+  unregisterOverlay();
   document.removeEventListener('keydown', onKeyDown);
   if (overlay) overlay.classList.add('hidden');
   restoreFocus();
@@ -239,6 +252,7 @@ export function openDatePicker({ title = 'Data', value = '', now = new Date() } 
   activePromise = new Promise(resolve => {
     resolveActive = resolve;
   });
+  unregisterCloser = registerOverlayCloser('date-picker', () => settle(null));
   document.addEventListener('keydown', onKeyDown);
   saveBtn.focus();
   return activePromise;

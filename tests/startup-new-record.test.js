@@ -9,6 +9,7 @@ import { state, setCurrentUUID, createDefaultEquipamentos } from '../scripts/sta
 import { getAllRecords, deleteRecord, saveDraft, getRecord } from '../scripts/db.js';
 import { renderSidebar } from '../scripts/sidebar.js';
 import { saveState, cancelDebouncedSave } from '../scripts/persistence.js';
+import { readPendingDraft, savePendingDraft } from '../scripts/pending-draft.js';
 import '../scripts/app.js';
 
 async function clearDB() {
@@ -93,5 +94,46 @@ describe('abertura em novo registro', () => {
     expect(state.currentUUID).not.toBe('registro-antigo');
     const oldRecord = await getRecord('registro-antigo');
     expect(oldRecord.iniciais.uc).toBe('99999');
+  });
+
+  it('recupera o registro do rascunho pendente ao iniciar e limpa o rascunho', async () => {
+    const updatedAt = '2026-01-01T10:00:00.000Z';
+    await saveDraft({
+      uuid: 'rec-1',
+      status: 'draft',
+      createdAt: updatedAt,
+      updatedAt,
+      iniciais: { uc: '11111', os: '22222', lider: 'ANDRE DE SOUSA CARVALHO', 'tipo-ordem': '' },
+      retorno: {},
+      equipamentos: createDefaultEquipamentos(),
+      attachmentCount: 0,
+    });
+    savePendingDraft({
+      uuid: 'rec-1',
+      savedAt: Date.parse(updatedAt) + 60000,
+      iniciais: { uc: '33333' },
+      retorno: {},
+      equipamentos: createDefaultEquipamentos(),
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ tecnicos: ['NOVO TECNICO'] }),
+      }))
+    );
+
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+
+    await vi.waitFor(() => {
+      expect(document.getElementById('uc').value).toBe('33333');
+    });
+    expect(state.currentUUID).toBe('rec-1');
+    await vi.waitFor(async () => {
+      const saved = await getRecord('rec-1');
+      expect(saved.iniciais.uc).toBe('33333');
+    });
+    await vi.waitFor(() => expect(readPendingDraft()).toBeNull());
   });
 });

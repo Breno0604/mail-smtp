@@ -269,3 +269,40 @@ describe('coordenadas — sem captura automática ao iniciar', () => {
     }
   });
 });
+
+describe('#2 — falha ao salvar no botão "+" mantém o formulário', () => {
+  it('não reseta nem mostra toast de sucesso quando o save falha', async () => {
+    createTestDOM();
+    state.currentUUID = '';
+    state.iniciais = {};
+    state.retorno = {};
+    state.equipamentos = createDefaultEquipamentos();
+    state.attachments = [];
+    state.iniciaisValido = false;
+    localStorage.clear();
+    for (const r of await getAllRecords()) await deleteRecord(r.uuid);
+
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    await vi.waitFor(() => expect(document.getElementById('uc')).toBeTruthy());
+
+    document.getElementById('uc').value = '12345';
+    document.getElementById('os').value = '67890';
+    state.iniciais = { uc: '12345', os: '67890' };
+    state.iniciaisValido = true;
+    DOM.toast.textContent = '';
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const saveSpy = vi.spyOn(dbModule, 'saveRecordAtomic').mockRejectedValue(new Error('boom'));
+
+    DOM.btnNovoForm.click();
+    await vi.waitFor(() => expect(DOM.toast.textContent).toContain('Não foi possível salvar'));
+
+    expect(saveSpy).toHaveBeenCalled();
+    expect(document.getElementById('uc').value).toBe('12345');
+    expect(document.getElementById('os').value).toBe('67890');
+    expect(state.iniciaisValido).toBe(true);
+    expect(DOM.toast.textContent).not.toContain('Registro anterior salvo');
+    errorSpy.mockRestore();
+    saveSpy.mockRestore();
+    for (const r of await getAllRecords()) await deleteRecord(r.uuid);
+  });
+});

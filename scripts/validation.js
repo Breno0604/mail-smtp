@@ -132,7 +132,7 @@ function validateSection1() {
       markError(osEl, 'OS deve conter apenas números e a letra A (apenas no início)');
       hasSpecialError = true;
     } else if (data.os.length < 5 || data.os.length > 10) {
-      markError(osEl, 'OS deve ter entre 5 e 10 dígitos');
+      markError(osEl, 'OS deve ter entre 5 e 10 caracteres');
       hasSpecialError = true;
     } else {
       clearError(osEl);
@@ -216,7 +216,8 @@ function validateSection1() {
 
 /**
  * Validate a single equipment group (instalados or retirados).
- * Checks that all visible numeric inputs in the group are filled.
+ * Checks that all visible numeric inputs in the group are filled with a
+ * positive integer (same rule as qtd_medidor_bt).
  * @param {'instalados'|'retirados'} tipo - The equipment group type
  * @param {HTMLElement} selectEl - The control select element to mark error on
  * @returns {boolean} Whether the group passed validation
@@ -235,8 +236,8 @@ function validateEquipmentGroup(tipo, selectEl) {
     if (!input.value || input.value.trim() === '') {
       markError(input, 'Campo obrigatório');
       hasError = true;
-    } else if (!/^\d+$/.test(input.value.trim())) {
-      markError(input, 'Informe apenas números inteiros');
+    } else if (!/^[1-9]\d*$/.test(input.value.trim())) {
+      markError(input, 'Informe um número inteiro maior que zero.');
       hasError = true;
     } else {
       clearError(input);

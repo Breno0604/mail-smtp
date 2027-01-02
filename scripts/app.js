@@ -1,5 +1,5 @@
 import { DOM, cacheDOM } from './dom.js';
-import { state, clearCurrentUUID } from './state.js';
+import { state, clearCurrentUUID, setCurrentUUID } from './state.js';
 import { saveState, debouncedSave, flushPendingSave } from './persistence.js';
 import { iniciaisFields } from './fields.js';
 import { renderIniciais } from './iniciais.js';
@@ -32,11 +32,12 @@ import { updateLivePreview } from './email.js';
 import { updateFilledClass, updateAllFilledClasses } from './filled-state.js';
 import { initStickyHeaders } from './sticky-headers.js';
 import { logClientEvent } from './telemetry.js';
-import { readPendingDraft } from './pending-draft.js';
+import { readPendingDraft, clearPendingDraft } from './pending-draft.js';
 import { lockPortraitOrientation } from './orientation.js';
 import { scheduleSendWarmup } from './send-warmup.js';
 import { initTecnicos } from './tecnicos.js';
-import { initLoginGate } from './login.js';
+import { initLoginGate, onLoginSuccess } from './login.js';
+import { getTecnicoAutenticado } from './auth.js';
 
 window.addEventListener('error', event => {
   if (event?.message || event?.error) {
@@ -70,8 +71,7 @@ export async function checkInitialPersistence() {
   }
 }
 
-function mergePendingDraft(record) {
-  const draft = readPendingDraft();
+function mergePendingDraft(record, draft = readPendingDraft()) {
   if (!draft || draft.uuid !== record.uuid) return record;
   const recordUpdatedAt = Date.parse(record.updatedAt || '') || 0;
   if (!(Number(draft.savedAt) > recordUpdatedAt)) return record;
@@ -93,11 +93,13 @@ function mergePendingDraft(record) {
 
 /**
  * Retoma um registro salvo pelo UUID em state.currentUUID.
- * Mantido para restauração explícita; a abertura padrão inicia em registro novo.
+ * Mantido para restauração explícita; a abertura padrão inicia em registro novo
+ * (exceto quando há rascunho pendente no startup).
+ * @returns {Promise<boolean>} `true` se o registro foi aplicado ao formulário.
  */
 export async function restoreLastRecord() {
   const uuid = state.currentUUID;
-  if (!uuid) return;
+  if (!uuid) return false;
 
   let record = null;
   try {
@@ -112,15 +114,18 @@ export async function restoreLastRecord() {
     // Erro transitório não apaga o vínculo salvo: só limpa em memória para
     // tentar de novo no próximo carregamento.
     state.currentUUID = '';
-    return;
+    return false;
   }
 
   if (!record) {
+    // Registro inexistente: descarta rascunho órfão do mesmo UUID.
+    clearPendingDraft(uuid);
     clearCurrentUUID();
-    return;
+    return false;
   }
 
-  const recordToApply = mergePendingDraft(record);
+  const draft = readPendingDraft();
+  const recordToApply = mergePendingDraft(record, draft);
 
   try {
     await applyRecord(recordToApply);
@@ -132,21 +137,39 @@ export async function restoreLastRecord() {
       errCode: err?.name,
     });
     state.currentUUID = '';
-    return;
+    return false;
   }
 
   if (recordToApply !== record) {
+    let saved = true;
     try {
-      await saveState();
+      saved = await saveState();
     } catch (err) {
+      saved = false;
       console.error('saveState after pending draft restore error:', err);
+    }
+    if (!saved) {
       logClientEvent('RESTORE_FAILED', {
         action: 'salvando o rascunho recuperado ao abrir o aplicativo',
-        message: err?.message,
-        errCode: err?.name,
       });
     }
+  } else if (draft && draft.uuid === record.uuid) {
+    // Rascunho obsoleto (não mais novo que o registro): descarta para não
+    // reprocessar/reabrir o mesmo registro antigo a cada carregamento.
+    clearPendingDraft(record.uuid);
   }
+  return true;
+}
+
+/**
+ * Ações destrutivas só podem rodar com sessão em cache e o app na tela:
+ * a tela de login nunca pode ficar atrás de um modal aberto.
+ */
+function isAuthenticatedViewVisible() {
+  if (!getTecnicoAutenticado()) return false;
+  if (DOM.appContainer?.hidden) return false;
+  if (DOM.loginScreen && !DOM.loginScreen.hidden) return false;
+  return true;
 }
 
 /**
@@ -154,7 +177,12 @@ export async function restoreLastRecord() {
  * depende de confirmação explícita; o registro aberto nunca é removido.
  */
 export async function offerCleanupOldRecords() {
+  if (!isAuthenticatedViewVisible()) return;
+
   const expired = await getExpiredSentRecords();
+  // A sessão pode expirar durante a leitura: revalida antes do modal destrutivo.
+  if (!isAuthenticatedViewVisible()) return;
+
   const removable = expired.filter(record => record.uuid !== state.currentUUID);
   if (removable.length === 0) return;
 
@@ -164,6 +192,8 @@ export async function offerCleanupOldRecords() {
     { title: 'Remover envios antigos', destructive: true }
   );
   if (!confirmed) return;
+  // Confirmação pode ficar aberta enquanto a sessão cai: não apaga sem sessão.
+  if (!isAuthenticatedViewVisible()) return;
 
   let removed = 0;
   for (const record of removable) {
@@ -181,6 +211,29 @@ export async function offerCleanupOldRecords() {
     showToast(`Não foi possível remover ${removable.length - removed} envio(s) antigo(s).`, false);
   }
 }
+
+let cleanupOffered = false;
+
+/**
+ * Oferece a limpeza de envios antigos apenas com o app autenticado e visível:
+ * o modal é destrutivo e não pode aparecer sobre a tela de login.
+ * Roda no máximo uma vez por carregamento (startup ou login bem-sucedido).
+ */
+function offerStartupCleanup() {
+  if (cleanupOffered) return;
+  if (!isAuthenticatedViewVisible()) return;
+  cleanupOffered = true;
+  offerCleanupOldRecords().catch(err => {
+    console.error('offerCleanupOldRecords error:', err);
+    logClientEvent('STARTUP_CLEANUP_FAILED', {
+      action: 'limpando registros antigos ao abrir o aplicativo',
+      message: err?.message,
+      errCode: err?.name,
+    });
+  });
+}
+
+onLoginSuccess(offerStartupCleanup);
 
 const TEXT_INPUT_TYPES = new Set(['text', 'search', 'tel', 'url', 'email', 'password']);
 
@@ -217,7 +270,11 @@ function initEvents() {
 
   DOM.btnNovoForm.addEventListener('click', async () => {
     const hadValidRecord = state.iniciaisValido;
-    await saveState();
+    if (hadValidRecord) {
+      const saved = await saveState();
+      // Falha já foi avisada pelo save: mantém o formulário para não perder dados.
+      if (!saved) return;
+    }
     resetForm();
     updateAllFilledClasses();
     if (hadValidRecord) {
@@ -343,22 +400,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderEquipamentos();
   initEvents();
 
-  // Abre sempre em um novo registro; o histórico fica no menu de registros.
-  resetForm();
+  // Sem rascunho pendente abre em registro novo; com rascunho, tenta recuperar
+  // o registro salvo daquele rascunho (histórico fica no menu de registros).
+  const draft = readPendingDraft();
+  let restored = false;
+  if (draft) {
+    if (state.currentUUID !== draft.uuid) setCurrentUUID(draft.uuid);
+    restored = await restoreLastRecord();
+  }
+  if (!restored) {
+    resetForm();
+  }
   renderPreviews();
   updateAllFilledClasses();
   scheduleSendWarmup();
   initTecnicos();
   initStickyHeaders();
 
-  offerCleanupOldRecords().catch(err => {
-    console.error('offerCleanupOldRecords error:', err);
-    logClientEvent('STARTUP_CLEANUP_FAILED', {
-      action: 'limpando registros antigos ao abrir o aplicativo',
-      message: err?.message,
-      errCode: err?.name,
-    });
-  });
+  offerStartupCleanup();
   cleanupOrphanedAttachments().catch(err => {
     console.error('cleanupOrphanedAttachments error:', err);
     logClientEvent('STARTUP_CLEANUP_FAILED', {

@@ -4,7 +4,13 @@ import { checkDuplicate } from '../scripts/duplicate.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 import { state } from '../scripts/state.js';
-import { saveDraft, getAllRecords, deleteRecord } from '../scripts/db.js';
+import {
+  saveDraft,
+  getAllRecords,
+  deleteRecord,
+  markSendAttempt,
+  clearSendAttempt,
+} from '../scripts/db.js';
 
 describe('duplicate', () => {
   async function clearDB() {
@@ -283,6 +289,33 @@ describe('duplicate', () => {
 
       DOM.dupModalCancel.click();
       await promise;
+      expect(DOM.dupModal.classList.contains('hidden')).toBe(true);
+    });
+
+    it('não mostra o aviso de envio não confirmado depois de clearSendAttempt', async () => {
+      state.currentUUID = 'attempt-cleared';
+      await saveDraft({
+        uuid: 'attempt-cleared',
+        status: 'draft',
+        iniciais: { uc: '123', os: '456' },
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
+      await markSendAttempt('attempt-cleared');
+
+      // Com a tentativa pendente o aviso aparece.
+      const pending = checkDuplicate();
+      await waitForModal();
+      expect(DOM.dupModalTitle.textContent).toBe('Envio não confirmado');
+      DOM.dupModalConfirm.click();
+      expect(await pending).toBe(true);
+
+      // Resposta definitiva do servidor (500 sem `ambiguous`) limpa a
+      // tentativa; o próximo envio não pode mais exibir "Envio não confirmado".
+      await clearSendAttempt('attempt-cleared');
+      expect(await checkDuplicate()).toBe(true);
       expect(DOM.dupModal.classList.contains('hidden')).toBe(true);
     });
   });

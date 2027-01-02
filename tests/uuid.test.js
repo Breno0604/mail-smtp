@@ -1,5 +1,5 @@
 // tests/uuid.test.js
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { generateUUID, getCurrentUUID, setCurrentUUID, clearCurrentUUID } from '../scripts/uuid.js';
 
 describe('uuid', () => {
@@ -54,6 +54,45 @@ describe('uuid', () => {
 
     it('should not throw if no UUID is set', () => {
       expect(() => clearCurrentUUID()).not.toThrow();
+    });
+  });
+
+  describe('localStorage bloqueado (SecurityError)', () => {
+    const blockStorage = () => {
+      const throwBlocked = () => {
+        throw new Error('SecurityError: storage bloqueado');
+      };
+      const storageProto = Object.getPrototypeOf(localStorage);
+      return [
+        vi.spyOn(storageProto, 'getItem').mockImplementation(throwBlocked),
+        vi.spyOn(storageProto, 'setItem').mockImplementation(throwBlocked),
+        vi.spyOn(storageProto, 'removeItem').mockImplementation(throwBlocked),
+      ];
+    };
+
+    it('mantém o UUID em memória durante a sessão', () => {
+      const spies = blockStorage();
+      try {
+        expect(() => setCurrentUUID('mem-uuid')).not.toThrow();
+        expect(getCurrentUUID()).toBe('mem-uuid');
+        expect(() => clearCurrentUUID()).not.toThrow();
+        expect(getCurrentUUID()).toBe('');
+        expect(setCurrentUUID('outro-uuid')).toBe('outro-uuid');
+        expect(getCurrentUUID()).toBe('outro-uuid');
+      } finally {
+        spies.forEach(spy => spy.mockRestore());
+      }
+    });
+
+    it('importar state.js não lança com localStorage bloqueado', async () => {
+      const spies = blockStorage();
+      vi.resetModules();
+      try {
+        await expect(import('../scripts/state.js')).resolves.toHaveProperty('state');
+      } finally {
+        spies.forEach(spy => spy.mockRestore());
+        vi.resetModules();
+      }
     });
   });
 });

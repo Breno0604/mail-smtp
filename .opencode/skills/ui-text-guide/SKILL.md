@@ -225,18 +225,20 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 
 **Arquivo:** `scripts/validation.js`
 
-| Mensagem                                                       | Busca por                                     | Contexto             |
-| -------------------------------------------------------------- | --------------------------------------------- | -------------------- |
-| `Descrição deve ter no mínimo 5 caracteres`                    | `minLength: 5` em `FIELD_VALIDATIONS`         | min descrição        |
-| `Descrição deve ter no máximo 2000 caracteres`                 | `maxLength: 2000` em `FIELD_VALIDATIONS`      | max descrição        |
-| `Campo obrigatório`                                            | `'Campo obrigatório'` em `validateSection1()` | campo required vazio |
-| `UC deve conter apenas números`                                | `'UC deve conter apenas números'`             | UC inválida          |
-| `UC deve ter entre 5 e 10 dígitos`                             | `'UC deve ter entre 5 e 10'`                  | UC tamanho           |
-| `OS deve conter apenas números e a letra A (apenas no início)` | `'OS deve conter apenas números'`             | OS inválida          |
-| `OS deve ter entre 5 e 10 dígitos`                             | `'OS deve ter entre 5 e 10'`                  | OS tamanho           |
-| `Data não pode ser futura.`                                    | `'Data não pode ser futura'`                  | data futura          |
-| `Hora fim deve ser diferente da hora início.`                  | `'Hora fim deve ser diferente'`               | hora                 |
-| `Selecione e preencha pelo menos um equipamento`               | `'Selecione e preencha pelo menos um'`        | equip vazio          |
+| Mensagem                                                       | Busca por                                        | Contexto               |
+| -------------------------------------------------------------- | ------------------------------------------------ | ---------------------- |
+| `Descrição deve ter no mínimo 5 caracteres`                    | `minLength: 5` em `FIELD_VALIDATIONS`            | min descrição          |
+| `Descrição deve ter no máximo 2000 caracteres`                 | `maxLength: 2000` em `FIELD_VALIDATIONS`         | max descrição          |
+| `Campo obrigatório`                                            | `'Campo obrigatório'` em `validateSection1()`    | campo required vazio   |
+| `UC deve conter apenas números`                                | `'UC deve conter apenas números'`                | UC inválida            |
+| `UC deve ter entre 5 e 10 dígitos`                             | `'UC deve ter entre 5 e 10'`                     | UC tamanho             |
+| `OS deve conter apenas números e a letra A (apenas no início)` | `'OS deve conter apenas números'`                | OS inválida            |
+| `OS deve ter entre 5 e 10 caracteres`                          | `'OS deve ter entre 5 e 10'`                     | OS tamanho             |
+| `Informe um número inteiro maior que zero.`                    | `'maior que zero'` em `validateEquipmentGroup()` | quantidade equipamento |
+| `Quantidade deve ser um número inteiro maior que zero`         | `qtd_medidor_bt` em `FIELD_VALIDATIONS`          | quantidade medidor     |
+| `Data não pode ser futura.`                                    | `'Data não pode ser futura'`                     | data futura            |
+| `Hora fim deve ser diferente da hora início.`                  | `'Hora fim deve ser diferente'`                  | hora                   |
+| `Selecione e preencha pelo menos um equipamento`               | `'Selecione e preencha pelo menos um'`           | equip vazio            |
 
 **Regras:**
 
@@ -248,19 +250,20 @@ opcoes: ['COM RAMAL', 'SEM RAMAL'];
 
 **Arquivo:** `scripts/send.js`
 
-| Mensagem                                                                                                               | Busca por                                                                       |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `Este registro já foi enviado anteriormente e sofreu alterações...`                                                    | `'Este registro já foi enviado anteriormente'` em `sendEmail()`                 |
-| `Enviando...` (botão)                                                                                                  | `'Enviando...'` em `sendEmail()`                                                |
-| `Otimizando PDF...` (botão)                                                                                            | `'Otimizando PDF...'` em `sendEmail()`                                          |
-| `Sem internet — dados salvos. Conecte-se e clique Enviar novamente.`                                                   | `'Sem internet'` em `sendEmail()`                                               |
-| `Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.`  | `UNCERTAIN_SEND_MESSAGE` em `send.js` (envio ambíguo, sem JSON ou erro de rede) |
-| `O registro aberto foi trocado durante o envio — nenhum email foi enviado. Abra o registro novamente e clique Enviar.` | `RECORD_CHANGED_MESSAGE` em `send.js` (registro trocado durante o envio)        |
-| `Os anexos somam X MB após a compressão e excedem o limite total de Y MB...`                                           | `'excedem o limite total'` em `sendEmail()`                                     |
-| `Não foi possível processar os anexos. Tente novamente.`                                                               | `'processar os anexos'` em `sendEmail()`                                        |
-| `Email enviado com sucesso!`                                                                                           | `'Email enviado com sucesso'`                                                   |
-| `data.error \|\| 'Erro ao enviar email.'`                                                                              | `'Erro ao enviar email'`                                                        |
-| `Enviar` (botão pós-envio)                                                                                             | `setSendButtonLabel(btn, 'Enviar')` em `sendEmail()`                            |
+| Mensagem                                                                                                               | Busca por                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `Este registro já foi enviado anteriormente e sofreu alterações...`                                                    | `'Este registro já foi enviado anteriormente'` em `sendEmail()`                                        |
+| `Enviando...` (botão)                                                                                                  | `'Enviando...'` em `sendEmail()`                                                                       |
+| `Otimizando PDF...` (botão)                                                                                            | `'Otimizando PDF...'` em `sendEmail()`                                                                 |
+| `Sem internet — dados salvos. Conecte-se e clique Enviar novamente.`                                                   | `'Sem internet'` em `sendEmail()`                                                                      |
+| `Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.`  | `UNCERTAIN_SEND_MESSAGE` em `send.js` (envio ambíguo, sem JSON/JSON inválido, timeout ou erro de rede) |
+| `Não foi possível salvar o registro antes do envio. Nenhum email foi enviado. Tente novamente.`                        | `SAVE_FAILED_MESSAGE` em `send.js` (save antes do `fetch` falhou ou sem UUID)                          |
+| `O registro aberto foi trocado durante o envio — nenhum email foi enviado. Abra o registro novamente e clique Enviar.` | `RECORD_CHANGED_MESSAGE` em `send.js` (registro trocado durante o envio)                               |
+| `Os anexos somam X MB após a compressão e excedem o limite total de Y MB...`                                           | `'excedem o limite total'` em `sendEmail()`                                                            |
+| `Não foi possível processar os anexos. Tente novamente.`                                                               | `'processar os anexos'` em `sendEmail()`                                                               |
+| `Email enviado com sucesso!`                                                                                           | `'Email enviado com sucesso'`                                                                          |
+| `data.error \|\| 'Erro ao enviar email.'`                                                                              | `'Erro ao enviar email'`                                                                               |
+| `Enviar` (botão pós-envio)                                                                                             | `setSendButtonLabel(btn, 'Enviar')` em `sendEmail()`                                                   |
 
 ### Sidebar
 

@@ -4,7 +4,13 @@ import { renderIniciais } from './iniciais.js';
 import { iniciaisFields } from './fields.js';
 import { renderRetorno, setRetornoData, handleTipoChange } from './retornos.js';
 import { renderEquipamentos } from './equipment.js';
-import { renderPreviews, updateFileCount, processAttachmentsInBackground } from './attachments.js';
+import {
+  renderPreviews,
+  updateFileCount,
+  processAttachmentsInBackground,
+  clearSelectionNotices,
+} from './attachments.js';
+import { hideError } from './ui.js';
 import { base64ToBlob, ensureSelectOption } from './utils.js';
 import { getAttachmentsByUuid } from './db.js';
 import { updateLivePreview } from './email.js';
@@ -25,6 +31,16 @@ function filesFromAttachments(list) {
     if (att.source) registerSourceSignature(file, att.source);
     return file;
   });
+}
+
+/**
+ * Normaliza valores legados de `iniciais` para o schema atual.
+ * `notificado` antigo guardava "NÃO" (com acento); o select atual usa "NAO".
+ */
+function normalizeLegacyIniciais(iniciais) {
+  const normalized = structuredClone(iniciais || {});
+  if (normalized.notificado === 'NÃO') normalized.notificado = 'NAO';
+  return normalized;
 }
 
 /**
@@ -60,6 +76,9 @@ export async function applyRecord(record) {
     throw err;
   }
 
+  // Registros legados guardam o tipo apenas em iniciais['tipo-ordem'].
+  const tipoOrdem = record.tipoOrdem || record.iniciais?.['tipo-ordem'] || '';
+
   setCurrentUUID(record.uuid);
   state.iniciaisValido = true;
 
@@ -87,15 +106,20 @@ export async function applyRecord(record) {
       },
     };
   }
-  state.lastTipoOrdem = record.tipoOrdem || '';
-  state.iniciais = structuredClone(record.iniciais || {});
-  state.retorno = structuredClone(record.retorno || {});
+  state.lastTipoOrdem = tipoOrdem;
+  state.iniciais = normalizeLegacyIniciais(record.iniciais);
+  // Sem tipo não existe grupo de retorno renderizado: espelha o collectRetorno().
+  state.retorno = tipoOrdem ? structuredClone(record.retorno || {}) : {};
   state._createdAt = record.createdAt;
   state.status = record.status || 'draft';
   // Baseline para detectar alterações feitas por outra aba (P7).
   state._lastSeenUpdatedAt = record.updatedAt || null;
 
   state.attachments = restoredAttachments;
+
+  // Avisos da seleção anterior e erro do topo não valem para o novo registro.
+  clearSelectionNotices();
+  hideError();
 
   // Suprime a transição dos labels enquanto os valores restaurados são aplicados.
   const root = document.documentElement;
@@ -109,15 +133,10 @@ export async function applyRecord(record) {
       DOM.tipoOrdem.addEventListener('change', handleTipoChange);
     }
 
-    if (record.tipoOrdem && DOM.tipoOrdem) {
-      ensureSelectOption(DOM.tipoOrdem, record.tipoOrdem);
-      DOM.tipoOrdem.value = record.tipoOrdem;
-    }
-
     if (record.iniciais) {
       iniciaisFields.forEach(field => {
         const el = document.getElementById(field.nome);
-        const val = record.iniciais[field.nome];
+        const val = state.iniciais[field.nome];
         if (el && val != null && val !== '') {
           ensureSelectOption(el, val);
           el.value = val;
@@ -125,9 +144,15 @@ export async function applyRecord(record) {
       });
     }
 
+    if (tipoOrdem && DOM.tipoOrdem) {
+      ensureSelectOption(DOM.tipoOrdem, tipoOrdem);
+      DOM.tipoOrdem.value = tipoOrdem;
+    }
+
     // ── Render Retorno ────────────────────────────────────────────────────
-    if (record.tipoOrdem) {
-      renderRetorno();
+    // Sempre renderiza: sem tipo, renderRetorno limpa os containers e mostra o placeholder.
+    renderRetorno();
+    if (tipoOrdem) {
       setRetornoData(record.retorno);
       collectRetorno();
     }

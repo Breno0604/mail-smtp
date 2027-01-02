@@ -1,5 +1,6 @@
 const {
   log,
+  headerOf,
   referenceIdOf,
   createThrottle,
   extractAlertDetails,
@@ -35,11 +36,12 @@ const REPORT_MAX_PER_IP = 10;
 const ipHits = new Map();
 
 function clientIp(event) {
-  const headers = event?.headers || {};
-  for (const key of ['x-nf-client-connection-ip', 'client-ip', 'x-forwarded-for']) {
-    const match = Object.keys(headers).find(h => h.toLowerCase() === key);
-    if (match && headers[match]) return String(headers[match]).split(',')[0].trim();
-  }
+  const direct = headerOf(event, 'x-nf-client-connection-ip') || headerOf(event, 'client-ip');
+  if (direct) return direct;
+  const forwarded = headerOf(event, 'x-forwarded-for');
+  // O primeiro segmento do x-forwarded-for é controlado pelo cliente; o último
+  // é o hop mais próximo (o proxy que de fato atendeu a requisição).
+  if (forwarded) return forwarded.split(',').pop().trim();
   return 'local';
 }
 

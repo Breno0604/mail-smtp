@@ -10,6 +10,8 @@ import { cacheDOM } from '../../scripts/dom.js';
  * @param {object} [opts]
  * @param {boolean} [opts.withTipoOrdem=true] - incluir <select id="tipo-ordem"> com opções
  * @param {string[]} [opts.extraTipoOptions=[]] - opções adicionais para tipo-ordem
+ * O select estático fica dentro de #iniciais-campos: existe antes de renderIniciais() e é
+ * substituído por ela sem duplicar o ID. Opções espelham scripts/data/fields-data.js.
  */
 export function createTestDOM(opts = {}) {
   const { withTipoOrdem = true, extraTipoOptions = [] } = opts;
@@ -21,7 +23,7 @@ export function createTestDOM(opts = {}) {
       <option value="ADEQUACAO SMF">ADEQUACAO SMF</option>
       <option value="CORTE POR FALTA DE PAGAMENTO">CORTE POR FALTA DE PAGAMENTO</option>
       <option value="CORTE DE UC POR DEF TECNICO">CORTE DE UC POR DEF TECNICO</option>
-      <option value="DESLIG.PROG.MANUTENCAO">DESLIG.PROG.MANUTENCAO</option>
+      <option value="DESLIG.PROG.MANUTENÇÃO">DESLIG.PROG.MANUTENÇÃO</option>
       <option value="INSPECAO UC CORTADA I15">INSPECAO UC CORTADA I15</option>
       <option value="LIGACAO NOVA MEDIA TENSAO">LIGACAO NOVA MEDIA TENSAO</option>
       ${extraTipoOptions.join('\n')}
@@ -57,10 +59,10 @@ export function createTestDOM(opts = {}) {
       <!-- Section 1: Início -->
       <section class="sec-card" id="sec-inicio">
         <div class="sec-head"><span class="sec-num">1</span> Início</div>
-        <div class="sec-body" id="iniciais-campos"></div>
+        <div class="sec-body" id="iniciais-campos">
+          ${tipoOrdemHTML}
+        </div>
       </section>
-
-      ${tipoOrdemHTML}
 
       <!-- Section 2: Retorno -->
       <section class="sec-card" id="sec-retorno">
@@ -80,20 +82,28 @@ export function createTestDOM(opts = {}) {
       <section class="sec-card" id="sec-equipamentos">
         <div class="sec-head"><span class="sec-num">3</span> Equipamentos</div>
         <div class="sec-body">
-          <select id="instalado-equip" data-required>
-            <option value="">Selecione</option>
-            <option value="NAO">NAO</option>
-            <option value="SIM">SIM</option>
-          </select>
+          <div class="field-group mb-4">
+            <select id="instalado-equip" data-required>
+              <option value="">Selecione</option>
+              <option value="NAO">NAO</option>
+              <option value="SIM">SIM</option>
+            </select>
+            <label for="instalado-equip" class="floating-label">Foi instalado Equipamentos?</label>
+            <span class="field-error"></span>
+          </div>
           <div id="sec-equip-instalados" class="hidden">
             <div id="checkboxes-instalados"></div>
             <div id="campos-instalados"></div>
           </div>
-          <select id="retirado-equip" data-required>
-            <option value="">Selecione</option>
-            <option value="NAO">NAO</option>
-            <option value="SIM">SIM</option>
-          </select>
+          <div class="field-group mb-4">
+            <select id="retirado-equip" data-required>
+              <option value="">Selecione</option>
+              <option value="NAO">NAO</option>
+              <option value="SIM">SIM</option>
+            </select>
+            <label for="retirado-equip" class="floating-label">Foi retirado Equipamentos?</label>
+            <span class="field-error"></span>
+          </div>
           <div id="sec-equip-retirados" class="hidden">
             <div id="checkboxes-retirados"></div>
             <div id="campos-retirados"></div>

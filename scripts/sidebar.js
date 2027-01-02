@@ -44,7 +44,7 @@ export function closeSidebar() {
 }
 
 export async function openSidebar() {
-  await renderSidebar();
+  await renderSidebar(DOM.sidebarFilter?.value || '');
   const sidebar = getSidebar();
   const hamburger = getHamburger();
   document.body.classList.add('sidebar-open');
@@ -184,7 +184,9 @@ export async function renderSidebar(filterTerm = '') {
     editBtn.addEventListener('click', async e => {
       e.stopPropagation();
       try {
-        await flushPendingSave();
+        const saved = await flushPendingSave();
+        // Save pendente falhou: o erro já foi avisado; não trocar de registro.
+        if (!saved) return;
         const full = await getRecord(record.uuid);
         if (!full) return;
         await loadRecord(full);
@@ -211,7 +213,13 @@ export async function renderSidebar(filterTerm = '') {
       );
       if (!ok) return;
       try {
-        if (isOpenRecord) cancelDebouncedSave();
+        if (isOpenRecord) {
+          // Persiste edições pendentes antes de cancelar o debounce/excluir;
+          // se falhar, aborta para não perder alterações do registro aberto.
+          const saved = await flushPendingSave();
+          if (!saved) return;
+          cancelDebouncedSave();
+        }
         // Exclusão na mesma fila dos saves: nunca concorre com uma gravação
         // em andamento (que poderia ressuscitar o registro excluído).
         await enqueuePersistence(async () => deleteRecord(record.uuid));
