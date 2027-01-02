@@ -51,6 +51,7 @@ Ao delegar uma tarefa a um subagente, forneça:
 5. Arquivos específicos para ler ou modificar
 6. Padrões de código ou convenções
 7. Ative a skill \pipeline-subagente\ para instruir o subagente
+8. **Revisão**: peça ao testador-revisor que verifique também no parecer a propagação da mudança (busca reversa dos termos antigos, destinos de arquivos estáticos, contagens/`AGENTS.md`/docs/comentários — ver 3.5)
 
 ### Fase 3: Validação e Revisão Crítica
 
@@ -115,7 +116,17 @@ grep -rnE "\b[a-zA-Z_][a-zA-Z0-9_]*\(" src/ | grep -oE "[a-zA-Z_][a-zA-Z0-9_]*" 
 
 ---
 
-#### 3.5 Teste Funcional
+#### 3.5 Checklist de Propagação
+
+- [ ] Busca reversa dos termos removidos/renomeados (caminho, arquivo, classe, token, ID, texto, mensagem, contagem) sem resíduos fora de histórico (`docs/superpowers`), mocks e gerados (`node_modules`, `dist`, `graphify-out`, `scripts/vendor`)
+- [ ] Arquivo estático novo/removido/renomeado refletido em `index.html` (ordem dos CSS), `sw.js` (`STATIC_ASSETS`), `netlify/prepare-publish.cjs` e `netlify.toml` quando pasta nova, com os testes de acoplamento verdes (`tests/sw.test.js`, `tests/css-usage.test.js`)
+- [ ] `tailwind.css` regenerado quando tokens/classes mudaram, sem classes usadas ausentes no CSS compilado
+- [ ] Contagens, `AGENTS.md`, skills, docs e comentários batendo com o código/testes reais
+- [ ] Alterações em skill/`AGENTS.md` registradas em `.opencode/skills/skill-auditor/AUDIT-LOG.md`
+
+---
+
+#### 3.6 Teste Funcional
 
 Confirme as evidências do relatório do testador-revisor; execute somente as verificações que ele não tiver executado.
 
@@ -136,7 +147,7 @@ pytest --collect-only  # Python (verifica se testes são coletáveis)
 
 ---
 
-#### 3.6 Protocolo de Iteração
+#### 3.7 Protocolo de Iteração
 
 | Critério                                      | Ação                                                     |
 | --------------------------------------------- | -------------------------------------------------------- |
@@ -207,7 +218,7 @@ Adicione esta verificação **antes da Fase 2 (Delegação)**:
 | `subagent_type` inválido        | Corrigir mapeamento → retentar                  |
 | Timeout / API indisponível      | Reduzir contexto → retentar 1x                  |
 | Subagente crashou               | Capturar erro → reportar usuário → NÃO retentar |
-| Resultado ruim (falha >= média) | Aplicar Fase 3.6 (máx 3 ciclos de correção)     |
+| Resultado ruim (falha >= média) | Aplicar Fase 3.7 (máx 3 ciclos de correção)     |
 
 **Falha Sistêmica**
 Se todos os subagentes de um tipo falharem:

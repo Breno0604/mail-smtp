@@ -173,7 +173,7 @@ Se a invocação via ferramenta `subagent` falhar:
 1. **Erro de tipo inválido** → Corrija o mapeamento e retente
 2. **Erro transitório (timeout, API indisponível)** → Retente 1x com contexto reduzido
 3. **Subagente crashou/errou** → Capture o erro, reporte ao usuário, **não retente automaticamente**
-4. **Subagente retornou resultado ruim** → Aplicar Fase 3.6 (iteração: arquivo + linha + impacto + o que corrigir)
+4. **Subagente retornou resultado ruim** → Aplicar Fase 3.7 (iteração: arquivo + linha + impacto + o que corrigir)
 
 Se TODOS os subagentes de um tipo falharem persistentemente:
 

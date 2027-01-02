@@ -208,8 +208,9 @@ Antes de validar, revise seu próprio código como se fosse de outra pessoa:
 3. **Verifique edge cases**: sua solução cobre entradas vazias, duplicatas, erros, valores limite?
 4. **Remova código morto**: variáveis não usadas, imports órfãos, comentários de debug
 5. **Verifique error handling**: todo ponto que pode falhar está tratado?
-6. **Auto-pergunta**: "Um desenvolvedor familiarizado com essa stack entenderia este código sem esforço?"
-7. **Se encontrou 1+ melhoria**: corrija antes de passar para a Fase 6
+6. **Propagação**: rode a busca reversa (`grep`) dos termos alterados/removidos e confira os destinos de arquivos estáticos (`index.html`, `sw.js`, `netlify/prepare-publish.cjs`, `netlify.toml`)
+7. **Auto-pergunta**: "Um desenvolvedor familiarizado com essa stack entenderia este código sem esforço?"
+8. **Se encontrou 1+ melhoria**: corrija antes de passar para a Fase 6
 
 ### Fase 6: Validação Local
 
@@ -350,6 +351,10 @@ flutter test --reporter expanded 2>&1
 - [ ] **Falso-positivo zero**: não recomendar prática errada para a stack
 - [ ] **Cross-file**: arquivos foram verificados como sistema (não isoladamente)
 - [ ] **Código morto**: `grep` por declarações não referenciadas
+- [ ] **Propagação (busca reversa)**: `grep` pelos termos removidos/renomeados (caminho, arquivo, classe, token, ID, texto, mensagem, contagem) sem resíduos fora de histórico (`docs/superpowers`), mocks e gerados (`node_modules`, `dist`, `graphify-out`, `scripts/vendor`)
+- [ ] **Arquivos estáticos**: novo/removido/renomeado refletido em `index.html` (ordem dos CSS), `sw.js` (`STATIC_ASSETS`), `netlify/prepare-publish.cjs` e `netlify.toml` quando pasta nova, com os testes de acoplamento verdes (`tests/sw.test.js`, `tests/css-usage.test.js`)
+- [ ] **Coerência**: contagens, `AGENTS.md`, skills, docs e comentários batendo com o código/testes reais; `tailwind.css` regenerado quando tokens/classes mudaram (sem classes usadas ausentes)
+- [ ] **Reprovar** se houver resíduo do termo antigo ou arquivo estático fora dos pontos de carga/cache/publicação
 
 ```bash
 # Verificar código morto (adapte à linguagem):
