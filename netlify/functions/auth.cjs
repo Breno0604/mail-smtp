@@ -31,13 +31,27 @@ function clientKey(event) {
   const direct = headerOf(event, 'x-nf-client-connection-ip') || headerOf(event, 'client-ip');
   if (direct) return direct;
   const forwarded = headerOf(event, 'x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim();
+  // O primeiro segmento do x-forwarded-for é controlado pelo cliente; o último
+  // é o hop mais próximo (o proxy que de fato atendeu a requisição).
+  if (forwarded) return forwarded.split(',').pop().trim();
   return 'local';
 }
 
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
+
+// Aviso no boot da função: a matrícula admin só consegue entrar se estiver
+// cadastrada em TECNICOS_MATRICULAS. A matrícula não vai para o log.
+function warnAdminWithoutLogin() {
+  const admin = (process.env.MATRICULA_ADMIN || process.env.matricula_admin || '').trim();
+  if (!admin) return;
+  const accounts = parseLoginConfig(process.env.TECNICOS_MATRICULAS);
+  if (!findAccountByMatricula(accounts, admin)) {
+    log('warn', { code: 'ADMIN_MATRICULA_NOT_REGISTERED' });
+  }
+}
+warnAdminWithoutLogin();
 
 async function handleLogin(event) {
   const requestId = requestIdOf(event);
@@ -61,9 +75,7 @@ async function handleLogin(event) {
 
   const matricula = typeof body?.matricula === 'string' ? body.matricula.trim() : '';
   const accounts = parseLoginConfig(process.env.TECNICOS_MATRICULAS);
-  const account = MATRICULA_RE.test(matricula)
-    ? findAccountByMatricula(accounts, matricula)
-    : null;
+  const account = MATRICULA_RE.test(matricula) ? findAccountByMatricula(accounts, matricula) : null;
 
   if (!account) {
     loginThrottle.registerFailure(key);

@@ -35,10 +35,10 @@ Para criar uma funcionalidade comum, use também `feature-development-guide`. Pa
 - **Navegação (`request.mode === 'navigate'`):** rede primeiro; guarda a resposta 200; offline cai para `/index.html` do cache.
 - **Scripts e CSS** (`destination === 'script'/'style'`, URL com `/scripts/` ou terminando em `.css`): **rede primeiro**, cache só como fallback offline. Isso evita HTML novo com CSS/validação antigos.
 - **Demais arquivos** (ícones, manifest, imagens): **cache primeiro**; busca na rede e guarda na primeira vez (somente resposta `200` do tipo `basic`).
-- **Install:** `cache.addAll(STATIC_ASSETS)`; se falhar, envia `SW_CACHE_FAILED` para `/api/report` e ainda chama `self.skipWaiting()`.
-- **Activate:** apaga todos os caches com nome diferente do `CACHE_NAME` atual e chama `self.clients.claim()`.
+- **Install:** `installCache()` abre o cache e roda `cache.addAll(STATIC_ASSETS)`; só depois do `addAll` completo chama `self.skipWaiting()`. Se falhar, envia `SW_CACHE_FAILED` para `/api/report` e rejeita o install (sem `skipWaiting`, para nunca ativar cache parcial).
+- **Activate:** `activateCache()` verifica se o cache atual contém todos os `STATIC_ASSETS`; se estiver incompleto, preserva os caches antigos e sai (sem apagar nem `clients.claim()`). Se estiver completo, apaga os caches com nome diferente do `CACHE_NAME` atual e chama `self.clients.claim()`.
 - **Bibliotecas de PDF:** `scripts/vendor/pdfjs/pdf.min.mjs`, `pdf.worker.min.mjs` e `scripts/vendor/pdf-lib/pdf-lib.esm.min.js` são importadas dinamicamente e cacheadas sob demanda pelo handler de scripts; não vão para `STATIC_ASSETS` nem para o install.
-- **Atualização:** `sw-update.js` registra `/sw.js`, chama `registration.update()` e mostra o modal "Sistema atualizado" quando `controllerchange` acontece com um controller anterior. Falha de registro gera `SW_FAILED` na telemetria.
+- **Atualização:** `sw-update.js` registra `/sw.js`, chama `registration.update()` com `.catch()` (offline rejeita e não pode virar unhandledrejection) e mostra o modal "Sistema atualizado" quando `controllerchange` acontece com um controller anterior; o botão OK usa `onclick` único (não acumula listeners). Falha de registro gera `SW_FAILED` na telemetria.
 
 ## Checklist — adicionar ou remover script
 
@@ -58,7 +58,7 @@ Para criar uma funcionalidade comum, use também `feature-development-guide`. Pa
 
 ## Checklist — alterar estratégia de cache ou atualização
 
-- [ ] Ler `tests/sw.test.js` antes: ele verifica rede-primeiro para CSS, pré-cache dos módulos de anexos/PDF sem baixar vendor, cache sob demanda das bibliotecas de PDF, os CSS de `styles/` e `/fonts/inter-latin.woff2` no `STATIC_ASSETS` e a ordem dos `<link>` de `styles/` no `index.html`
+- [ ] Ler `tests/sw.test.js` antes: ele verifica rede-primeiro para CSS, pré-cache dos módulos de anexos/PDF sem baixar vendor, cache sob demanda das bibliotecas de PDF, os CSS de `styles/` e `/fonts/inter-latin.woff2` no `STATIC_ASSETS`, a ordem dos `<link>` de `styles/` no `index.html` e o install/activate (skipWaiting só após addAll OK; activate só apaga/claim com cache completo). `tests/sw-update.test.js` cobre a rejeição de `registration.update()` e o `onclick` único
 - [ ] Manter rede-primeiro para scripts e CSS; cache-primeiro só para assets estáticos
 - [ ] Manter bypass de `/api/` e o fallback de navegação para `/index.html`
 - [ ] Se mudar `sw.js`, o hook já bumpa o `CACHE_NAME`; não usar `--no-verify`

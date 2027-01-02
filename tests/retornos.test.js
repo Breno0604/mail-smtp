@@ -69,10 +69,10 @@ describe('retornos', () => {
       expect(DOM.retornoDesc.textContent).toContain(payload);
     });
 
-    it('should show the selected option text when no tipo is selected (shows "Selecione")', () => {
+    it('should show an em dash when no tipo is selected', () => {
       DOM.tipoOrdem.value = '';
       renderRetorno();
-      expect(DOM.retornoDesc.innerHTML).toContain('Selecione');
+      expect(DOM.retornoDesc.textContent).toBe('—');
     });
 
     it('should create a label for the textarea', () => {
@@ -562,6 +562,22 @@ describe('retornos', () => {
       expect(document.getElementById('descricao').closest('#revisao-campos')).toBe(
         DOM.revisaoCampos
       );
+    });
+
+    it('should keep descricao without toast when switching between tipos with the same schema in different arrays', () => {
+      state.iniciaisValido = false;
+      state.lastTipoOrdem = 'ADEQUACAO SMF';
+      DOM.tipoOrdem.value = 'ADEQUACAO SMF';
+      renderRetorno();
+      document.getElementById('descricao').value = 'Servico concluido';
+      collectRetorno();
+
+      DOM.tipoOrdem.value = 'AFERIÇÃO DE MEDIDOR';
+      handleTipoChange();
+
+      expect(state.retorno.descricao).toBe('Servico concluido');
+      expect(document.getElementById('descricao').value).toBe('Servico concluido');
+      expect(DOM.toast.textContent).toBe('');
     });
 
     it('should clear descricao and warn when switching to a tipo with a different schema', () => {

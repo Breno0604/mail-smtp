@@ -183,6 +183,9 @@ function showField(tipo, equipKey) {
   label.htmlFor = inputId;
   label.textContent = equip.label;
 
+  const errorSpan = document.createElement('span');
+  errorSpan.className = 'field-error';
+
   const input = document.createElement('input');
   input.type = 'number';
   input.id = inputId;
@@ -193,6 +196,7 @@ function showField(tipo, equipKey) {
 
   wrapper.appendChild(input);
   wrapper.appendChild(label);
+  wrapper.appendChild(errorSpan);
   addBlurValidation(input);
   insertFieldInFixedOrder(container, wrapper, equipKey);
 

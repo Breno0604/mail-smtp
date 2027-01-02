@@ -1,16 +1,18 @@
 // Espelho CommonJS da regra de scripts/utils.js (COORDINATES_PATTERN + limites).
 // A função Netlify roda em CJS e não importa os módulos ESM do front-end;
 // tests/send-backend.test.js compara as duas implementações para evitar divergência.
-const COORDINATES_PATTERN = /^-\d\.\d{1,8},-\d{2}\.\d{1,8}$/;
+const COORDINATES_PATTERN = /^-\d{1,2}\.\d{1,8},-\d{1,3}\.\d{1,8}$/;
 
 /**
  * Procura a linha "COORDENADAS:" no corpo do email e valida seu valor.
+ * Sem a linha o envio é recusado (fail-closed): um corpo sem coordenadas não
+ * pode passar como se estivesse válido.
  * @param {string} text corpo do email
  * @returns {string|null} mensagem de erro, ou null quando está tudo certo
  */
 function findCoordinatesError(text) {
   const line = /^COORDENADAS:[ \t]*(.*)$/m.exec(text || '');
-  if (!line) return null;
+  if (!line) return 'Coordenadas obrigatórias não encontradas no corpo do email.';
 
   const value = line[1];
 

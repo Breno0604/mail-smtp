@@ -4,10 +4,11 @@ import { cancelDebouncedSave } from './persistence.js';
 import { renderIniciais, preencherLiderComTecnico } from './iniciais.js';
 import { handleTipoChange } from './retornos.js';
 import { renderEquipamentos } from './equipment.js';
-import { resetAttachmentUi } from './attachments.js';
+import { resetAttachmentUi, revokePreviewUrls } from './attachments.js';
 import { hideError } from './ui.js';
 import { updateLivePreview } from './email.js';
 import { collectIniciais } from './collectors.js';
+import { updateAllFilledClasses } from './filled-state.js';
 
 export function resetForm() {
   // Cancel any pending debounced save before resetting
@@ -51,10 +52,13 @@ export function resetForm() {
   // Re-render equipment checkboxes (empty state)
   renderEquipamentos();
 
+  // Revoga as URLs de preview antes de descartar a grade (lightbox aberto é preservado).
+  revokePreviewUrls();
   DOM.previewGrid.innerHTML = '';
 
   resetAttachmentUi();
   hideError();
+  updateAllFilledClasses();
   clearCurrentUUID();
   updateLivePreview();
 }

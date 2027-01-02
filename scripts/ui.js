@@ -7,6 +7,45 @@ let activeModalKeydown = null;
 let activeAnexosModalKeydown = null;
 let activeSendModalKeydown = null;
 
+// Fechadores dos overlays body-level. Módulos que gerenciam o próprio overlay
+// (ex.: lightbox em attachments.js) registram aqui para closeAllOverlays().
+const overlayClosers = new Map();
+
+export function registerOverlayCloser(key, close) {
+  if (!key || typeof close !== 'function') return () => {};
+  overlayClosers.set(key, close);
+  return () => unregisterOverlayCloser(key, close);
+}
+
+function unregisterOverlayCloser(key, close) {
+  if (overlayClosers.get(key) === close) overlayClosers.delete(key);
+}
+
+/**
+ * Fecha todos os overlays body-level (modais, lightbox), cancela Promises
+ * pendentes e limpa os botões. Usado quando o login volta a aparecer: a tela
+ * de entrada não pode ficar atrás de um modal aberto.
+ */
+export function closeAllOverlays() {
+  for (const close of Array.from(overlayClosers.values())) {
+    try {
+      close();
+    } catch {
+      // Um overlay com erro não pode impedir o fechamento dos demais.
+    }
+  }
+  // Fallback para overlays sem fechador registrado (ex.: update-modal do SW).
+  const overlays = [
+    DOM.confirmModal,
+    DOM.dupModal,
+    DOM.sendModal,
+    DOM.anexosModal,
+    DOM.updateModal,
+    DOM.lightbox,
+  ];
+  overlays.forEach(overlay => overlay?.classList.add('hidden'));
+}
+
 const MODAL_FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -128,37 +167,35 @@ export function showModalElements(overlay, bodyEl, confirmBtn, cancelBtn, bodyCo
     overlay.classList.remove('hidden');
     confirmBtn?.focus?.();
 
-    const cleanup = () => {
-      overlay.classList.add('hidden');
-      confirmBtn.onclick = null;
-      cancelBtn.onclick = null;
-      document.removeEventListener('keydown', onKeydown);
-      if (activeModalKeydown === onKeydown) activeModalKeydown = null;
-      previousFocus?.focus?.();
-    };
-
     const onKeydown = event => {
       if (event.key === 'Escape') {
-        cleanup();
-        resolve(false);
+        close(false);
         return;
       }
       trapModalFocus(event, overlay);
     };
 
-    confirmBtn.onclick = () => {
-      cleanup();
-      resolve(true);
+    // Fechamento forçado (closeAllOverlays) resolve false para não deixar await pendente.
+    const forceClose = () => close(false);
+
+    const close = result => {
+      overlay.classList.add('hidden');
+      confirmBtn.onclick = null;
+      cancelBtn.onclick = null;
+      document.removeEventListener('keydown', onKeydown);
+      if (activeModalKeydown === onKeydown) activeModalKeydown = null;
+      unregisterOverlayCloser(overlay, forceClose);
+      previousFocus?.focus?.();
+      resolve(result);
     };
 
-    cancelBtn.onclick = () => {
-      cleanup();
-      resolve(false);
-    };
+    confirmBtn.onclick = () => close(true);
+    cancelBtn.onclick = () => close(false);
 
     if (activeModalKeydown) document.removeEventListener('keydown', activeModalKeydown);
     activeModalKeydown = onKeydown;
     document.addEventListener('keydown', onKeydown);
+    registerOverlayCloser(overlay, forceClose);
   });
 }
 
@@ -194,12 +231,14 @@ export function showAnexosModal(
     trapModalFocus(event, DOM.anexosModal);
   };
 
-  const close = () => {
+  const close = ({ restoreFocus = true } = {}) => {
     DOM.anexosModal.classList.add('hidden');
     DOM.anexosModalClose.onclick = null;
     DOM.anexosModal.onclick = null;
     document.removeEventListener('keydown', onKeydown);
     if (activeAnexosModalKeydown === onKeydown) activeAnexosModalKeydown = null;
+    unregisterOverlayCloser('anexos-modal', forceClose);
+    if (!restoreFocus) return;
     if (DOM.secAnexos) {
       DOM.secAnexos.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setTimeout(() => {
@@ -211,8 +250,12 @@ export function showAnexosModal(
     }
   };
 
+  // Fechamento forçado não devolve o foco para a seção escondida do app.
+  const forceClose = () => close({ restoreFocus: false });
+
   if (activeAnexosModalKeydown) document.removeEventListener('keydown', activeAnexosModalKeydown);
   activeAnexosModalKeydown = onKeydown;
+  registerOverlayCloser('anexos-modal', forceClose);
   DOM.anexosModalClose.onclick = close;
   DOM.anexosModal.onclick = e => {
     if (e.target === DOM.anexosModal) close();
@@ -238,18 +281,23 @@ export function showSendModal(msg, { offerNew = false, title = 'Envio de email' 
     trapModalFocus(event, DOM.sendModal);
   };
 
-  const close = () => {
+  const close = ({ restoreFocus = true } = {}) => {
     DOM.sendModal.classList.add('hidden');
     DOM.sendModalClose.onclick = null;
     DOM.sendModalNew.onclick = null;
     DOM.sendModal.onclick = null;
     document.removeEventListener('keydown', onKeydown);
     if (activeSendModalKeydown === onKeydown) activeSendModalKeydown = null;
-    previousFocus?.focus?.();
+    unregisterOverlayCloser('send-modal', forceClose);
+    if (restoreFocus) previousFocus?.focus?.();
   };
+
+  // Fechamento forçado não devolve o foco para dentro do app escondido.
+  const forceClose = () => close({ restoreFocus: false });
 
   if (activeSendModalKeydown) document.removeEventListener('keydown', activeSendModalKeydown);
   activeSendModalKeydown = onKeydown;
+  registerOverlayCloser('send-modal', forceClose);
   document.addEventListener('keydown', onKeydown);
 
   DOM.sendModalClose.onclick = close;

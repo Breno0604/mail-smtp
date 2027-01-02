@@ -212,7 +212,7 @@ Usar o sistema de modais existente em `ui.js`:
 - `showAnexosModal()` — aviso de mínimo/máximo de anexos (rola até o Setor 4 e destaca o contador)
 - `showSendModal(msg, { offerNew = false, title = 'Envio de email' } = {})` — resultado do envio; `offerNew: true` mostra o botão "Novo registro"
 
-Padrão: criar HTML no `index.html` seguindo o modelo de `dup-modal` ou `confirm-modal`, cachear elementos no `dom.js`.
+Padrão: criar HTML no `index.html` seguindo o modelo de `dup-modal` ou `confirm-modal`, cachear elementos no `dom.js`. Overlays body-level devem se registrar em `registerOverlayCloser(key, close)` (`ui.js`) para `closeAllOverlays()` fechar tudo quando a tela de login volta (sessão expirada).
 
 ### Se for um componente inline (toolbar/status bar)
 
@@ -267,7 +267,7 @@ function validateMeuCampo() {
 - Retornar mensagem de erro ou `null` (sucesso)
 - `validateAll()` roda os validadores das seções (todos os inválidos recebem `.error`), mas no fim só o **primeiro campo inválido visível** (ordem do documento) fica destacado, com foco e rolagem — `highlightFirstVisibleError()` limpa os demais, inclusive os ocultos
 - O banner do topo (`#error-msg`, `showError()`) não é usado para campos pendentes; hoje só `attachments.js` escreve nele
-- Campos com `addBlurValidation(el)` (`validation.js`) limpam o erro ao digitar/alterar e marcam `Campo obrigatório` ao sair vazio — só quando o elemento tem `required`/`data-required` (os selects `instalado-equip`/`retirado-equip` têm `data-required`; os inputs de quantidade de equipamento marcam erro só na validação do envio)
+- Campos com `addBlurValidation(el)` (`validation.js`) limpam o erro ao digitar/alterar e marcam `Campo obrigatório` ao sair vazio — só quando o elemento tem `required`/`data-required`. Os selects de controle (`instalado-equip`/`retirado-equip`), os campos dinâmicos de equipamento e as quantidades têm `<span class="field-error">` para a mensagem aparecer; quantidade exige inteiro positivo (`/^[1-9]\d*$/`, mensagem `Informe um número inteiro maior que zero.`)
 
 ---
 
@@ -399,7 +399,7 @@ export async function fetchDados() {
 **Regras:**
 
 - Sempre verificar `navigator.onLine` para mensagens de erro amigáveis
-- Timeout + retry para chamadas críticas (padrão do `send.js`)
+- Timeout para chamadas críticas (padrão do app: envio 20 s em `send.js`, login/verificação 10 s em `auth.js`), sem retry automático para não duplicar envio
 - Dados cacheados no `state` para acesso offline
 - Rotas `/api/*` são automaticamente bypass do service worker
 

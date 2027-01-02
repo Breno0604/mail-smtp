@@ -10,7 +10,8 @@ function parseTecnicos(raw) {
   const seen = new Set();
   const nomes = [];
   raw.split(',').forEach(part => {
-    const nome = part.trim();
+    // Aspas em volta do valor ou de cada nome (padrão de .env) são removidas.
+    const nome = part.trim().replace(/^["']+|["']+$/g, '');
     if (!nome) return;
     const key = nome.toUpperCase();
     if (seen.has(key)) return;

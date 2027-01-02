@@ -4,6 +4,7 @@
 export const AUTH_ENDPOINT = '/api/auth';
 export const AUTH_TECNICO_KEY = 'auth_tecnico';
 export const MATRICULA_PATTERN = /^\d{4,6}$/;
+export const AUTH_TIMEOUT_MS = 10000;
 
 const sessionExpiredListeners = new Set();
 
@@ -47,6 +48,25 @@ function isOffline() {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
+// Prazo de uma requisição de sessão: sem ele um servidor que aceita a conexão
+// e não responde deixaria o login/verificação travados. Sem AbortController o
+// fetch segue sem signal (sem prazo).
+// shortcut: cobre só a resposta inicial do fetch; corpo lento não tem prazo.
+function startRequestTimeout(timeoutMs) {
+  const Controller = globalThis.AbortController;
+  const controller = typeof Controller === 'function' ? new Controller() : null;
+  let timeoutId = null;
+  if (controller && timeoutMs > 0) {
+    timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  }
+  return {
+    signal: controller ? controller.signal : undefined,
+    clear: () => {
+      if (timeoutId) clearTimeout(timeoutId);
+    },
+  };
+}
+
 export async function loginComMatricula(matricula, { fetchImpl = globalThis.fetch } = {}) {
   const value = String(matricula ?? '');
   if (!isMatriculaValida(value)) return { ok: false, error: 'formato' };
@@ -54,14 +74,18 @@ export async function loginComMatricula(matricula, { fetchImpl = globalThis.fetc
   if (isOffline()) return { ok: false, error: 'sem-internet' };
 
   let response;
+  const timeout = startRequestTimeout(AUTH_TIMEOUT_MS);
   try {
     response = await fetchImpl(AUTH_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ matricula: value }),
+      ...(timeout.signal ? { signal: timeout.signal } : {}),
     });
   } catch {
     return { ok: false, error: isOffline() ? 'sem-internet' : 'servidor' };
+  } finally {
+    timeout.clear();
   }
 
   if (response.status === 401) return { ok: false, error: 'invalida' };
@@ -86,10 +110,18 @@ export async function verificarSessao({ fetchImpl = globalThis.fetch } = {}) {
   if (isOffline()) return { status: 'error' };
 
   let response;
+  const timeout = startRequestTimeout(AUTH_TIMEOUT_MS);
   try {
-    response = await fetchImpl(AUTH_ENDPOINT, { method: 'GET', cache: 'no-store' });
+    response = await fetchImpl(AUTH_ENDPOINT, {
+      method: 'GET',
+      cache: 'no-store',
+      ...(timeout.signal ? { signal: timeout.signal } : {}),
+    });
   } catch {
+    // Timeout e falha de rede mantêm o acesso offline/cache.
     return { status: 'error' };
+  } finally {
+    timeout.clear();
   }
   if (response.status === 401) return { status: 'unauthorized' };
   if (!response.ok) return { status: 'error' };
@@ -107,22 +139,17 @@ export async function verificarSessao({ fetchImpl = globalThis.fetch } = {}) {
 
 export async function logoutRemoto({ fetchImpl = globalThis.fetch, timeoutMs = 3000 } = {}) {
   if (typeof fetchImpl !== 'function') return;
-  let timeoutId = null;
+  const timeout = startRequestTimeout(timeoutMs);
   try {
-    const Controller = globalThis.AbortController;
-    const controller = typeof Controller === 'function' ? new Controller() : null;
-    if (controller && timeoutMs > 0) {
-      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-    }
     await fetchImpl(AUTH_ENDPOINT, {
       method: 'DELETE',
       keepalive: true,
-      ...(controller ? { signal: controller.signal } : {}),
+      ...(timeout.signal ? { signal: timeout.signal } : {}),
     });
   } catch {
     // Sem internet: o cookie expira sozinho e o próximo login substitui.
   } finally {
-    if (timeoutId) clearTimeout(timeoutId);
+    timeout.clear();
   }
 }
 

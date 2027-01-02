@@ -1,7 +1,12 @@
+import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { applyRecord } from '../scripts/restore.js';
 import { DOM } from '../scripts/dom.js';
 import { state, createDefaultEquipamentos } from '../scripts/state.js';
+import { saveState } from '../scripts/persistence.js';
+import { getRecord } from '../scripts/db.js';
+import { handleFileChange } from '../scripts/attachments.js';
+import { showError } from '../scripts/ui.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 
 describe('restore', () => {
@@ -232,6 +237,99 @@ describe('restore', () => {
       applyRecord(sampleRecord);
       // state.retorno must be consistent with what getRetornoData() returns from the DOM
       expect(state.retorno).toEqual(sampleRecord.retorno);
+    });
+
+    it('should clear retorno UI when switching from a record with tipo to one without tipo', async () => {
+      await applyRecord(sampleRecord);
+      expect(document.getElementById('descricao')).toBeTruthy();
+
+      await applyRecord({
+        uuid: 'restored-uuid-456',
+        iniciais: { uc: '11111', os: '22222' },
+        equipamentos: createDefaultEquipamentos(),
+        retorno: {},
+        attachments: [],
+      });
+
+      expect(DOM.tipoOrdem.value).toBe('');
+      expect(state.lastTipoOrdem).toBe('');
+      expect(DOM.retornoCampos.children.length).toBe(0);
+      expect(DOM.revisaoCampos.children.length).toBe(0);
+      expect(document.getElementById('descricao')).toBeNull();
+      expect(DOM.retornoDesc.textContent).toBe('—');
+      expect(DOM.retornoPlaceholder.style.display).toBe('');
+      expect(state.retorno).toEqual({});
+    });
+
+    it('should render retorno from a legacy record that keeps the tipo only in iniciais["tipo-ordem"]', async () => {
+      const legacyRecord = {
+        uuid: 'legacy-uuid-789',
+        iniciais: { uc: '55555', os: '66666', 'tipo-ordem': 'VISTORIA DA UC' },
+        equipamentos: createDefaultEquipamentos(),
+        retorno: { descricao: 'Vistoria concluida' },
+        attachments: [],
+      };
+
+      await applyRecord(legacyRecord);
+
+      expect(DOM.tipoOrdem.value).toBe('VISTORIA DA UC');
+      expect(state.lastTipoOrdem).toBe('VISTORIA DA UC');
+      const textarea = document.getElementById('descricao');
+      expect(textarea).toBeTruthy();
+      expect(textarea.value).toBe('Vistoria concluida');
+      expect(state.retorno).toEqual({ descricao: 'Vistoria concluida' });
+
+      await saveState();
+
+      expect(state.retorno).toEqual({ descricao: 'Vistoria concluida' });
+      const saved = await getRecord('legacy-uuid-789');
+      expect(saved.retorno).toEqual({ descricao: 'Vistoria concluida' });
+    });
+
+    it('normaliza o legado notificado "NÃO" para "NAO" ao restaurar e persistir', async () => {
+      const legacyRecord = {
+        uuid: 'legacy-notificado',
+        iniciais: { uc: '55555', os: '66666', notificado: 'NÃO' },
+        equipamentos: createDefaultEquipamentos(),
+        retorno: {},
+        attachments: [],
+      };
+
+      await applyRecord(legacyRecord);
+
+      const notificado = document.getElementById('notificado');
+      expect(notificado.value).toBe('NAO');
+      expect(Array.from(notificado.options).map(o => o.value)).not.toContain('NÃO');
+      expect(state.iniciais.notificado).toBe('NAO');
+
+      await saveState();
+      const saved = await getRecord('legacy-notificado');
+      expect(saved.iniciais.notificado).toBe('NAO');
+    });
+
+    it('não leva avisos de seleção nem o erro do topo do registro A para o registro B', async () => {
+      const huge = {
+        name: 'enorme.jpg',
+        type: 'image/jpeg',
+        size: 31 * 1024 * 1024,
+        lastModified: 1,
+      };
+      handleFileChange({ target: { files: [huge] } });
+      showError('3 arquivo(s) ignorado(s) — apenas imagens e PDFs são permitidos.');
+      expect(DOM.anexosLimitWarning.classList.contains('hidden')).toBe(false);
+      expect(DOM.errorMsg.style.display).toBe('block');
+
+      await applyRecord({
+        uuid: 'registro-b',
+        iniciais: { uc: '11111', os: '22222' },
+        equipamentos: createDefaultEquipamentos(),
+        retorno: {},
+        attachments: [],
+      });
+
+      expect(DOM.anexosLimitWarning.classList.contains('hidden')).toBe(true);
+      expect(DOM.errorMsg.style.display).toBe('none');
+      expect(DOM.errorMsg.textContent).toBe('');
     });
   });
 });

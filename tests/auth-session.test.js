@@ -50,6 +50,17 @@ describe('auth-session — cadastro de matrículas', () => {
     expect(parseLoginConfig('Ana=1234\\nBruno=654321\\nCarla=98765')).toEqual(esperado);
   });
 
+  it('tolera aspas em volta do valor ou de cada entrada', () => {
+    const esperado = [
+      { nome: 'Ana', matricula: '1234' },
+      { nome: 'Bruno', matricula: '654321' },
+    ];
+    expect(parseLoginConfig('"Ana=1234; Bruno=654321"')).toEqual(esperado);
+    expect(parseLoginConfig('"Ana=1234","Bruno=654321"')).toEqual(esperado);
+    expect(parseLoginConfig("'Ana=1234','Bruno=654321'")).toEqual(esperado);
+    expect(parseLoginConfig('"Ana=1234"\n"Bruno=654321"')).toEqual(esperado);
+  });
+
   it('descarta linhas inválidas, matrículas fora de 4–6 dígitos e duplicados', () => {
     const raw = [
       'sem igual',

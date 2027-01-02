@@ -52,7 +52,7 @@ const MESSAGES = {
   },
   CONFIG: {
     summary: 'A configuração de e-mail do servidor está incompleta ou inválida.',
-    hint: 'Conferir as variáveis SMTP_FROM, SMTP_TO, SMTP_HOST, SMTP_PORT, SMTP_USER e SMTP_PASS no Netlify.',
+    hint: 'Conferir as variáveis SMTP_FROM, SMTP_TO, SMTP_HOST, SMTP_PORT, SMTP_USER e SMTP_PASS no Netlify. No acesso admin, conferir também MATRICULA_ADMIN e email_admin.',
   },
   COORDS_REJECTED: {
     summary: 'O envio foi bloqueado porque as coordenadas estão em formato inválido.',
@@ -128,7 +128,7 @@ const MESSAGES = {
   },
   PAYLOAD_REJECTED: {
     summary: 'O envio foi bloqueado porque os dados ultrapassaram os limites permitidos.',
-    hint: 'Reduzir anexos ou tamanho (máximo: 12 anexos, 8 MB por anexo e 10 MB no total).',
+    hint: 'Reduzir anexos ou tamanho (máximo: 12 anexos, 8 MB por anexo e 4 MB no total; o corpo bruto da requisição aceita até 10 MB).',
   },
 };
 

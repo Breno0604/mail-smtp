@@ -316,6 +316,74 @@ describe('equipment', () => {
     });
   });
 
+  describe('mensagens de erro visíveis em Equipamentos', () => {
+    const errorSpanFor = el => el.parentElement.querySelector('.field-error');
+
+    it('mostra "Campo obrigatório" quando nenhum equipamento foi selecionado', () => {
+      renderEquipamentos();
+      const instalado = document.getElementById('instalado-equip');
+      document.getElementById('retirado-equip').value = 'NAO';
+      instalado.value = '';
+
+      expect(validateSection(2)).toBe(false);
+      const span = errorSpanFor(instalado);
+      expect(span.textContent).toBe('Campo obrigatório');
+      expect(span.classList.contains('show')).toBe(true);
+    });
+
+    it('mostra "Selecione e preencha pelo menos um equipamento" com SIM sem checkbox marcado', () => {
+      renderEquipamentos();
+      const instalado = document.getElementById('instalado-equip');
+      instalado.value = 'SIM';
+      document.getElementById('retirado-equip').value = 'NAO';
+
+      expect(validateSection(2)).toBe(false);
+      expect(errorSpanFor(instalado).textContent).toBe(
+        'Selecione e preencha pelo menos um equipamento'
+      );
+    });
+
+    it('mostra "Campo obrigatório" na quantidade vazia do campo dinâmico', () => {
+      renderEquipamentos();
+      toggleFieldVisibility('instalados', 'medidor', true);
+      document.getElementById('instalado-equip').value = 'SIM';
+      document.getElementById('retirado-equip').value = 'NAO';
+
+      expect(validateSection(2)).toBe(false);
+      const input = document.querySelector('#campos-instalados input[type="number"]');
+      expect(errorSpanFor(input).textContent).toBe('Campo obrigatório');
+    });
+
+    it('mostra "Informe um número inteiro maior que zero." para quantidade inválida', () => {
+      renderEquipamentos();
+      toggleFieldVisibility('instalados', 'medidor', true);
+      document.getElementById('instalado-equip').value = 'SIM';
+      document.getElementById('retirado-equip').value = 'NAO';
+      const input = document.querySelector('#campos-instalados input[type="number"]');
+
+      ['0', '1.5', '-2'].forEach(value => {
+        input.value = value;
+        expect(validateSection(2)).toBe(false);
+        expect(errorSpanFor(input).textContent).toBe('Informe um número inteiro maior que zero.');
+      });
+    });
+
+    it('limpa a mensagem quando a quantidade passa a ser válida', () => {
+      renderEquipamentos();
+      toggleFieldVisibility('instalados', 'medidor', true);
+      document.getElementById('instalado-equip').value = 'SIM';
+      document.getElementById('retirado-equip').value = 'NAO';
+      const input = document.querySelector('#campos-instalados input[type="number"]');
+      input.value = '0';
+      expect(validateSection(2)).toBe(false);
+
+      input.value = '3';
+      expect(validateSection(2)).toBe(true);
+      expect(errorSpanFor(input).textContent).toBe('');
+      expect(errorSpanFor(input).classList.contains('show')).toBe(false);
+    });
+  });
+
   describe('clearSection on hide', () => {
     it('should clear all fields when hiding section', () => {
       state.equipamentos.instaladoEquip = 'SIM';

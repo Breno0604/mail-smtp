@@ -213,14 +213,18 @@ function replaceAttachments(store, uuid, attachments) {
     } else {
       // Cursor terminou — agora inserir novos anexos
       attachments.forEach((att, i) => {
-        store.put({
+        const stored = {
           id: `${uuid}_${i}`,
           uuid: uuid,
           index: i,
           name: att.name,
           type: att.type,
           data: att.data,
-        });
+          lastModified: Number.isFinite(att.lastModified) ? att.lastModified : 0,
+        };
+        // Assinatura do arquivo original (attachment-identity.js), quando registrada.
+        if (att.source) stored.source = att.source;
+        store.put(stored);
       });
     }
   };
@@ -230,7 +234,7 @@ function replaceAttachments(store, uuid, attachments) {
  * Salva anexos no store separado.
  * Primeiro deleta anexos antigos do uuid, depois insere os novos.
  * @param {string} uuid - UUID do registro pai
- * @param {Array<{name: string, type: string, data: string}>} attachments - Anexos serializados
+ * @param {Array<{name: string, type: string, data: string, lastModified?: number, source?: object}>} attachments - Anexos serializados
  */
 export function saveAttachments(uuid, attachments) {
   return withTransaction(STORE_ATTACHMENTS, 'readwrite', tx => {
@@ -244,7 +248,7 @@ export function saveAttachments(uuid, attachments) {
  *
  * @param {string} uuid - UUID do registro
  * @param {object} record - Dados do registro (colocados no store 'records')
- * @param {Array<{name: string, type: string, data: string}>} serializedAttachments - Anexos já serializados em base64
+ * @param {Array<{name: string, type: string, data: string, lastModified?: number, source?: object}>} serializedAttachments - Anexos já serializados em base64
  * @param {object} [options]
  * @param {string|null} [options.expectedUpdatedAt] - Quando informado, só grava se o
  *   registro atual tiver exatamente este `updatedAt` (leitura+escrita na mesma
@@ -290,8 +294,11 @@ export function saveRecordAtomic(uuid, record, serializedAttachments = [], optio
 
 /**
  * Busca todos os anexos de um registro pelo UUID.
+ * Formato devolvido: `{ name, type, data, lastModified, source? }`.
+ * Registros antigos não têm `lastModified` (fallback 0) nem `source`
+ * (assinatura do arquivo original; omitida quando ausente).
  * @param {string} uuid
- * @returns {Promise<Array<{name: string, type: string, data: string}>>}
+ * @returns {Promise<Array<{name: string, type: string, data: string, lastModified: number, source?: object}>>}
  */
 export function getAttachmentsByUuid(uuid) {
   return withTransaction(STORE_ATTACHMENTS, 'readonly', tx => {
@@ -302,7 +309,13 @@ export function getAttachmentsByUuid(uuid) {
     if (!results) return [];
     return results
       .sort((a, b) => a.index - b.index)
-      .map(({ name, type, data }) => ({ name, type, data }));
+      .map(({ name, type, data, lastModified, source }) => ({
+        name,
+        type,
+        data,
+        lastModified: Number.isFinite(lastModified) ? lastModified : 0,
+        ...(source ? { source } : {}),
+      }));
   });
 }
 

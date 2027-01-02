@@ -1,12 +1,12 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { closeSidebar, renderSidebar, initSidebarFilter } from '../scripts/sidebar.js';
+import { closeSidebar, openSidebar, renderSidebar, initSidebarFilter } from '../scripts/sidebar.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 import { state } from '../scripts/state.js';
 import { saveDraft, getAllRecords, deleteRecord, getRecord } from '../scripts/db.js';
 import * as dbModule from '../scripts/db.js';
-import { saveState } from '../scripts/persistence.js';
+import { saveState, debouncedSave, cancelDebouncedSave } from '../scripts/persistence.js';
 import { applyRecord } from '../scripts/restore.js';
 
 // Mock restore to prevent heavy side effects
@@ -66,6 +66,37 @@ describe('sidebar', () => {
       markOpen();
       document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expectClosed();
+    });
+  });
+
+  describe('openSidebar', () => {
+    it('reabre mantendo o filtro digitado aplicado à lista', async () => {
+      const now = new Date().toISOString();
+      await saveDraft({
+        uuid: 'filtro-a',
+        status: 'draft',
+        iniciais: { uc: '11111', os: '22222' },
+        updatedAt: now,
+        createdAt: now,
+        equipamentos: [],
+        attachments: [],
+      });
+      await saveDraft({
+        uuid: 'filtro-b',
+        status: 'draft',
+        iniciais: { uc: '99999', os: '88888' },
+        updatedAt: now,
+        createdAt: now,
+        equipamentos: [],
+        attachments: [],
+      });
+
+      DOM.sidebarFilter.value = '11111';
+      await openSidebar();
+
+      expect(document.body.classList.contains('sidebar-open')).toBe(true);
+      expect(DOM.sidebarList.textContent).toContain('11111');
+      expect(DOM.sidebarList.textContent).not.toContain('99999');
     });
   });
 
@@ -468,6 +499,87 @@ describe('sidebar', () => {
       await vi.waitFor(() => {
         expect(DOM.toast.textContent).toContain('Não foi possível carregar o registro');
       });
+    });
+  });
+
+  describe('#2 — save pendente falhando aborta ações da sidebar', () => {
+    beforeEach(() => {
+      applyRecord.mockClear();
+    });
+
+    afterEach(() => {
+      cancelDebouncedSave();
+      localStorage.clear();
+      vi.restoreAllMocks();
+    });
+
+    it('aborta a troca de registro (editar) quando o save pendente falha', async () => {
+      await saveDraft({
+        uuid: 'alvo-edit',
+        status: 'draft',
+        iniciais: { uc: '22222', os: '33333' },
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        equipamentos: [],
+        attachments: [],
+      });
+      state.currentUUID = 'registro-aberto';
+      state._lastSeenUpdatedAt = null;
+      state._createdAt = null;
+      state.iniciaisValido = true;
+      state.iniciais = { uc: '11111', os: '22222' };
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(dbModule, 'saveRecordAtomic').mockRejectedValue(new Error('boom'));
+
+      debouncedSave();
+      expect(localStorage.getItem('pendingDraft')).toBeTruthy();
+
+      await renderSidebar();
+      DOM.sidebarList.querySelector('.sidebar-btn-edit').click();
+      await vi.waitFor(() => expect(DOM.toast.textContent).toContain('Não foi possível salvar'));
+
+      expect(applyRecord).not.toHaveBeenCalled();
+      expect(state.currentUUID).toBe('registro-aberto');
+      expect(DOM.toast.textContent).not.toContain('Não foi possível carregar o registro');
+      expect(localStorage.getItem('pendingDraft')).toBeTruthy();
+      errorSpy.mockRestore();
+    });
+
+    it('aborta a exclusão do registro aberto quando o save pendente falha', async () => {
+      const updatedAt = new Date().toISOString();
+      await saveDraft({
+        uuid: 'delete-open',
+        status: 'draft',
+        createdAt: updatedAt,
+        updatedAt,
+        iniciais: { uc: '12345', os: '67890' },
+        retorno: {},
+        equipamentos: [],
+        attachments: [],
+      });
+      state.currentUUID = 'delete-open';
+      state._lastSeenUpdatedAt = updatedAt;
+      state._createdAt = updatedAt;
+      state.iniciaisValido = true;
+      state.iniciais = { uc: '12345', os: '67890' };
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(dbModule, 'saveRecordAtomic').mockRejectedValue(new Error('boom'));
+
+      debouncedSave();
+      expect(localStorage.getItem('pendingDraft')).toBeTruthy();
+
+      await renderSidebar();
+      DOM.sidebarList.querySelector('.sidebar-btn-delete').click();
+      await flushPromises();
+      DOM.confirmModalOk.onclick();
+      await vi.waitFor(() => expect(DOM.toast.textContent).toContain('Não foi possível salvar'));
+      await flushPromises();
+
+      expect(await getRecord('delete-open')).toBeTruthy();
+      expect(mockResetForm).not.toHaveBeenCalled();
+      expect(state.currentUUID).toBe('delete-open');
+      expect(localStorage.getItem('pendingDraft')).toBeTruthy();
+      errorSpy.mockRestore();
     });
   });
 });

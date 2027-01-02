@@ -1,7 +1,7 @@
 import { DOM } from './dom.js';
 import { state } from './state.js';
 import { saveState } from './persistence.js';
-import { showError } from './ui.js';
+import { registerOverlayCloser, showError } from './ui.js';
 import {
   ATTACHMENTS_MIN,
   ATTACHMENTS_MAX,
@@ -33,11 +33,22 @@ let pendingProcessing = 0;
 // Elemento que abriu o lightbox, para devolver o foco ao fechar
 let lightboxOpener = null;
 let activePdfViewer = null;
+// URL de objeto exibida no lightbox: não pode ser revogada enquanto visível.
+let lightboxImageUrl = '';
 
-// Função para revogar todas as URLs de preview
-function revokePreviewUrls() {
-  previewObjectUrls.forEach(url => URL.revokeObjectURL(url));
-  previewObjectUrls = [];
+function activeLightboxUrl() {
+  if (!lightboxImageUrl || !DOM.lightbox) return '';
+  return DOM.lightbox.classList.contains('hidden') ? '' : lightboxImageUrl;
+}
+
+// Revoga as URLs de preview, preservando a que o lightbox ainda exibe
+// (ela continua na lista e é revogada no próximo render após o fechamento).
+export function revokePreviewUrls() {
+  const keep = activeLightboxUrl();
+  previewObjectUrls.forEach(url => {
+    if (url !== keep) URL.revokeObjectURL(url);
+  });
+  previewObjectUrls = keep ? previewObjectUrls.filter(url => url === keep) : [];
 }
 
 function isDuplicateFile(file, existing) {
@@ -145,10 +156,13 @@ function closeActivePdfViewer() {
   }
 }
 
-function resetLightboxPdf() {
+// Encerra o visualizador de PDF e limpa o conteúdo/estado do lightbox PDF.
+function clearLightboxPdf() {
   closeActivePdfViewer();
-  if (DOM.lightboxPdf) DOM.lightboxPdf.innerHTML = '';
-  if (DOM.lightboxPdf) DOM.lightboxPdf.classList.add('hidden');
+  if (DOM.lightboxPdf) {
+    DOM.lightboxPdf.innerHTML = '';
+    DOM.lightboxPdf.classList.add('hidden');
+  }
   if (DOM.lightboxPdfStatus) {
     DOM.lightboxPdfStatus.classList.add('hidden');
     DOM.lightboxPdfStatus.textContent = '';
@@ -159,6 +173,7 @@ function openAttachmentPreview(file, opener, imageSrc) {
   lightboxOpener = opener;
 
   if (isPdfFile(file)) {
+    lightboxImageUrl = '';
     closeActivePdfViewer();
     DOM.lightboxImg.classList.add('hidden');
     DOM.lightboxPdf.classList.remove('hidden');
@@ -179,7 +194,8 @@ function openAttachmentPreview(file, opener, imageSrc) {
         DOM.lightboxPdfStatus.classList.remove('hidden');
       });
   } else {
-    resetLightboxPdf();
+    clearLightboxPdf();
+    lightboxImageUrl = imageSrc || '';
     DOM.lightboxImg.classList.remove('hidden');
     DOM.lightboxImg.src = imageSrc;
     DOM.lightbox.classList.remove('hidden');
@@ -293,6 +309,12 @@ export function updateFileCount() {
   }
 }
 
+// Limpa os avisos transitórios da última seleção (ao trocar/resetar registro).
+export function clearSelectionNotices() {
+  selectionNotices = [];
+  updateFileCount();
+}
+
 export function resetAttachmentUi() {
   closeAnexosInfoPopover();
   selectionNotices = [];
@@ -395,19 +417,17 @@ export function initAnexosInfoPopover() {
 }
 
 export function closeLightbox() {
-  closeActivePdfViewer();
-  if (DOM.lightboxPdf) DOM.lightboxPdf.innerHTML = '';
-  if (DOM.lightboxPdf) DOM.lightboxPdf.classList.add('hidden');
-  if (DOM.lightboxPdfStatus) {
-    DOM.lightboxPdfStatus.classList.add('hidden');
-    DOM.lightboxPdfStatus.textContent = '';
-  }
+  clearLightboxPdf();
+  lightboxImageUrl = '';
   if (DOM.lightboxImg) DOM.lightboxImg.classList.remove('hidden');
   DOM.lightbox.classList.add('hidden');
   const opener = lightboxOpener;
   lightboxOpener = null;
   if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
 }
+
+// A sessão pode expirar com o lightbox aberto: closeAllOverlays() o encerra.
+registerOverlayCloser('lightbox', closeLightbox);
 
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;

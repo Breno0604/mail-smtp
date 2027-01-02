@@ -2,6 +2,8 @@
 // Seletor de horário em modal com duas rodas independentes (hora e minuto).
 // Substitui o seletor nativo: o campo só recebe o valor depois de "Salvar".
 
+import { registerOverlayCloser } from './ui.js';
+
 const ITEM_HEIGHT = 44;
 const MINUTE_STEP = 5;
 const MINUTES_IN_HOUR = 60;
@@ -142,6 +144,14 @@ function createWheel({ unit, label }) {
 
 let ui = null;
 let active = null;
+let unregisterCloser = null;
+
+function unregisterOverlay() {
+  if (!unregisterCloser) return;
+  const unregister = unregisterCloser;
+  unregisterCloser = null;
+  unregister();
+}
 
 function createUI() {
   const overlay = document.createElement('div');
@@ -191,10 +201,7 @@ function createUI() {
 function ensureUI() {
   // O modal some se o body for recriado (testes); recria quando desconectado.
   if (!ui || !ui.overlay.isConnected) {
-    if (active) {
-      document.removeEventListener('keydown', onKeyDown);
-      active = null;
-    }
+    close(null);
     ui = createUI();
   }
   return ui;
@@ -236,10 +243,13 @@ function onKeyDown(event) {
   }
 }
 
+// Idempotente: fechamento normal, Escape e closeAllOverlays() (sessão expirada)
+// passam por aqui; o segundo acionamento não faz nada.
 function close(result) {
   if (!active) return;
   const { ui: current, resolve, opener } = active;
   active = null;
+  unregisterOverlay();
 
   document.removeEventListener('keydown', onKeyDown);
   current.overlay.classList.add('hidden');
@@ -271,6 +281,7 @@ export function openTimePicker({ title = 'Horário', value = '', now = new Date(
 
   return new Promise(resolve => {
     active = { ui: current, resolve, opener };
+    unregisterCloser = registerOverlayCloser('time-picker', () => close(null));
     document.addEventListener('keydown', onKeyDown);
 
     current.saveBtn.onclick = () =>

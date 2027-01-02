@@ -6,6 +6,8 @@ import {
   showConfirm,
   showAnexosModal,
   showSendModal,
+  closeAllOverlays,
+  registerOverlayCloser,
 } from '../scripts/ui.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
@@ -289,6 +291,61 @@ describe('ui', () => {
       expect(only.defaultPrevented).toBe(true);
       expect(document.activeElement).toBe(DOM.sendModalClose);
       DOM.sendModalClose.click();
+    });
+  });
+
+  describe('closeAllOverlays', () => {
+    it('fecha o confirm pendente resolvendo false e limpa os handlers', async () => {
+      const promise = showConfirm('Excluir?');
+      expect(DOM.confirmModal.classList.contains('hidden')).toBe(false);
+
+      closeAllOverlays();
+
+      await expect(promise).resolves.toBe(false);
+      expect(DOM.confirmModal.classList.contains('hidden')).toBe(true);
+      expect(DOM.confirmModalOk.onclick).toBeNull();
+      expect(DOM.confirmModalCancel.onclick).toBeNull();
+    });
+
+    it('esconde send, anexos, update, dup e lightbox', () => {
+      showSendModal('Erro ao enviar');
+      DOM.anexosModal.classList.remove('hidden');
+      DOM.updateModal.classList.remove('hidden');
+      DOM.dupModal.classList.remove('hidden');
+      DOM.lightbox.classList.remove('hidden');
+
+      closeAllOverlays();
+
+      [DOM.sendModal, DOM.anexosModal, DOM.updateModal, DOM.dupModal, DOM.lightbox].forEach(
+        overlay => {
+          expect(overlay.classList.contains('hidden')).toBe(true);
+        }
+      );
+      expect(DOM.sendModalClose.onclick).toBeNull();
+      expect(DOM.sendModalNew.onclick).toBeNull();
+    });
+
+    it('aciona fechadores registrados em toda chamada até serem cancelados', () => {
+      const closer = vi.fn();
+      const unregister = registerOverlayCloser('overlay-de-teste', closer);
+
+      closeAllOverlays();
+      closeAllOverlays();
+      expect(closer).toHaveBeenCalledTimes(2);
+
+      unregister();
+      closeAllOverlays();
+      expect(closer).toHaveBeenCalledTimes(2);
+    });
+
+    it('permite abrir um novo modal depois de fechar tudo', async () => {
+      void showConfirm('Primeiro');
+      closeAllOverlays();
+
+      const second = showConfirm('Segundo');
+      DOM.confirmModalOk.click();
+
+      await expect(second).resolves.toBe(true);
     });
   });
 

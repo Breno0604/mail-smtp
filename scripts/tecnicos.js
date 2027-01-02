@@ -112,27 +112,11 @@ function updateSelectOptions(select, nomes) {
   updateFilledClass(select);
 }
 
-function updateDatalistOptions(datalist, nomes) {
-  datalist.replaceChildren(
-    ...nomes.map(nome => {
-      const option = document.createElement('option');
-      option.value = nome;
-      return option;
-    })
-  );
-}
-
 export function applyTecnicosToDom(nomes = getTecnicos()) {
   if (typeof document === 'undefined') return;
   ['lider', 'parceiro'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (el.tagName === 'SELECT') updateSelectOptions(el, nomes);
-    else if (el.tagName === 'DATALIST') updateDatalistOptions(el, nomes);
-    else if (el.tagName === 'INPUT' && el.list) {
-      const datalist = document.getElementById(el.list);
-      if (datalist) updateDatalistOptions(datalist, nomes);
-    }
+    const select = document.getElementById(id);
+    if (select?.tagName === 'SELECT') updateSelectOptions(select, nomes);
   });
 }
 

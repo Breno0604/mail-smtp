@@ -3,6 +3,7 @@ import { optimizePdf } from './pdf-compress.js';
 import { isPdfFile, attachmentContentType } from './attachment-types.js';
 import { toBase64 } from './utils.js';
 import { MAX_TOTAL_SIZE_MB, MAX_TOTAL_SIZE_BYTES } from './limits.js';
+import { getSourceSignature, registerSourceSignature } from './attachment-identity.js';
 
 export async function prepareSendAttachments(files, options = {}) {
   const maxTotalBytes = options.maxTotalBytes ?? MAX_TOTAL_SIZE_BYTES;
@@ -51,6 +52,9 @@ export async function prepareSendAttachments(files, options = {}) {
     const targetBytes = Math.max(1, currentBytes - excess - 2);
     const optimized = await optimizePdf(file, { maxBytes: targetBytes });
     if (optimized === file) continue;
+
+    // Mantém a identidade do PDF original para a detecção de duplicados após o envio.
+    registerSourceSignature(optimized, getSourceSignature(file));
 
     const content = await toBase64(optimized);
     current[index] = {

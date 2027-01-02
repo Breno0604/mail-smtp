@@ -23,6 +23,17 @@ const UNCERTAIN_SEND_MESSAGE =
 const RECORD_CHANGED_MESSAGE =
   'O registro aberto foi trocado durante o envio \u2014 nenhum email foi enviado. Abra o registro novamente e clique Enviar.';
 
+const SAVE_FAILED_MESSAGE =
+  'Não foi possível salvar o registro antes do envio. Nenhum email foi enviado. Tente novamente.';
+
+// Rede que aceita a conexão e não responde: sem prazo o botão ficaria em
+// "Enviando..." indefinidamente.
+export const SEND_TIMEOUT_MS = 20000;
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 function clearAttemptBestEffort(uuid) {
   if (!uuid) return;
   enqueuePersistence(() => clearSendAttempt(uuid)).catch(() => {});
@@ -30,6 +41,17 @@ function clearAttemptBestEffort(uuid) {
 
 function redactAttachmentNames(message) {
   return String(message || '').replace(/"[^"]*"/g, '"anexo"');
+}
+
+// Resposta que não dá para interpretar: o email pode ter saído, então avisa
+// que o envio é incerto e mantém a tentativa pendente.
+function reportUnreadableResponse(res) {
+  logClientEvent('SEND_TIMEOUT', {
+    requestId: res.headers?.get?.('x-nf-request-id') || undefined,
+    action: 'aguardando a resposta do envio',
+    message: 'O servidor não retornou uma resposta válida.',
+  });
+  showSendModal(UNCERTAIN_SEND_MESSAGE);
 }
 
 function setSendButtonLabel(btn, text) {
@@ -59,7 +81,14 @@ export async function sendEmail() {
       if (!confirmed) return false;
     }
 
-    await saveState();
+    // validateAll aprovou UC/OS: libera o gate de gravação e garante o registro
+    // persistido antes de qualquer envio (mesmo sem eventos input/change no DOM).
+    if (!state.iniciaisValido) state.iniciaisValido = true;
+    const saved = await saveState();
+    if (!saved || !state.currentUUID) {
+      showSendModal(SAVE_FAILED_MESSAGE);
+      return false;
+    }
 
     // Última barreira: revalida as coordenadas imediatamente antes de enviar,
     // para que nenhum evento ou caminho alternativo burle a regra depois do
@@ -71,11 +100,11 @@ export async function sendEmail() {
     const tipoLabel = DOM.tipoOrdem?.options[DOM.tipoOrdem.selectedIndex]?.text || '\u2014';
     const subject = `RETORNO DE ORDEM UC ${uc} OS ${os} - ${tipoLabel}`;
 
-    const collectedData = collectAllData();
-    // Registro efetivamente enviado: capturado junto com os dados, antes dos
-    // awaits seguintes (preparo dos anexos, persistência), para que tentativa,
-    // status e snapshot nunca sejam gravados no registro que o usuário abrir depois.
+    // Registro efetivamente enviado: capturado depois do save, antes dos awaits
+    // seguintes (preparo dos anexos), para que tentativa, status e snapshot
+    // nunca sejam gravados no registro que o usuário abrir depois.
     const sentUuid = state.currentUUID;
+    const collectedData = collectAllData();
     const text = composeEmail(collectedData);
     const recordContext = {
       uc: collectedData.iniciais?.uc || '',
@@ -163,10 +192,17 @@ export async function sendEmail() {
     }
 
     let res;
+    let sendTimeoutId = null;
+    // shortcut: o prazo cobre só a resposta inicial do fetch; um corpo que
+    // pare depois dos headers não tem prazo — proteger se houver relato.
     try {
+      const Controller = globalThis.AbortController;
+      const controller = typeof Controller === 'function' ? new Controller() : null;
+      if (controller) sendTimeoutId = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
       res = await fetch('/api/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        ...(controller ? { signal: controller.signal } : {}),
         body: JSON.stringify({
           subject,
           text,
@@ -177,7 +213,16 @@ export async function sendEmail() {
       });
     } catch (fetchErr) {
       console.error('[send] Fetch error:', fetchErr.message);
-      if (!navigator.onLine) {
+      if (fetchErr?.name === 'AbortError') {
+        // Prazo estourado com o request possivelmente já no servidor: mesmo
+        // offline não dá para afirmar que o email não saiu.
+        logClientEvent('SEND_TIMEOUT', {
+          action: 'aguardando a resposta do envio',
+          message: `O servidor não respondeu em ${SEND_TIMEOUT_MS / 1000} s.`,
+          errCode: fetchErr?.name,
+        });
+        showSendModal(UNCERTAIN_SEND_MESSAGE);
+      } else if (!navigator.onLine) {
         // Offline: o request nunca saiu — definitivamente não enviado.
         clearAttemptBestEffort(sentUuid);
         showSendModal('Sem internet \u2014 dados salvos. Conecte-se e clique Enviar novamente.');
@@ -190,33 +235,40 @@ export async function sendEmail() {
         showSendModal(UNCERTAIN_SEND_MESSAGE);
       }
       return false;
+    } finally {
+      if (sendTimeoutId) clearTimeout(sendTimeoutId);
+    }
+
+    // Sessão inválida: o servidor recusou antes de tentar enviar, mesmo que o
+    // corpo venha vazio ou inválido. Mantém o formulário preenchido e volta
+    // para a tela de entrada.
+    if (res.status === 401) {
+      clearAttemptBestEffort(sentUuid);
+      expireSession();
+      return false;
     }
 
     const ct = res.headers?.get?.('content-type') || '';
     if (!ct.includes('application/json')) {
       const snippet = (await res.text().catch(() => '')).slice(0, 200);
       console.error('[send] Non-JSON response:', snippet);
-      logClientEvent('SEND_TIMEOUT', {
-        requestId: res.headers?.get?.('x-nf-request-id') || undefined,
-        action: 'aguardando a resposta do envio',
-        message: 'O servidor não retornou uma resposta válida.',
-      });
-      showSendModal(UNCERTAIN_SEND_MESSAGE);
+      reportUnreadableResponse(res);
       return false;
     }
 
-    const data = await res.json();
-
-    if (res.status === 401) {
-      // Sessão inválida: o servidor recusou antes de tentar enviar. Mantém o
-      // formulário preenchido e volta para a tela de entrada.
-      clearAttemptBestEffort(sentUuid);
-      expireSession();
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (err) {
+      console.error('[send] Invalid JSON response:', err?.message);
+    }
+    if (!isPlainObject(data)) {
+      console.error('[send] Unreadable JSON body');
+      reportUnreadableResponse(res);
       return false;
     }
 
     if (res.ok && data.success) {
-      showSendModal('Email enviado com sucesso!', { offerNew: true });
       if (sentUuid) {
         const isSameRecord = state.currentUUID === sentUuid;
         if (isSameRecord) {
@@ -236,15 +288,27 @@ export async function sendEmail() {
           }
         }
         const stillSameRecord = state.currentUUID === sentUuid;
+        const currentSections = {
+          iniciais: state.iniciais,
+          retorno: state.retorno,
+          equipamentos: state.equipamentos,
+        };
+        const sentSections = {
+          iniciais: sentSnapshot.iniciais,
+          retorno: sentSnapshot.retorno,
+          equipamentos: sentSnapshot.equipamentos,
+        };
+        // Fingerprint desconhecido (compressAttachments falhou): compara só as
+        // seções, como determineRecordStatus (persistence.js), para não marcar
+        // 'changed' falso por causa dos anexos.
+        const currentComparable =
+          currentFingerprint === null
+            ? comparableJson(currentSections)
+            : comparableJson({ ...currentSections, attachments: currentFingerprint });
+        const sentComparable =
+          currentFingerprint === null ? comparableJson(sentSections) : comparableJson(sentSnapshot);
         const finalStatus =
-          stillSameRecord &&
-          currentFingerprint !== null &&
-          comparableJson({
-            iniciais: state.iniciais,
-            retorno: state.retorno,
-            equipamentos: state.equipamentos,
-            attachments: currentFingerprint,
-          }) === comparableJson(sentSnapshot)
+          stillSameRecord && currentComparable === sentComparable
             ? 'sent'
             : stillSameRecord
               ? 'changed'
@@ -273,6 +337,9 @@ export async function sendEmail() {
           });
         }
       }
+      // O email já saiu: o modal de sucesso vem depois de tentar persistir o
+      // status (falha de gravação é só logada em SENT_STATUS_FAILED).
+      showSendModal('Email enviado com sucesso!', { offerNew: true });
       return true;
     }
 

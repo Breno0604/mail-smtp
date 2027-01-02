@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createRequire } from 'node:module';
+import { hashTecnicos as hashTecnicosCliente } from '../scripts/tecnicos.js';
 
 const require = createRequire(import.meta.url);
 const {
@@ -55,6 +56,19 @@ describe('netlify/functions/tecnicos.cjs', () => {
   it('normaliza entradas separadas por vírgula', () => {
     expect(parseTecnicos('A, B ,, a, C')).toEqual(['A', 'B', 'C']);
     expect(parseTecnicos(undefined)).toEqual([]);
+  });
+
+  it('tolera aspas em volta do valor ou de cada entrada', () => {
+    expect(parseTecnicos('"Ana, BRUNO"')).toEqual(['Ana', 'BRUNO']);
+    expect(parseTecnicos('"Ana", "BRUNO"')).toEqual(['Ana', 'BRUNO']);
+    expect(parseTecnicos("'Ana, BRUNO'")).toEqual(['Ana', 'BRUNO']);
+  });
+
+  it('calcula o mesmo hash que o cliente para a mesma lista', () => {
+    const listas = [[], ['Ana'], ['Ana', 'BRUNO', 'Carla Dias'], ['NOME DO TECNICO', 'OUTRO NOME']];
+    listas.forEach(nomes => {
+      expect(hashTecnicos(nomes)).toBe(hashTecnicosCliente(nomes));
+    });
   });
 
   it('inclui os nomes cadastrados no login sem duplicar e sem expor matrículas', async () => {

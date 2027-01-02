@@ -71,9 +71,9 @@ describe('fields', () => {
       expect(tipoOrdem.opcoes).not.toContain('LIGAÇÃO NOVA SIMULTÂNEA');
     });
 
-    it('should have notificado with options ["SIM", "NÃO"]', () => {
+    it('should have notificado with options ["SIM", "NAO"]', () => {
       const notificado = iniciaisFields.find(f => f.nome === 'notificado');
-      expect(notificado.opcoes).toEqual(['SIM', 'NÃO']);
+      expect(notificado.opcoes).toEqual(['SIM', 'NAO']);
     });
 
     it('should have all required fields marked as obrigatorio', () => {

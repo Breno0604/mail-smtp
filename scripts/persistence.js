@@ -37,6 +37,9 @@ export function comparableJson(value) {
 let saveTimer = null;
 // Fila de saves: evita que dois saveState concorrentes se sobrescrevam fora de ordem.
 let saveChain = Promise.resolve();
+// Promessa booleana do último saveState (em voo ou concluído): o flush sem
+// timer precisa propagar o resultado real, inclusive falhas de saves diretos.
+let lastSavePromise = Promise.resolve(true);
 
 function persistPendingDraft() {
   if (!state.currentUUID || !state.iniciaisValido) return;
@@ -53,6 +56,10 @@ function persistPendingDraft() {
  * Persiste o estado atual no IndexedDB.
  * Saves são serializados: o próximo só começa quando o anterior termina,
  * garantindo que o snapshot mais recente seja o último a ser gravado.
+ * @returns {Promise<boolean>} `true` quando o estado foi salvo por completo
+ *   ou não havia nada a salvar; `false` em falha (leitura, gravação, conflito
+ *   persistente, registro excluído em outra aba, anexos não persistidos ou
+ *   troca de registro no meio do save).
  */
 export function saveState() {
   // Sync state from DOM as safety net (event listeners normally keep state in sync).
@@ -66,14 +73,20 @@ export function saveState() {
     persistPendingDraft();
   }
 
-  saveChain = saveChain.then(saveStateNow, saveStateNow);
-  return saveChain;
+  const run = () => saveStateNow().catch(() => false);
+  const result = saveChain.then(run, run);
+  saveChain = result;
+  lastSavePromise = result;
+  return result;
 }
 
 // Serializa escritas de envio (db.js) na mesma fila dos saves: sem isso, um save pode gravar por cima de mark/update e apagar lastAttemptAt/status/sentData.
+// A fila interna não guarda rejeição: um erro de uma tarefa não bloqueia as seguintes,
+// mas continua chegando ao chamador que aguarda o retorno.
 export function enqueuePersistence(task) {
-  saveChain = saveChain.then(task, task);
-  return saveChain;
+  const result = saveChain.then(task, task);
+  saveChain = result.catch(() => {});
+  return result;
 }
 
 function determineRecordStatus(existing, attachmentsFingerprint) {
@@ -90,6 +103,17 @@ function determineRecordStatus(existing, attachmentsFingerprint) {
     // usuário editou durante um envio lento (o registro em disco já
     // teria os dados novos, mascarando a edição).
     if (Object.prototype.hasOwnProperty.call(existing.sentData.snapshot, 'attachments')) {
+      // Fingerprint atual desconhecido (falha de serialização): compara só
+      // os dados do formulário, ignorando anexos para não marcar 'changed' falso.
+      if (attachmentsFingerprint == null) {
+        const snapshot = existing.sentData.snapshot;
+        const snapshotWithoutAttachments = comparableJson({
+          iniciais: snapshot.iniciais,
+          retorno: snapshot.retorno,
+          equipamentos: snapshot.equipamentos,
+        });
+        return snapshotWithoutAttachments !== curr ? 'changed' : 'sent';
+      }
       const currWithAttachments = comparableJson({
         iniciais: state.iniciais,
         retorno: state.retorno,
@@ -113,7 +137,7 @@ function determineRecordStatus(existing, attachmentsFingerprint) {
 
 async function saveStateNow() {
   // Do not save until UC and OS fields are filled
-  if (!state.iniciaisValido) return;
+  if (!state.iniciaisValido) return true;
 
   // Check if there's any data to save
   const hasData =
@@ -123,7 +147,7 @@ async function saveStateNow() {
     state.attachments.length > 0 ||
     state.currentUUID;
 
-  if (!hasData) return;
+  if (!hasData) return true;
 
   const hadUuidBeforeSave = Boolean(state.currentUUID);
 
@@ -134,7 +158,7 @@ async function saveStateNow() {
   // Captura o alvo no início: se o registro for resetado/trocado no meio do
   // save, abortamos em vez de gravar no registro errado (ou com uuid vazio).
   const uuid = state.currentUUID;
-  if (!uuid) return;
+  if (!uuid) return false;
   const saveStartedAt = Date.now();
   const isStillCurrent = () => state.currentUUID === uuid;
   // Já havia registro persistido aberto nesta aba? Se sim e a leitura voltar
@@ -170,7 +194,7 @@ async function saveStateNow() {
       false
     );
   }
-  if (!isStillCurrent()) return;
+  if (!isStillCurrent()) return false;
   const attachmentsFingerprint = serializationFailed
     ? null
     : cachedFingerprintAttachments(serializedAttachments);
@@ -178,7 +202,7 @@ async function saveStateNow() {
   let hadConflict = false;
 
   for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt++) {
-    if (!isStillCurrent()) return;
+    if (!isStillCurrent()) return false;
 
     // 1. Fetch existing record
     let existing = null;
@@ -194,18 +218,18 @@ async function saveStateNow() {
         errCode: err?.name,
       });
     }
-    if (!isStillCurrent()) return;
+    if (!isStillCurrent()) return false;
 
     // Falha de leitura não pode degradar metadados (sentData/status/legado):
     // nada grava; o rascunho pendente fica para a próxima tentativa.
     if (readFailed) {
       showToast('Não foi possível salvar o registro. Tente novamente.', false);
-      return;
+      return false;
     }
 
     if (existing === null && hadPersistedRecord) {
       handleDeletedElsewhere();
-      return;
+      return false;
     }
 
     const createdAt = resolveCreatedAt(existing);
@@ -235,7 +259,7 @@ async function saveStateNow() {
 
     const recordStatus = determineRecordStatus(
       existing,
-      serializationFailed ? (existing?.attachmentsFingerprint ?? '') : attachmentsFingerprint
+      serializationFailed ? null : attachmentsFingerprint
     );
     state.status = recordStatus;
 
@@ -276,7 +300,7 @@ async function saveStateNow() {
         }
       );
     } catch (err) {
-      if (!isStillCurrent()) return;
+      if (!isStillCurrent()) return false;
       if (!isQuotaError(err)) {
         console.error('saveRecordAtomic error:', err);
         logClientEvent('IDB_FAILED', {
@@ -285,7 +309,7 @@ async function saveStateNow() {
           errCode: err?.name,
         });
         showToast('Não foi possível salvar. Verifique o espaço livre do navegador.', false);
-        return;
+        return false;
       }
       logClientEvent('IDB_QUOTA', {
         action: 'salvando o registro',
@@ -313,21 +337,21 @@ async function saveStateNow() {
           errCode: retryErr?.name,
         });
         showToast('Não foi possível salvar. Verifique o espaço livre do navegador.', false);
-        return;
+        return false;
       }
     }
-    if (!isStillCurrent()) return;
+    if (!isStillCurrent()) return false;
 
     // Mocks legados resolvem `undefined`: tratado como sucesso sem conflito.
     if (outcome?.conflict) {
       if (!outcome.current) {
         handleDeletedElsewhere();
-        return;
+        return false;
       }
       hadConflict = true;
       if (attempt === MAX_SAVE_ATTEMPTS - 1) {
         showToast('Não foi possível salvar: o registro está sendo alterado em outra aba.', false);
-        return;
+        return false;
       }
       continue;
     }
@@ -344,8 +368,10 @@ async function saveStateNow() {
     if (changedElsewhere) {
       showToast('Este registro foi alterado em outra aba. Suas alterações prevaleceram.', false);
     }
-    return;
+    // Dados gravados, mas anexos não persistidos (falha de serialização/quota) = falha parcial.
+    return !serializationFailed && !savedWithoutAttachments;
   }
+  return false;
 }
 
 function isQuotaError(err) {
@@ -382,9 +408,11 @@ export function debouncedSave() {
 /**
  * Cancela o debounce e grava imediatamente o que estiver pendente.
  * Usado em pagehide/visibilitychange para não perder a última edição.
+ * @returns {Promise<boolean>} resultado do save pendente; sem debounce
+ *   agendado, devolve o resultado do último save (em voo ou concluído).
  */
 export function flushPendingSave() {
-  if (!saveTimer) return saveChain;
+  if (!saveTimer) return lastSavePromise;
   clearTimeout(saveTimer);
   saveTimer = null;
   return saveState();

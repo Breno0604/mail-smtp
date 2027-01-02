@@ -26,6 +26,11 @@ vi.mock('../scripts/utils.js', async importOriginal => {
 });
 
 import { prepareSendAttachments } from '../scripts/send-attachments.js';
+import {
+  getFileSignature,
+  getSourceSignature,
+  isSameSourceSignature,
+} from '../scripts/attachment-identity.js';
 
 const makeFile = (name, size, type) => new File([new Uint8Array(size)], name, { type });
 
@@ -171,5 +176,21 @@ describe('prepareSendAttachments', () => {
     await expect(prepareSendAttachments([image, pdf], { maxTotalBytes: 700 })).rejects.toThrow(
       'Não foi possível processar o PDF "doc.pdf".'
     );
+  });
+
+  it('registra no PDF otimizado a assinatura do arquivo original (duplicata detectada)', async () => {
+    const pdf = makeFile('doc.pdf', 600, 'application/pdf');
+    const optimizedPdf = makeFile('doc.pdf', 390, 'application/pdf');
+    optimizePdfMock.mockResolvedValueOnce(optimizedPdf);
+
+    const result = await prepareSendAttachments([pdf], { maxTotalBytes: 400 });
+
+    expect(result.replacements).toEqual([{ original: pdf, optimized: optimizedPdf }]);
+    expect(getSourceSignature(optimizedPdf)).toEqual(getFileSignature(pdf));
+    expect(isSameSourceSignature(pdf, getSourceSignature(optimizedPdf))).toBe(true);
+    // Re-selecionar o mesmo arquivo original é reconhecido como duplicado.
+    const reselected = makeFile('doc.pdf', 600, 'application/pdf');
+    Object.defineProperty(reselected, 'lastModified', { value: pdf.lastModified });
+    expect(isSameSourceSignature(reselected, getSourceSignature(optimizedPdf))).toBe(true);
   });
 });

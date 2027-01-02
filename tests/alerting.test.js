@@ -18,8 +18,10 @@ const {
   ALLOWED_CODES,
 } = require('../netlify/functions/alerting.cjs');
 
+let logSpy;
+
 beforeEach(() => {
-  vi.spyOn(console, 'log').mockImplementation(() => {});
+  logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
   // No Windows email_admin/EMAIL_ADMIN são o mesmo slot: deletar o fallback antes de definir.
   delete process.env.EMAIL_ADMIN;
   process.env.SMTP_FROM = 'from@example.com';
@@ -270,6 +272,8 @@ describe('buildAlert', () => {
       expect(info.hint).toBeTruthy();
       expect(info.summary).not.toBe('Ocorreu uma falha durante o uso do aplicativo.');
     }
+    expect(describeAlert('CONFIG').hint).toContain('MATRICULA_ADMIN e email_admin');
+    expect(describeAlert('PAYLOAD_REJECTED').hint).toContain('4 MB no total');
   });
 });
 
@@ -410,6 +414,33 @@ describe('createTransport', () => {
     expect(transport.options.socketTimeout).toBe(8000);
   });
 
+  it('bloqueia leitura de arquivo e acesso a URL no transporte', () => {
+    process.env.SMTP_HOST = 'smtp.example.com';
+    process.env.SMTP_PORT = '465';
+    const transport = createTransport();
+    expect(transport.options.disableFileAccess).toBe(true);
+    expect(transport.options.disableUrlAccess).toBe(true);
+  });
+
+  it('recusa anexo com path ou href mesmo que o chamador tente enviar', async () => {
+    process.env.SMTP_HOST = 'smtp.example.com';
+    process.env.SMTP_PORT = '465';
+    const transport = createTransport({ streamTransport: true, buffer: true });
+    const send = attachment =>
+      transport.sendMail({
+        from: 'from@example.com',
+        to: 'to@example.com',
+        text: 'x',
+        attachments: [attachment],
+      });
+    await expect(send({ filename: 'a', path: 'package.json' })).rejects.toMatchObject({
+      code: 'EFILEACCESS',
+    });
+    await expect(send({ filename: 'a', href: 'https://example.com/a' })).rejects.toMatchObject({
+      code: 'EURLACCESS',
+    });
+  });
+
   it('aceita opções extras como pool de conexões', () => {
     process.env.SMTP_HOST = 'smtp.example.com';
     process.env.SMTP_PORT = '465';
@@ -422,12 +453,21 @@ describe('createTransport', () => {
 });
 
 describe('notifyServerError', () => {
-  it('returns false without URL', async () => {
+  it('returns false without URL and logs the missing config', async () => {
     const fetchFn = vi.fn().mockResolvedValue({});
     await expect(
       notifyServerError({ code: 'CONFIG', requestId: 'r1' }, { fetch: fetchFn })
     ).resolves.toBe(false);
     expect(fetchFn).not.toHaveBeenCalled();
+    const logged = logSpy.mock.calls
+      .map(call => JSON.parse(call[0]))
+      .find(entry => entry.code === 'ALERT_DISPATCH_FAILED');
+    expect(logged).toMatchObject({
+      level: 'warn',
+      code: 'ALERT_DISPATCH_FAILED',
+      reason: 'missing_config',
+      field: 'URL',
+    });
   });
 
   it('posts to alert-background with x-alert-key header', async () => {

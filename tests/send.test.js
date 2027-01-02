@@ -39,7 +39,7 @@ const {
     Math.ceil(attachments.reduce((n, a) => n + (a.content?.length || 0), 0) * (3 / 4))
   ),
   prepareSendAttachmentsMock: vi.fn(() => Promise.resolve({ payload: [], replacements: [] })),
-  saveStateMock: vi.fn(() => Promise.resolve()),
+  saveStateMock: vi.fn(() => Promise.resolve(true)),
   enqueuePersistenceMock: vi.fn(task => Promise.resolve().then(task)),
   updateStatusMock: vi.fn(() => Promise.resolve()),
   markAttemptMock: vi.fn(() => Promise.resolve()),
@@ -107,10 +107,13 @@ vi.mock('../scripts/email.js', () => ({
 
 vi.mock('../scripts/telemetry.js', () => ({ logClientEvent: telemetryMock }));
 
-import { sendEmail } from '../scripts/send.js';
+import { sendEmail, SEND_TIMEOUT_MS } from '../scripts/send.js';
 
 const RECORD_CHANGED_MESSAGE =
   'O registro aberto foi trocado durante o envio — nenhum email foi enviado. Abra o registro novamente e clique Enviar.';
+
+const UNCERTAIN_SEND_MESSAGE =
+  'Não foi possível confirmar o envio — o email pode ter sido enviado. Verifique a caixa de entrada antes de reenviar.';
 
 describe('sendEmail', () => {
   beforeEach(() => {
@@ -150,7 +153,7 @@ describe('sendEmail', () => {
       payload: await compressMock(files),
       replacements: [],
     }));
-    saveStateMock.mockImplementation(() => Promise.resolve());
+    saveStateMock.mockImplementation(() => Promise.resolve(true));
     enqueuePersistenceMock.mockImplementation(task => Promise.resolve().then(task));
     markAttemptMock.mockImplementation(() => Promise.resolve());
     clearAttemptMock.mockImplementation(() => Promise.resolve());
@@ -168,6 +171,7 @@ describe('sendEmail', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -625,6 +629,10 @@ describe('sendEmail', () => {
       message: 'IDB quota',
       errCode: 'Error',
     });
+    // O email já saiu: o modal de sucesso aparece mesmo sem gravar o status.
+    expect(showSendModalMock).toHaveBeenCalledWith('Email enviado com sucesso!', {
+      offerNew: true,
+    });
   });
 
   it('should continue sending and log when marking the send attempt fails', async () => {
@@ -691,6 +699,50 @@ describe('sendEmail', () => {
     const result = await sendEmail();
     expect(result).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('aborta com modal sem fetch quando o save antes do envio falha', async () => {
+    saveStateMock.mockResolvedValueOnce(false);
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(showSendModalMock).toHaveBeenCalledWith(
+      expect.stringContaining('Não foi possível salvar o registro antes do envio')
+    );
+    expect(markAttemptMock).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(showSendModalMock).not.toHaveBeenCalledWith('Email enviado com sucesso!', {
+      offerNew: true,
+    });
+  });
+
+  it('aborta com modal sem fetch quando o save não deixa UUID de registro', async () => {
+    state.currentUUID = '';
+    saveStateMock.mockResolvedValueOnce(true);
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(showSendModalMock).toHaveBeenCalledWith(
+      expect.stringContaining('Não foi possível salvar o registro antes do envio')
+    );
+    expect(markAttemptMock).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('libera o gate de gravação quando UC/OS foram validados sem evento de input', async () => {
+    state.iniciaisValido = false;
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    await sendEmail();
+
+    expect(state.iniciaisValido).toBe(true);
+    expect(saveStateMock).toHaveBeenCalled();
   });
 
   // ── CENÁRIO 2B: Confirmação para registro alterado ──────────────────
@@ -997,6 +1049,51 @@ describe('sendEmail', () => {
     );
   });
 
+  it('mantém status sent quando o recálculo do fingerprint falha após o envio e as seções não mudaram', async () => {
+    const payload = [{ filename: 'a.jpg', content: 'YWJj', encoding: 'base64' }];
+    state.attachments = [new File(['abc'], 'a.jpg', { type: 'image/jpeg' })];
+    prepareSendAttachmentsMock.mockResolvedValueOnce({ payload, replacements: [] });
+    compressMock.mockRejectedValueOnce(new Error('falha ao comprimir'));
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(true);
+    expect(compressMock).toHaveBeenCalledTimes(1);
+    expect(updateStatusMock).toHaveBeenCalledWith(
+      'test-uuid-123',
+      expect.objectContaining({
+        snapshot: expect.objectContaining({ attachments: fingerprintAttachments(payload) }),
+      }),
+      'sent'
+    );
+  });
+
+  it('marca status changed quando o recálculo do fingerprint falha após o envio e as seções mudaram', async () => {
+    const payload = [{ filename: 'a.jpg', content: 'YWJj', encoding: 'base64' }];
+    state.attachments = [new File(['abc'], 'a.jpg', { type: 'image/jpeg' })];
+    prepareSendAttachmentsMock.mockResolvedValueOnce({ payload, replacements: [] });
+    compressMock.mockRejectedValueOnce(new Error('falha ao comprimir'));
+    fetch.mockImplementation(async () => {
+      state.iniciais.uc = '99999';
+      return {
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve({ success: true }),
+      };
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(true);
+    expect(compressMock).toHaveBeenCalledTimes(1);
+    expect(updateStatusMock).toHaveBeenCalledWith('test-uuid-123', expect.anything(), 'changed');
+  });
+
   it('mostra modal e não envia quando o total comprimido excede 4 MB', async () => {
     const chars = Math.ceil((MAX_TOTAL_SIZE_BYTES * 4) / 3) + 4;
     compressMock.mockResolvedValueOnce([
@@ -1164,5 +1261,202 @@ describe('sendEmail', () => {
     expect(markAttemptMock).toHaveBeenCalledWith('test-uuid-123');
     expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
     expect(clearAttemptMock).not.toHaveBeenCalledWith('outro-uuid');
+  });
+
+  // ── CENÁRIO 8: Resposta JSON ilegível e timeout de rede ────────────────
+
+  it('trata corpo JSON que não faz parse como envio incerto e mantém a tentativa', async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: key => (key === 'x-nf-request-id' ? 'req-json' : 'application/json') },
+      json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).not.toHaveBeenCalled();
+    expect(showSendModalMock).toHaveBeenCalledWith(UNCERTAIN_SEND_MESSAGE);
+    expect(telemetryMock).toHaveBeenCalledWith(
+      'SEND_TIMEOUT',
+      expect.objectContaining({
+        requestId: 'req-json',
+        action: 'aguardando a resposta do envio',
+        message: 'O servidor não retornou uma resposta válida.',
+      })
+    );
+    expect(DOM.btnEnviar.disabled).toBe(false);
+  });
+
+  it('trata JSON null como envio incerto e mantém a tentativa', async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve(null),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).not.toHaveBeenCalled();
+    expect(showSendModalMock).toHaveBeenCalledWith(UNCERTAIN_SEND_MESSAGE);
+    expect(telemetryMock).toHaveBeenCalledWith('SEND_TIMEOUT', expect.objectContaining({}));
+  });
+
+  it('trata JSON em array como envio incerto e mantém a tentativa', async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve([{ success: true }]),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).not.toHaveBeenCalled();
+    expect(showSendModalMock).toHaveBeenCalledWith(UNCERTAIN_SEND_MESSAGE);
+    expect(showSendModalMock).not.toHaveBeenCalledWith('Email enviado com sucesso!', {
+      offerNew: true,
+    });
+  });
+
+  it('em 401 com corpo JSON inválido ainda limpa a tentativa e expira a sessão', async () => {
+    localStorage.setItem('auth_tecnico', 'Ana Souza');
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 401,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.reject(new SyntaxError('bad json')),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(localStorage.getItem('auth_tecnico')).toBeNull();
+    expect(showSendModalMock).not.toHaveBeenCalled();
+  });
+
+  it('em 401 sem JSON ainda limpa a tentativa e expira a sessão', async () => {
+    localStorage.setItem('auth_tecnico', 'Ana Souza');
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 401,
+      headers: { get: () => 'text/html' },
+      text: () => Promise.resolve('<html>Unauthorized</html>'),
+      json: () => Promise.resolve({}),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(localStorage.getItem('auth_tecnico')).toBeNull();
+    expect(showSendModalMock).not.toHaveBeenCalled();
+  });
+
+  it('limpa a tentativa no 500 definitivo sem ambiguous', async () => {
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ error: 'Erro interno ao enviar o email. Tente novamente.' }),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).toHaveBeenCalledWith('test-uuid-123');
+    expect(showSendModalMock).toHaveBeenCalledWith(
+      'Erro interno ao enviar o email. Tente novamente.'
+    );
+    expect(showSendModalMock).not.toHaveBeenCalledWith(UNCERTAIN_SEND_MESSAGE);
+  });
+
+  it('trata o timeout do envio como incerto, mantendo a tentativa e liberando o botão', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    fetch.mockImplementation(
+      (_url, options) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener('abort', () => {
+            const error = new Error('The operation was aborted.');
+            error.name = 'AbortError';
+            reject(error);
+          });
+        })
+    );
+
+    const promise = sendEmail();
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS);
+    const result = await promise;
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).not.toHaveBeenCalled();
+    expect(showSendModalMock).toHaveBeenCalledWith(UNCERTAIN_SEND_MESSAGE);
+    expect(telemetryMock).toHaveBeenCalledWith(
+      'SEND_TIMEOUT',
+      expect.objectContaining({ errCode: 'AbortError' })
+    );
+    expect(DOM.btnEnviar.disabled).toBe(false);
+    expect(DOM.btnEnviar.querySelector('.btn-label').textContent).toBe('Enviar');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('não limpa a tentativa no timeout nem quando o navegador fica offline', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fetch.mockImplementation(
+      (_url, options) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener('abort', () => {
+            const error = new Error('The operation was aborted.');
+            error.name = 'AbortError';
+            reject(error);
+          });
+        })
+    );
+
+    const promise = sendEmail();
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS);
+    const result = await promise;
+
+    expect(result).toBe(false);
+    expect(clearAttemptMock).not.toHaveBeenCalled();
+    expect(showSendModalMock).toHaveBeenCalledWith(UNCERTAIN_SEND_MESSAGE);
+    expect(showSendModalMock).not.toHaveBeenCalledWith(expect.stringContaining('Sem internet'));
+  });
+
+  it('envia sem signal quando o ambiente não tem AbortController', async () => {
+    vi.stubGlobal('AbortController', undefined);
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    const result = await sendEmail();
+
+    expect(result).toBe(true);
+    expect(fetch.mock.calls[0][1]).not.toHaveProperty('signal');
+  });
+
+  // ── CENÁRIO 9: Ordem do modal de sucesso ───────────────────────────────
+
+  it('mostra o modal de sucesso somente depois de persistir o status do envio', async () => {
+    fetch.mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: () => Promise.resolve({ success: true }),
+    });
+
+    await sendEmail();
+
+    expect(showSendModalMock).toHaveBeenCalledWith('Email enviado com sucesso!', {
+      offerNew: true,
+    });
+    expect(updateStatusMock.mock.invocationCallOrder[0]).toBeLessThan(
+      showSendModalMock.mock.invocationCallOrder[0]
+    );
   });
 });

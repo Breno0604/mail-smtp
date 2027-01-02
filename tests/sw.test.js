@@ -3,20 +3,31 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-function loadServiceWorker({ cachedResponse = null, networkResponse } = {}) {
+function loadServiceWorker({
+  cachedResponse = null,
+  networkResponse,
+  addAllError = null,
+  cacheNames = [],
+  missingAssets = [],
+} = {}) {
   const code = fs.readFileSync(path.resolve(__dirname, '../sw.js'), 'utf-8');
+  const cacheName = /const CACHE_NAME = '([^']+)'/.exec(code)[1];
   let fetchHandler = null;
   let installHandler = null;
+  let activateHandler = null;
   const fetchMock = vi.fn(async () => networkResponse);
 
   const cacheMock = {
-    addAll: vi.fn(async () => {}),
+    addAll: vi.fn(async () => {
+      if (addAllError) throw addAllError;
+    }),
     put: vi.fn(async () => {}),
+    match: vi.fn(async asset => (missingAssets.includes(asset) ? null : { ok: true })),
   };
   const cachesMock = {
     open: vi.fn(async () => cacheMock),
     match: vi.fn(async () => cachedResponse),
-    keys: vi.fn(async () => []),
+    keys: vi.fn(async () => cacheNames),
     delete: vi.fn(async () => true),
   };
 
@@ -24,6 +35,7 @@ function loadServiceWorker({ cachedResponse = null, networkResponse } = {}) {
     addEventListener: vi.fn((type, handler) => {
       if (type === 'fetch') fetchHandler = handler;
       if (type === 'install') installHandler = handler;
+      if (type === 'activate') activateHandler = handler;
     }),
     skipWaiting: vi.fn(async () => {}),
     clients: { claim: vi.fn(async () => {}) },
@@ -46,7 +58,22 @@ function loadServiceWorker({ cachedResponse = null, networkResponse } = {}) {
     await promise;
   };
 
-  return { fetchHandler, fetchMock, cachesMock, cacheMock, runInstall };
+  const runActivate = async () => {
+    let promise;
+    activateHandler({ waitUntil: p => (promise = p) });
+    await promise;
+  };
+
+  return {
+    fetchHandler,
+    fetchMock,
+    cachesMock,
+    cacheMock,
+    selfMock,
+    cacheName,
+    runInstall,
+    runActivate,
+  };
 }
 
 describe('service worker — estratégia de cache', () => {
@@ -197,5 +224,65 @@ describe('service worker — estratégia de cache', () => {
       expect(fetchMock).toHaveBeenCalledWith(request);
     }
     await vi.waitFor(() => expect(cacheMock.put).toHaveBeenCalledTimes(3));
+  });
+});
+
+describe('service worker — install/activate só com cache completo', () => {
+  it('rejeita o install quando addAll falha: não ativa e não apaga o cache antigo', async () => {
+    const error = new Error('rede instável');
+    const { runInstall, runActivate, selfMock, cachesMock, fetchMock } = loadServiceWorker({
+      addAllError: error,
+      cacheNames: ['retorno-v1'],
+      missingAssets: ['/scripts/app.js'],
+    });
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(runInstall()).rejects.toThrow('rede instável');
+    expect(selfMock.skipWaiting).not.toHaveBeenCalled();
+
+    const reportCall = fetchMock.mock.calls.find(call => call[0] === '/api/report');
+    expect(reportCall).toBeTruthy();
+    expect(JSON.parse(reportCall[1].body).code).toBe('SW_CACHE_FAILED');
+
+    await runActivate();
+    expect(cachesMock.delete).not.toHaveBeenCalled();
+    expect(selfMock.clients.claim).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalled();
+
+    consoleError.mockRestore();
+  });
+
+  it('preserva os caches antigos no activate quando falta algum asset no cache atual', async () => {
+    const { runInstall, runActivate, selfMock, cachesMock } = loadServiceWorker({
+      cacheNames: ['retorno-v1'],
+      missingAssets: ['/styles/base.css'],
+    });
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await runInstall();
+    expect(selfMock.skipWaiting).toHaveBeenCalled();
+
+    await runActivate();
+    expect(cachesMock.delete).not.toHaveBeenCalled();
+    expect(selfMock.clients.claim).not.toHaveBeenCalled();
+
+    consoleError.mockRestore();
+  });
+
+  it('fluxo de sucesso: ativa o SW, apaga só caches antigos e assume os clientes', async () => {
+    const { runInstall, runActivate, selfMock, cachesMock, cacheName } = loadServiceWorker({
+      cacheNames: ['retorno-v1', 'retorno-v2'],
+    });
+
+    await runInstall();
+    expect(selfMock.skipWaiting).toHaveBeenCalledTimes(1);
+
+    await runActivate();
+    expect(cachesMock.delete.mock.calls.map(call => call[0])).toEqual(['retorno-v1', 'retorno-v2']);
+    expect(cachesMock.delete).not.toHaveBeenCalledWith(cacheName);
+    expect(selfMock.clients.claim).toHaveBeenCalledTimes(1);
+    expect(cachesMock.delete.mock.invocationCallOrder[0]).toBeLessThan(
+      selfMock.clients.claim.mock.invocationCallOrder[0]
+    );
   });
 });

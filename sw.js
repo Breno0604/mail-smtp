@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retorno-v298';
+const CACHE_NAME = 'retorno-v299';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -64,46 +64,65 @@ const STATIC_ASSETS = [
   '/scripts/validation.js',
 ];
 
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then(cache => {
-        return cache.addAll(STATIC_ASSETS).catch(err => {
-          console.error('[SW] Falha ao cachear assets:', err.message);
-          fetch('/api/report', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              code: 'SW_CACHE_FAILED',
-              ua: String(navigator.userAgent).slice(0, 200),
-              action: 'guardando os arquivos do aplicativo para uso offline',
-              message: String(err?.message || err || '').slice(0, 200),
-              errCode: err?.name,
-            }),
-            keepalive: true,
-          }).catch(() => {});
-        });
-      })
-      .then(() => self.skipWaiting())
+function reportCacheFailure(err) {
+  console.error('[SW] Falha ao cachear assets:', err?.message || err);
+  return fetch('/api/report', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      code: 'SW_CACHE_FAILED',
+      ua: String(navigator.userAgent).slice(0, 200),
+      action: 'guardando os arquivos do aplicativo para uso offline',
+      message: String(err?.message || err || '').slice(0, 200),
+      errCode: err?.name,
+    }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+// Só ativa com o cache novo completo: cache parcial quebraria o modo offline.
+async function installCache() {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(STATIC_ASSETS);
+  } catch (err) {
+    await reportCacheFailure(err);
+    throw err;
+  }
+  await self.skipWaiting();
+}
+
+function isCacheComplete(cache) {
+  return Promise.all(STATIC_ASSETS.map(asset => cache.match(asset))).then(responses =>
+    responses.every(Boolean)
   );
+}
+
+function deleteOldCaches() {
+  return caches
+    .keys()
+    .then(cacheNames =>
+      Promise.all(cacheNames.filter(name => name !== CACHE_NAME).map(name => caches.delete(name)))
+    );
+}
+
+// Cache atual incompleto: preserva os caches antigos para não perder o offline.
+async function activateCache() {
+  const cache = await caches.open(CACHE_NAME);
+  if (!(await isCacheComplete(cache))) {
+    console.error('[SW] Cache atual incompleto; caches antigos preservados.');
+    return;
+  }
+  await deleteOldCaches();
+  await self.clients.claim();
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil(installCache());
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then(cacheNames => {
-        return Promise.all(
-          cacheNames
-            .filter(name => name !== CACHE_NAME)
-            .map(name => {
-              return caches.delete(name);
-            })
-        );
-      })
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil(activateCache());
 });
 
 self.addEventListener('fetch', event => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { resetForm } from '../scripts/reset.js';
+import { renderPreviews } from '../scripts/attachments.js';
 import { createTestDOM } from './helpers/dom-fixture.js';
 import { DOM } from '../scripts/dom.js';
 import { state, createDefaultEquipamentos } from '../scripts/state.js';
@@ -86,6 +87,34 @@ describe('reset', () => {
       expect(DOM.instaladoEquip.classList.contains('error')).toBe(false);
       expect(DOM.retiradoEquip.classList.contains('error')).toBe(false);
       expect(DOM.instaladoEquip.hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    it('remove is-filled dos selects estáticos de equipamentos', () => {
+      DOM.instaladoEquip.value = 'SIM';
+      DOM.instaladoEquip.classList.add('is-filled');
+      DOM.retiradoEquip.value = 'NAO';
+      DOM.retiradoEquip.classList.add('is-filled');
+
+      resetForm();
+
+      expect(DOM.instaladoEquip.value).toBe('');
+      expect(DOM.instaladoEquip.classList.contains('is-filled')).toBe(false);
+      expect(DOM.retiradoEquip.value).toBe('');
+      expect(DOM.retiradoEquip.classList.contains('is-filled')).toBe(false);
+      expect(document.getElementById('lider').classList.contains('is-filled')).toBe(false);
+    });
+
+    it('revoga as URLs de preview ao limpar a grade', () => {
+      const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+      state.attachments = [new File(['img'], 'foto.jpg', { type: 'image/jpeg' })];
+      renderPreviews();
+      expect(DOM.previewGrid.querySelectorAll('.preview-item')).toHaveLength(1);
+
+      resetForm();
+
+      expect(revokeSpy).toHaveBeenCalled();
+      expect(DOM.previewGrid.innerHTML).toBe('');
+      revokeSpy.mockRestore();
     });
 
     it('não solicita a localização ao iniciar um novo formulário', () => {

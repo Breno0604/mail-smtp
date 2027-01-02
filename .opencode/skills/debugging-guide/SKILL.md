@@ -181,7 +181,7 @@ Evento (clique, change) → Handler → State → Persistência → Renderizaç�
 
 - Logs já existem: `console.error('getRecord in saveState:', ...)` e `console.error('saveRecordAtomic error:', ...)`
 - Verificar DevTools > Application > IndexedDB > records — o registro foi salvo?
-- Verificar `state.iniciaisValido` — se `false`, `saveState()` retorna sem salvar
+- Verificar `state.iniciaisValido` — se `false`, `saveState()` retorna `true` sem salvar; `false` indica falha real (leitura/gravação/conflito/anexos) e os chamadores que dependem do save (novo formulário, editar/excluir, logout, envio) abortam
 
 **Email (`scripts/email.js`):**
 
@@ -193,7 +193,7 @@ Evento (clique, change) → Handler → State → Persistência → Renderizaç�
 
 - Logs no terminal: `npx netlify dev` mostra JSON estruturado com `level`, `code` (`SEND_OK`, `CONFIG`, `PAYLOAD_413`, `SMTP_*` etc.), `requestId` e duração; não existem mais os prefixos `[send] Function invoked`/`[send] SMTP error`
 - O transporte SMTP fica em `netlify/functions/smtp-transport.cjs`; os erros são classificados em `alerting.cjs` (`classifySmtpError`)
-- Health check: `curl http://localhost:8888/api/send` — retorna `{"status":"ok"}` (com `?warm=1`, também aquece o transporte SMTP)
+- Health check: `curl http://localhost:8888/api/send` — retorna `{"status":"ok"}`. Com `?warm=1`, apenas instancia/reaproveita o objeto de transporte (`getSendTransport()` em `smtp-transport.cjs`); o pool do nodemailer só abre conexão no primeiro `sendMail` (sem abrir conexão SMTP). `verify()` não é chamado de propósito: no pool ele não devolve o socket ao pool e a rota GET é pública (não deve abrir sessão SMTP autenticada).
 - Logs em produção: Netlify Dashboard > Functions > send > Logs
 
 **Service Worker (`sw.js`):**
@@ -237,8 +237,8 @@ Evento (clique, change) → Handler → State → Persistência → Renderizaç�
 ### 2. Dado some após recarregar a página
 
 **Causa mais comum:** `state.iniciaisValido` está `false` — UC ou OS não preenchidos.
-**Verificar:** `saveState()` — busca por `if (!state.iniciaisValido) return;` em `persistence.js`.
-**Outra causa:** `state.currentUUID` vazio — verificar `localStorage` no DevTools.
+**Verificar:** `saveState()` — busca por `if (!state.iniciaisValido) return true;` em `persistence.js`; um retorno `false` é falha real de persistência (o chamador aborta a ação em vez de seguir).
+**Outra causa:** `state.currentUUID` vazio — verificar `localStorage` no DevTools. No startup, um `pendingDraft` existente restaura o registro do rascunho; rascunho obsoleto/órfão é limpo e sem rascunho abre em registro novo.
 
 ### 3. Teste de integridade cruzada falha (fields.test.js)
 
@@ -249,7 +249,7 @@ Evento (clique, change) → Handler → State → Persistência → Renderizaç�
 
 **Causa:** `navigator.onLine` retornando `false` mesmo com rede disponível.
 **Verificar:** `sendEmail()` em `send.js` — busca por `if (!navigator.onLine)` (dentro do catch do fetch).
-**Outra causa:** fetch falhou por CORS, timeout, ou resposta não-JSON. Verificar console e Network tab.
+**Outra causa:** fetch falhou por CORS, timeout (20 s, `AbortError`), resposta não-JSON/JSON inválido (o envio fica ambíguo e mantém a tentativa) ou 500 com `ambiguous: true`. Verificar console e Network tab.
 
 ### 5. SW servindo cache antigo após deploy
 
@@ -267,7 +267,7 @@ Evento (clique, change) → Handler → State → Persistência → Renderizaç�
 
 **Causa:** armazenamento cheio ou transação concorrente.
 **Verificar:** DevTools > Application > IndexedDB > mail-mvp — quantos registros? Tamanho dos attachments?
-**Solução:** `getExpiredSentRecords()` lista registros > 90 dias; no startup o app oferece removê-los (`offerCleanupOldRecords()`). `cleanupOrphanedAttachments()` limpa anexos sem registro pai.
+**Solução:** `getExpiredSentRecords()` lista registros > 90 dias; com sessão autenticada e app visível o app oferece removê-los uma vez por carregamento (`offerCleanupOldRecords()`, que revalida a sessão após cada await e antes de apagar). `cleanupOrphanedAttachments()` limpa anexos sem registro pai no startup.
 
 ### 8. Erro 502 no Netlify (backend)
 

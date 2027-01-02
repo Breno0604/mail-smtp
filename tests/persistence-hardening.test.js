@@ -25,6 +25,7 @@ import { restoreLastRecord } from '../scripts/app.js';
 import { readPendingDraft, savePendingDraft, clearPendingDraft } from '../scripts/pending-draft.js';
 import * as dbModule from '../scripts/db.js';
 import { failNextPutWithQuota } from './helpers/idb-failure.js';
+import { getSourceSignature, isSameSourceSignature } from '../scripts/attachment-identity.js';
 
 function prepareDom() {
   createTestDOM();
@@ -396,7 +397,7 @@ describe('Guarda de UUID durante o save', () => {
       return originalGet('guard-1');
     });
 
-    await saveState();
+    await expect(saveState()).resolves.toBe(false);
 
     expect(saveSpy).not.toHaveBeenCalled();
     const all = await getAllRecords();
@@ -603,6 +604,8 @@ describe('Rascunho pendente (localStorage) — última edição < 1s', () => {
 
     expect(state.iniciais.uc).toBe('11111');
     expect((await getRecord('draft-old')).iniciais.uc).toBe('11111');
+    // Rascunho obsoleto é descartado para não reprocessar o registro a cada carga.
+    expect(readPendingDraft()).toBeNull();
   });
 
   it('localStorage com JSON inválido não quebra a abertura', async () => {
@@ -649,6 +652,22 @@ describe('Rascunho pendente (localStorage) — última edição < 1s', () => {
 
     expect(state.iniciais.uc).toBe('44444');
     expect((await getRecord('draft-legacy-no-updated')).iniciais.uc).toBe('44444');
+  });
+
+  it('registro inexistente descarta o rascunho órfão e retorna false', async () => {
+    setCurrentUUID('nao-existe');
+    savePendingDraft({
+      uuid: 'nao-existe',
+      savedAt: Date.now(),
+      iniciais: { uc: '33333' },
+      retorno: {},
+      equipamentos: createDefaultEquipamentos(),
+    });
+
+    await expect(restoreLastRecord()).resolves.toBe(false);
+
+    expect(readPendingDraft()).toBeNull();
+    expect(state.currentUUID).toBe('');
   });
 
   it('clearPendingDraft respeita uuid e o limite savedAt <= upTo', () => {
@@ -742,5 +761,192 @@ describe('Cache de anexos — não reconverter nem reescrever inalterados', () =
     expect(typeof record.attachmentsFingerprint).toBe('string');
     expect(record.attachmentsFingerprint.length).toBeGreaterThan(0);
     expect(await getAttachmentsByUuid('legacy-fp')).toHaveLength(1);
+  });
+});
+
+describe('saveState retorna boolean', () => {
+  beforeEach(prepareDom);
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await clearDB();
+  });
+
+  it('retorna true quando não há nada a salvar', async () => {
+    state.iniciaisValido = false;
+
+    await expect(saveState()).resolves.toBe(true);
+
+    state.iniciaisValido = true;
+    state.iniciais = {};
+    document.getElementById('uc').value = '';
+    document.getElementById('os').value = '';
+    await expect(saveState()).resolves.toBe(true);
+  });
+
+  it('retorna true ao salvar com sucesso', async () => {
+    await expect(saveState()).resolves.toBe(true);
+    expect(state.currentUUID).toBeTruthy();
+    expect(await getRecord(state.currentUUID)).toBeTruthy();
+  });
+
+  it('retorna false quando a leitura falha', async () => {
+    vi.spyOn(dbModule, 'getRecord').mockRejectedValue(new Error('DB error'));
+
+    await expect(saveState()).resolves.toBe(false);
+  });
+
+  it('retorna false quando saveRecordAtomic rejeita', async () => {
+    vi.spyOn(dbModule, 'saveRecordAtomic').mockRejectedValue(new Error('boom'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(saveState()).resolves.toBe(false);
+    expect(DOM.toast.textContent).toContain('Não foi possível salvar');
+  });
+
+  it('flushPendingSave sem timer propaga a falha de um save em voo (sem timer agendado)', async () => {
+    vi.spyOn(dbModule, 'saveRecordAtomic').mockRejectedValue(new Error('boom'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    // Save direto (ex.: anexos/tipo de ordem) não agenda timer: o flush
+    // chamado com o save ainda em voo não pode responder sucesso.
+    const saving = saveState();
+    const flushed = flushPendingSave();
+
+    await expect(saving).resolves.toBe(false);
+    await expect(flushed).resolves.toBe(false);
+  });
+
+  it('retorna false quando a quota grava só os dados sem anexos', async () => {
+    state.attachments = [new File(['x'], 'a.jpg', { type: 'image/jpeg' })];
+    failNextPutWithQuota();
+
+    await expect(saveState()).resolves.toBe(false);
+    expect(DOM.toast.textContent).toContain('Espaço insuficiente');
+  });
+
+  it('retorna false quando os anexos não são serializados', async () => {
+    state.attachments = [new File(['x'], 'a.jpg', { type: 'image/jpeg' })];
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function () {
+      this.onerror?.(new Error('reader failed'));
+    });
+
+    await expect(saveState()).resolves.toBe(false);
+    expect(DOM.toast.textContent).toContain('Não foi possível salvar os anexos');
+  });
+
+  it('retorna false após conflito persistente nas 3 tentativas', async () => {
+    const updatedAt = '2026-01-01T10:00:00.000Z';
+    await saveDraft({
+      uuid: 'conflict-1',
+      status: 'draft',
+      createdAt: updatedAt,
+      updatedAt,
+      iniciais: { uc: '11111', os: '22222' },
+      retorno: {},
+      equipamentos: createDefaultEquipamentos(),
+    });
+    state.currentUUID = 'conflict-1';
+    state._lastSeenUpdatedAt = updatedAt;
+    vi.spyOn(dbModule, 'saveRecordAtomic').mockResolvedValue({
+      conflict: true,
+      current: { updatedAt: '2026-01-01T11:00:00.000Z' },
+    });
+
+    await expect(saveState()).resolves.toBe(false);
+    expect(DOM.toast.textContent).toContain('outra aba');
+  });
+
+  it('retorna false quando o registro foi excluído em outra aba', async () => {
+    await saveState();
+    const uuid = state.currentUUID;
+    await deleteRecord(uuid);
+
+    await expect(saveState()).resolves.toBe(false);
+    expect(DOM.toast.textContent).toContain('excluído em outra aba');
+  });
+});
+
+describe('m2 — status com fingerprint desconhecido (falha de serialização)', () => {
+  beforeEach(prepareDom);
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await clearDB();
+  });
+
+  it('mantém sent quando só os anexos não puderam ser comparados', async () => {
+    await saveState();
+    const uuid = state.currentUUID;
+    const saved = await getRecord(uuid);
+
+    // Registro legado: snapshot com attachments, mas sem attachmentsFingerprint.
+    const legacy = {
+      ...saved,
+      status: 'sent',
+      attachmentsFingerprint: undefined,
+      sentData: {
+        subject: 'x',
+        sentAt: '2026-01-01T10:00:00.000Z',
+        snapshot: {
+          iniciais: saved.iniciais,
+          retorno: saved.retorno,
+          equipamentos: saved.equipamentos,
+          attachments: 'fingerprint-antigo',
+        },
+      },
+    };
+    await saveDraft(legacy);
+    state._lastSeenUpdatedAt = legacy.updatedAt;
+
+    state.attachments = [new File(['novo'], 'novo.jpg', { type: 'image/jpeg' })];
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function () {
+      this.onerror?.(new Error('reader failed'));
+    });
+
+    await expect(saveState()).resolves.toBe(false);
+
+    const after = await getRecord(uuid);
+    expect(after.status).toBe('sent');
+  });
+});
+
+describe('#9 — identidade de anexos sobrevive ao ciclo salvar/restaurar', () => {
+  beforeEach(prepareDom);
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await clearDB();
+  });
+
+  it('grava lastModified/source, restaura e reconhece o arquivo original como duplicado', async () => {
+    const lastModified = 1700000000000;
+    const original = new File(['abc'], 'a.jpg', { type: 'image/jpeg', lastModified });
+    state.attachments = [original];
+    await saveState();
+    const uuid = state.currentUUID;
+    const record = await getRecord(uuid);
+    const [stored] = await getAttachmentsByUuid(uuid);
+
+    expect(stored.lastModified).toBe(lastModified);
+    expect(stored.source).toEqual({
+      name: 'a.jpg',
+      size: 3,
+      type: 'image/jpeg',
+      lastModified,
+    });
+
+    state.attachments = [];
+    state.iniciais = {};
+    state.currentUUID = '';
+    await applyRecord(record);
+
+    expect(state.attachments).toHaveLength(1);
+    const restored = state.attachments[0];
+    expect(restored.lastModified).toBe(lastModified);
+    const reselected = new File(['abc'], 'a.jpg', { type: 'image/jpeg', lastModified });
+    expect(isSameSourceSignature(reselected, getSourceSignature(restored))).toBe(true);
   });
 });

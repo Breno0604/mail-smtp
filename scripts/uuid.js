@@ -1,5 +1,7 @@
 // scripts/uuid.js
 const UUID_KEY = 'currentUUID';
+// Fallback em memória quando o localStorage está bloqueado (SecurityError).
+let memoryUUID = '';
 
 /**
  * Generate a new UUID v4
@@ -22,7 +24,11 @@ export function generateUUID() {
  * @returns {string} Current UUID or empty string
  */
 export function getCurrentUUID() {
-  return localStorage.getItem(UUID_KEY) || '';
+  try {
+    return localStorage.getItem(UUID_KEY) || memoryUUID;
+  } catch {
+    return memoryUUID;
+  }
 }
 
 /**
@@ -31,7 +37,12 @@ export function getCurrentUUID() {
  * @returns {string} The UUID that was set
  */
 export function setCurrentUUID(uuid) {
-  localStorage.setItem(UUID_KEY, uuid);
+  memoryUUID = uuid;
+  try {
+    localStorage.setItem(UUID_KEY, uuid);
+  } catch {
+    // localStorage bloqueado: mantém o valor em memória durante a sessão.
+  }
   return uuid;
 }
 
@@ -39,5 +50,10 @@ export function setCurrentUUID(uuid) {
  * Clear current UUID from localStorage
  */
 export function clearCurrentUUID() {
-  localStorage.removeItem(UUID_KEY);
+  memoryUUID = '';
+  try {
+    localStorage.removeItem(UUID_KEY);
+  } catch {
+    // localStorage bloqueado: nada a limpar em disco.
+  }
 }

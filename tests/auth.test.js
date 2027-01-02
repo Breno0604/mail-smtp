@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   AUTH_ENDPOINT,
   AUTH_TECNICO_KEY,
+  AUTH_TIMEOUT_MS,
   clearStoredTecnico,
   expireSession,
   getTecnicoAutenticado,
@@ -22,6 +23,7 @@ describe('auth.js — sessão no navegador', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -151,6 +153,136 @@ describe('auth.js — sessão no navegador', () => {
     removeGood();
     expireSession();
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborta o login após 10 s sem resposta do servidor', async () => {
+    vi.useFakeTimers();
+    const fetchImpl = vi.fn(
+      (_url, options) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener('abort', () => {
+            const error = new Error('The operation was aborted.');
+            error.name = 'AbortError';
+            reject(error);
+          });
+        })
+    );
+
+    const promise = loginComMatricula('123456', { fetchImpl });
+    expect(fetchImpl.mock.calls[0][1].signal).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(AUTH_TIMEOUT_MS);
+
+    await expect(promise).resolves.toEqual({ ok: false, error: 'servidor' });
+    expect(getTecnicoAutenticado()).toBe('');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('classifica o timeout do login como sem-internet quando o navegador fica offline', async () => {
+    vi.useFakeTimers();
+    let onLine = true;
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => onLine);
+    const fetchImpl = vi.fn(
+      (_url, options) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener('abort', () => {
+            const error = new Error('The operation was aborted.');
+            error.name = 'AbortError';
+            reject(error);
+          });
+        })
+    );
+
+    const promise = loginComMatricula('123456', { fetchImpl });
+    expect(fetchImpl.mock.calls[0][1].signal).toBeTruthy();
+    onLine = false;
+    await vi.advanceTimersByTimeAsync(AUTH_TIMEOUT_MS);
+
+    await expect(promise).resolves.toEqual({ ok: false, error: 'sem-internet' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('aborta a verificação de sessão após 10 s sem resposta do servidor', async () => {
+    vi.useFakeTimers();
+    const fetchImpl = vi.fn(
+      (_url, options) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener('abort', () => {
+            const error = new Error('The operation was aborted.');
+            error.name = 'AbortError';
+            reject(error);
+          });
+        })
+    );
+
+    const promise = verificarSessao({ fetchImpl });
+    await vi.advanceTimersByTimeAsync(AUTH_TIMEOUT_MS);
+
+    await expect(promise).resolves.toEqual({ status: 'error' });
+    expect(vi.getTimerCount()).toBe(0);
+    expect(fetchImpl.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ method: 'GET', signal: expect.anything() })
+    );
+  });
+
+  it('não deixa o timer do login pendente no sucesso nem no erro', async () => {
+    vi.useFakeTimers();
+
+    // jsdom agenda um timer próprio ao gravar no localStorage, então a prova
+    // do sucesso é comportamental: o signal não pode ser abortado depois de 10 s.
+    const signals = [];
+    const loginOk = vi.fn((_url, options) => {
+      signals.push(options.signal);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ tecnico: 'Ana Souza' }),
+      });
+    });
+    await expect(loginComMatricula('123456', { fetchImpl: loginOk })).resolves.toEqual({
+      ok: true,
+      tecnico: 'Ana Souza',
+    });
+    await vi.advanceTimersByTimeAsync(AUTH_TIMEOUT_MS);
+    expect(signals[0].aborted).toBe(false);
+
+    const loginFailed = vi.fn().mockRejectedValue(new Error('offline'));
+    await expect(loginComMatricula('123456', { fetchImpl: loginFailed })).resolves.toEqual({
+      ok: false,
+      error: 'servidor',
+    });
+    expect(vi.getTimerCount()).toBe(0);
+
+    const sessionOk = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ tecnico: 'Ana Souza' }),
+    });
+    await expect(verificarSessao({ fetchImpl: sessionOk })).resolves.toEqual({
+      status: 'ok',
+      tecnico: 'Ana Souza',
+    });
+    expect(vi.getTimerCount()).toBe(0);
+
+    const sessionFailed = vi.fn().mockResolvedValue({ ok: false, status: 500 });
+    await expect(verificarSessao({ fetchImpl: sessionFailed })).resolves.toEqual({
+      status: 'error',
+    });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('faz login sem signal quando o ambiente não tem AbortController', async () => {
+    vi.stubGlobal('AbortController', undefined);
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ tecnico: 'Ana Souza' }),
+    });
+
+    await expect(loginComMatricula('123456', { fetchImpl })).resolves.toEqual({
+      ok: true,
+      tecnico: 'Ana Souza',
+    });
+    expect(fetchImpl.mock.calls[0][1]).not.toHaveProperty('signal');
   });
 
   it('chama o logout remoto e ignora falha de rede', async () => {

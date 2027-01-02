@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -100,6 +100,55 @@ describe('netlify/functions/auth.cjs', () => {
     }
     expect((await call('POST', { body: { matricula: '111111' }, ip })).statusCode).toBe(401);
     expect((await call('POST', { body: { matricula: '001234' }, ip })).statusCode).toBe(429);
+  });
+
+  it('usa o último segmento do x-forwarded-for como origem do limitador', async () => {
+    const forwarded = value =>
+      handler({
+        httpMethod: 'POST',
+        headers: { 'x-forwarded-for': value },
+        body: JSON.stringify({ matricula: '111111' }),
+      });
+    for (let i = 0; i < 5; i++) {
+      expect((await forwarded('203.0.113.1, 198.51.100.77')).statusCode).toBe(401);
+    }
+    // O primeiro segmento é controlável pelo cliente; a origem é o último hop.
+    expect((await forwarded('198.51.100.77')).statusCode).toBe(429);
+    expect((await forwarded('198.51.100.77, 198.51.100.88')).statusCode).toBe(401);
+  });
+
+  it('avisa no boot quando a matrícula admin não está em TECNICOS_MATRICULAS', () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const authPath = require.resolve('../netlify/functions/auth.cjs');
+    const cached = require.cache[authPath];
+    const previousAdmin = process.env.MATRICULA_ADMIN;
+    const previousMatriculas = process.env.TECNICOS_MATRICULAS;
+    try {
+      process.env.TECNICOS_MATRICULAS = 'Ana Souza=001234';
+      process.env.MATRICULA_ADMIN = '654321';
+      delete require.cache[authPath];
+      require(authPath);
+      const warned = logSpy.mock.calls
+        .map(call => JSON.parse(call[0]))
+        .filter(entry => entry.code === 'ADMIN_MATRICULA_NOT_REGISTERED');
+      expect(warned).toHaveLength(1);
+      expect(warned[0]).toMatchObject({ level: 'warn', code: 'ADMIN_MATRICULA_NOT_REGISTERED' });
+      expect(JSON.stringify(warned[0])).not.toContain('654321');
+
+      logSpy.mockClear();
+      process.env.TECNICOS_MATRICULAS = 'Ana Souza=654321';
+      delete require.cache[authPath];
+      require(authPath);
+      expect(logSpy).not.toHaveBeenCalled();
+    } finally {
+      logSpy.mockRestore();
+      if (cached) require.cache[authPath] = cached;
+      else delete require.cache[authPath];
+      if (previousAdmin === undefined) delete process.env.MATRICULA_ADMIN;
+      else process.env.MATRICULA_ADMIN = previousAdmin;
+      if (previousMatriculas === undefined) delete process.env.TECNICOS_MATRICULAS;
+      else process.env.TECNICOS_MATRICULAS = previousMatriculas;
+    }
   });
 
   it('bloqueia temporariamente após 5 tentativas erradas da mesma origem', async () => {

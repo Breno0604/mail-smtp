@@ -9,7 +9,8 @@ function initSW() {
   navigator.serviceWorker
     .register('/sw.js')
     .then(registration => {
-      registration.update();
+      // Offline, update() rejeita; sem catch vira unhandledrejection.
+      Promise.resolve(registration.update()).catch(() => {});
 
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (hadController) {
@@ -34,10 +35,10 @@ function showUpdateModal() {
 
   modal.classList.remove('hidden');
 
-  okBtn.addEventListener('click', () => {
+  okBtn.onclick = () => {
     modal.classList.add('hidden');
     location.reload();
-  });
+  };
 }
 
 initSW();

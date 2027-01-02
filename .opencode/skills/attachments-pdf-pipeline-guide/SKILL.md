@@ -25,7 +25,7 @@ Para textos, estados vazios, popover e cabeçalho do Setor 4, use `ui-text-guide
 | `MAX_RAW_FILE_SIZE_MB`/`_BYTES` | 30 MB | Teto de entrada: acima disso o arquivo nem entra              |
 | `MAX_TOTAL_SIZE_MB` / `_BYTES`  | 4 MB  | Soma dos anexos já reduzidos; validada na escolha e no envio  |
 
-- O backend (`netlify/functions/send.cjs`) **espelha de propósito** os valores por ser outro runtime: aceita até 12 anexos, até 8 MB cada e payload JSON ≤ 10 MB. A duplicação é coberta por `tests/send-backend.test.js` — mude os dois lados juntos.
+- O backend (`netlify/functions/send.cjs`) **espelha de propósito** os valores por ser outro runtime: aceita até 12 anexos e 8 MB cada; corpo bruto da requisição ≤ 10 MB. O limite de 4 MB no total é aplicado no cliente (e citado no hint de `PAYLOAD_REJECTED`). O backend também reconstrói cada anexo por allowlist (`checkAttachment()`): `filename` sanitizado, `content`, `encoding: 'base64'` e `contentType` só da allowlist de imagens/PDF/octet-stream; `path`/`href`/`raw`/`headers`/`cid`/`contentDisposition` são descartados e o transporter usa `disableFileAccess`/`disableUrlAccess`. A duplicação é coberta por `tests/send-backend.test.js` — mude os dois lados juntos.
 - O teto de 4 MB no cliente existe porque 4 MB brutos ≈ 5,33 MB em base64, abaixo do limite de ~6 MB das Netlify Functions (comentário em `limits.js`).
 - Textos do Setor 4 em `index.html` e no modal têm números fixos; se mudar limites, atualize-os também (ver `ui-text-guide`).
 - `getAttachmentExcessMessage`, `getAttachmentHardMaxMessage`, `getAttachmentRawOversizeMessage`, `getAttachmentFileSizeMessage` e `getAttachmentTotalExcessMessage` centralizam os textos de limite; `getAttachmentsTotalBytes` soma `file.size`.
@@ -45,12 +45,13 @@ Para textos, estados vazios, popover e cabeçalho do Setor 4, use `ui-text-guide
   - Para cada imagem > `SKIP_SIZE` (670 KB), chama `compressImageFile(file)` e substitui a cópia no state preservando a identidade original (`registerSourceSignature`), cedendo a thread entre arquivos (`setTimeout 0`).
   - Se o total ainda passar de 4 MB: reduz imagens em lote com `compressImageFile(file, { maxBytes: alvo, skipSmall: false })` (alvo proporcional ao orçamento restante, piso de 64 KB, maior primeiro) e depois tenta PDFs maiores primeiro com `optimizePdf(file, { maxBytes })`; cada resultado só é aplicado se o conjunto ainda passar do limite (se o usuário removeu arquivos, descarta). Falhas de compressão são silenciosas para o usuário (arquivo original permanece) e entram nos limites de tamanho.
   - Nenhum toast/banner/botão muda durante o processamento; a validação só ocorre depois que a fila termina.
-- `scripts/attachment-identity.js`: guarda a assinatura do arquivo original (nome/tamanho/tipo/data) por `WeakMap` mesmo após gerar `_red`/PDF otimizado; `persistence.js` grava `source`/`lastModified` no anexo armazenado e `restore.js` registra de volta para detectar duplicatas entre sessões.
+- `scripts/attachment-identity.js`: guarda a assinatura do arquivo original (nome/tamanho/tipo/data) por `WeakMap` mesmo após gerar `_red`/PDF otimizado; `persistence.js` grava `source`/`lastModified` no anexo armazenado (IndexedDB) e `restore.js` registra de volta para detectar duplicatas entre sessões. Registros antigos voltam com `lastModified: 0` e `source` omitido; `send-attachments.js` registra a assinatura do original no PDF otimizado (`registerSourceSignature`).
 - `renderPreviews()`:
-  - Revoga todas as `ObjectURL` anteriores antes de recriar a grade (`previewObjectUrls`); guarda as novas URLs para revogação futura.
+  - Revoga as `ObjectURL` anteriores antes de recriar a grade (`revokePreviewUrls()`), **preservando** a URL que o lightbox ainda exibe (`activeLightboxUrl()`); ela só é revogada no próximo render depois de fechar. As novas URLs ficam em `previewObjectUrls` para revogação futura; `resetForm()` também chama `revokePreviewUrls()`.
   - PDF usa `renderPdfThumbnail(file)` com fallback visual "PDF" e badge; imagem usa `URL.createObjectURL(file)`.
   - Usa `previewRenderId` + `isConnected` para ignorar thumbnails atrasados de renderizações antigas.
-  - Clique abre lightbox de imagem ou `openPdfViewer` (PDF); `closeLightbox()` fecha/destrói o visualizador ativo e devolve o foco ao elemento que abriu.
+  - Clique abre lightbox de imagem ou `openPdfViewer` (PDF); `closeLightbox()` fecha/destrói o visualizador ativo e devolve o foco ao elemento que abriu. O lightbox (e os pickers de data/hora) se registram em `registerOverlayCloser()` para `closeAllOverlays()` fechar na volta da tela de login.
+  - `clearSelectionNotices()` limpa avisos transitórios da última seleção quando o registro é trocado/restaurado.
 
 ### 2. Compressão de imagem (`scripts/compress.js`)
 
@@ -76,7 +77,7 @@ Para textos, estados vazios, popover e cabeçalho do Setor 4, use `ui-text-guide
   1. Comprime imagens (`compressAttachments`; imagens já preparadas ≤670 KB passam intactas pelo cache).
   2. Se o total já cabe em `maxTotalBytes`, retorna `{ payload, replacements: [] }`.
   3. Se exceder, só tenta PDFs; se não houver PDF ou se apenas os não-PDF já ocuparem o limite, retorna sem otimizar.
-  4. Ordena PDFs do maior para o menor; para cada um calcula `targetBytes = currentBytes - excess - 2` (folga para arredondamento base64), chama `optimizePdf`, substitui o payload quando reduz e registra `{ original, optimized }`.
+  4. Ordena PDFs do maior para o menor; para cada um calcula `targetBytes = currentBytes - excess - 2` (folga para arredondamento base64), chama `optimizePdf`, substitui o payload quando reduz e registra `{ original, optimized }`; o PDF otimizado mantém a assinatura de origem (`registerSourceSignature`) para a deduplicação.
   5. Chama `onOptimizingPdf` uma vez antes da primeira otimização (defesa legada).
   6. Se ainda exceder, lança erro `name: 'PdfBudgetError'` com mensagem listando os PDFs a remover/reduzir; `send.js` mostra `showSendModal`.
 - `validateSection4` bloqueia com modal específico (sem banner no topo): mínimo 2, excesso >12, arquivo >8 MB após compactação e total >4 MB após as reduções; `updateFileCount` exibe os mesmos avisos inline (exceto mínimo, que só aparece na validação).
@@ -85,11 +86,11 @@ Para textos, estados vazios, popover e cabeçalho do Setor 4, use `ui-text-guide
 
 ## Checklist — alterar tipos/limites
 
-- [ ] Atualizar `scripts/limits.js` e espelhar em `netlify/functions/send.cjs` (12/8 MB/10 MB) quando aplicável
+- [ ] Atualizar `scripts/limits.js` e espelhar em `netlify/functions/send.cjs` (12 anexos / 8 MB por anexo / corpo bruto 10 MB; o total 4 MB é do cliente e também aparece no hint `PAYLOAD_REJECTED`) quando aplicável
 - [ ] Atualizar textos fixos do Setor 4 (`index.html`, `showAnexosModal`) conforme `ui-text-guide`
 - [ ] Atualizar `attachment-types.js` e o `accept` do `#file-input` se novos tipos forem aceitos
 - [ ] Atualizar validação em `scripts/validation.js` e testes `tests/validation.test.js`, `tests/attachments.test.js`, `tests/anexos-ui.test.js`, `tests/send-backend.test.js`
-- [ ] Confirmar que contador, excesso (miniaturas de todos, aviso para remover, clipe bloqueado acima de 12), teto de 24, duplicatas silenciosas, avisos só depois da fila e reset continuam coerentes (`updateFileCount`, `resetAttachmentUi`)
+- [ ] Confirmar que contador, excesso (miniaturas de todos, aviso para remover, clipe bloqueado acima de 12), teto de 24, duplicatas silenciosas, avisos só depois da fila, reset e revogação das URLs de preview continuam coerentes (`updateFileCount`, `resetAttachmentUi`, `revokePreviewUrls`)
 
 ## Checklist — alterar compressão/PDF
 
@@ -116,6 +117,7 @@ Para textos, estados vazios, popover e cabeçalho do Setor 4, use `ui-text-guide
 - ❌ Assumir que `optimizePdf` sempre reduz — ele devolve o original quando não compensa
 - ❌ Alterar limites só no cliente ou só no backend
 - ❌ Mostrar spinner/toast/banner ou mudar rótulo durante a compactação silenciosa; só avisar quando algum limite for excedido (e nunca no topo da página)
+- ❌ Mandar o objeto de anexo do cliente direto ao nodemailer ou religar `disableFileAccess`/`disableUrlAccess` — o backend reconstrói o anexo por allowlist (sem `path`/`href`/`raw`)
 - ❌ Bloquear a interface durante compressão: a fila processa um arquivo por vez cedendo a thread e o envio aguarda `waitForAttachmentProcessing()`
 - ❌ Usar nome/tamanho da cópia `_red` para detectar duplicata; use `attachment-identity.js` (assinatura do arquivo original)
 - ❌ Desligar `redactAttachmentNames` ao reportar erro de envio (vaza nome real em alerta)

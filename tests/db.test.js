@@ -261,6 +261,59 @@ describe('db', () => {
       expect(retrieved2).toHaveLength(1);
       expect(retrieved2[0].name).toBe('b.jpg');
     });
+
+    it('preserva lastModified e source quando gravados', async () => {
+      const source = {
+        name: 'foto.jpg',
+        size: 4,
+        type: 'image/jpeg',
+        lastModified: 1700000000000,
+      };
+      await saveAttachments('meta-uuid', [
+        {
+          name: 'foto.jpg',
+          type: 'image/jpeg',
+          data: 'data',
+          lastModified: 1700000000000,
+          source,
+        },
+      ]);
+
+      const [att] = await getAttachmentsByUuid('meta-uuid');
+      expect(att.lastModified).toBe(1700000000000);
+      expect(att.source).toEqual(source);
+      await deleteRecord('meta-uuid');
+    });
+
+    it('aplica fallback para anexo legado sem lastModified/source', async () => {
+      await new Promise((resolve, reject) => {
+        const req = indexedDB.open('mail-mvp', 3);
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('attachments', 'readwrite');
+          tx.objectStore('attachments').put({
+            id: 'legacy-uuid_0',
+            uuid: 'legacy-uuid',
+            index: 0,
+            name: 'antigo.jpg',
+            type: 'image/jpeg',
+            data: 'data',
+          });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      });
+
+      const [att] = await getAttachmentsByUuid('legacy-uuid');
+      expect(att.name).toBe('antigo.jpg');
+      expect(att.lastModified).toBe(0);
+      expect('source' in att).toBe(false);
+      await deleteRecord('legacy-uuid');
+    });
   });
 
   describe('saveRecordAtomic — expectedUpdatedAt / replaceAttachments', () => {
