@@ -140,15 +140,20 @@ describe('service worker — estratégia de cache', () => {
     }
   });
 
-  it('pré-cacheia os 10 CSS de styles/ e a fonte Inter', async () => {
+  it('pré-cacheia exatamente os CSS de styles/ e a fonte Inter', async () => {
     const assets = await getStaticAssets();
     const cssFiles = fs
       .readdirSync(path.join(PROJECT_ROOT, 'styles'))
       .filter(name => name.endsWith('.css'))
-      .map(name => `/styles/${name}`);
+      .map(name => `/styles/${name}`)
+      .sort();
 
-    expect(cssFiles).toHaveLength(10);
-    expect(assets).toEqual(expect.arrayContaining([...cssFiles, '/fonts/inter-latin.woff2']));
+    const cssAssets = assets.filter(
+      asset => asset.startsWith('/styles/') && asset.endsWith('.css')
+    );
+
+    expect(cssAssets.sort()).toEqual(cssFiles);
+    expect(assets).toContain('/fonts/inter-latin.woff2');
   });
 
   it('index.html referencia os CSS de styles/ na ordem do SW, antes do tailwind.css', async () => {
